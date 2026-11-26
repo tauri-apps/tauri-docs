@@ -28,7 +28,10 @@ const separator = process.argv.indexOf('--');
 const args = separator === -1 ? process.argv.slice(2) : process.argv.slice(2, separator);
 const cargoArgs = separator === -1 ? [] : process.argv.slice(separator + 1);
 const report = args.includes('--report');
-const paths = args.filter((arg) => !arg.startsWith('--'));
+// block.file is a git path (`/` separators, relative to the repo root)
+const paths = args
+  .filter((arg) => !arg.startsWith('--'))
+  .map((arg) => arg.replaceAll('\\', '/').replace(/^\.\//, ''));
 const verbose = args.includes('--verbose');
 
 const packageDir = fileURLToPath(new URL('.', import.meta.url));
@@ -45,7 +48,7 @@ const exit = async (code) => {
 const blocks = blocksFor(['rust', 'rs'], { allLocales: args.includes('--all-locales') }).filter(
   (block) =>
     !hasFlag(block, 'ignore') &&
-    (!paths.length || paths.some((prefix) => block.file.startsWith(prefix.replace(/^\.\//, ''))))
+    (!paths.length || paths.some((prefix) => block.file.startsWith(prefix)))
 );
 
 if (!blocks.length) {

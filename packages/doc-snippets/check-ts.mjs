@@ -8,7 +8,8 @@
 //
 // Blocks marked `ignore` (```ts ignore) are skipped.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blocksFor, hasFlag, root } from './extract.mjs';
@@ -19,7 +20,9 @@ const verbose = args.includes('--verbose');
 
 const packageDir = fileURLToPath(new URL('.', import.meta.url));
 const outDir = path.join(packageDir, '.snippets/ts');
-const tsc = path.join(packageDir, 'node_modules/.bin/tsc');
+// run tsc's bin script with node, node_modules/.bin/tsc is a shell script on Windows
+const tsPackage = createRequire(import.meta.url).resolve('typescript/package.json');
+const tsc = path.join(path.dirname(tsPackage), JSON.parse(readFileSync(tsPackage, 'utf8')).bin.tsc);
 
 const api = path.join(root, 'packages/tauri/packages/api/src');
 const plugins = path.join(root, 'packages/plugins-workspace/plugins');
@@ -47,6 +50,8 @@ const allBlocks = blocksFor(
 const failures = new Map();
 const codes = new Map();
 const external = new Set();
+// errors that stop tsc from checking the snippets (bad config, a crash, ...)
+const fatal = [];
 
 rmSync(outDir, { recursive: true, force: true });
 
@@ -90,13 +95,21 @@ for (const program of programs) {
   // syntax errors are reported and excluded before the semantic pass.
   while (true) {
     writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify(tsconfig, null, 2));
-    const result = spawnSync(tsc, ['-p', dir, '--pretty', 'false'], { cwd: dir, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [tsc, '-p', dir, '--pretty', 'false'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
     if (result.error) throw result.error;
 
     const failed = new Set();
-    for (const line of result.stdout.split('\n')) {
+    let located = 0;
+    for (const line of result.stdout.split(/\r?\n/)) {
       const diagnostic = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line);
-      if (!diagnostic) continue;
+      if (!diagnostic) {
+        if (/^error TS\d+: /.test(line)) fatal.push(line);
+        continue;
+      }
+      located++;
       const [, file, row, , code, message] = diagnostic;
       const block = byPath.get(path.normalize(file));
       if (!block) {
@@ -109,10 +122,23 @@ for (const program of programs) {
       failures.get(block).push(`${block.file}:${block.line + Number(row) - 1} ${code}: ${message}`);
       codes.set(code, (codes.get(code) ?? 0) + 1);
     }
+    if (result.status !== 0 && !located && !fatal.length) {
+      fatal.push(`tsc exited with ${result.status}`, result.stdout, result.stderr);
+    }
+    if (fatal.length) break;
     // a pass with syntax errors (TS1xxx) stopped before the semantic checks
     if (!/: error TS1\d{3}: /.test(result.stdout)) break;
+    // excluding the failed snippets can't fix syntax errors outside them
+    if (!failed.size) break;
     tsconfig.exclude.push(...failed);
   }
+  if (fatal.length) break;
+}
+
+if (fatal.length) {
+  for (const line of fatal) if (line.trim()) console.log(line.trim());
+  console.log('\ntsc could not check the snippets');
+  process.exit(1);
 }
 
 for (const messages of failures.values()) for (const message of messages) console.log(message);

@@ -21,7 +21,7 @@ export function listDocs({ allLocales = false } = {}) {
     .split('\n')
     .filter(Boolean);
   return files.filter((file) => {
-    const [first] = path.relative(docsDir, file).split('/');
+    const [first] = path.posix.relative(docsDir, file).split('/');
     if (excludedDirs.includes(first)) return false;
     return allLocales || !localeDirs.includes(first);
   });
