@@ -106,7 +106,7 @@ To attach a menu that is displayed when the tray is clicked, you can use the `me
 By default the menu is displayed on both left and right clicks.
 
 To prevent the menu from popping up on left click, call the [`show_menu_on_left_click(false)`][TrayIconBuilder::show_menu_on_left_click] Rust function
-or set the [`menuOnLeftClick`] JavaScript option to `false`.
+or set the [`showMenuOnLeftClick`] JavaScript option to `false`.
 :::
 
 {/* TODO: link to the menu plugin documentation page */}
@@ -129,7 +129,7 @@ const menu = await Menu.new({
 
 const options = {
   menu,
-  menuOnLeftClick: true,
+  showMenuOnLeftClick: true,
 };
 
 const tray = await TrayIcon.new(options);
