@@ -10,12 +10,12 @@ import CommandTabs from '@components/CommandTabs.astro';
 
 Tauri 在项目中内置了一套基于 Tauri Logo 的应用图标。不过，你肯定不希望在发布应用的时候使用这套图标。好在，Tauri 命令行提供了 `icon` 命令来解决这个问题。该命令会读取指定的源文件（默认为 `"./app-icon.png"`），并自动生成适用于各个平台的图标。
 
-:::note[文件类型]
+:::note[文件类型说明]
 
 - `icon.icns`：macOS
 - `icon.ico`：Windows
 - `*.png`：Linux
-- `Square*Logo.png` 和 `StoreLogo.png`：目前暂未使用，但预留并用于 AppX / Microsoft Store 应用
+- `Square*Logo.png` 和 `StoreLogo.png`：目前暂未使用，预留给 AppX / Microsoft Store 应用
 
 某些类型的图标也可能用于上述列表以外的平台（尤其是 `png` 格式）。因此，我们仍建议保留所有类型的图标，即使你只希望为一部分平台构建应用。
 
@@ -127,7 +127,7 @@ Options:
 
 此外，还需要额外提供一份 2x 图标，文件名为 `AppIcon-20x20@2x-1.png`（即上述所说的“额外图标”）。
 
-[`icns`](https://en.wikipedia.org/wiki/Apple_Icon_Image_format)
-[Tauri 仓库中的相关说明](https://github.com/tauri-apps/tauri/blob/1.x/tooling/cli/src/helpers/icns.json)
-[`ico`](https://en.wikipedia.org/wiki/ICO_\(file_format\))
-[Image Asset Studio](https://developer.android.com/studio/write/create-app-icons)
+[`icns`]: https://en.wikipedia.org/wiki/Apple_Icon_Image_format
+[Tauri 仓库中的相关说明]: https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-cli/src/helpers/icns.json
+[`ico`]: https://en.wikipedia.org/wiki/ICO_\(file_format\)
+[Image Asset Studio]: https://developer.android.com/studio/write/create-app-icons
