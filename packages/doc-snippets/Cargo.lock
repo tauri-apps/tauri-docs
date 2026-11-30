@@ -1633,7 +1633,6 @@ name = "doc-snippets"
 version = "0.0.0"
 dependencies = [
  "log",
- "reqwest 0.12.28",
  "rust-argon2 2.1.0",
  "schemars 0.8.22",
  "serde",
