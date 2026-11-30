@@ -11,7 +11,7 @@ slug: blog/tauri-2.13
 ## GTK 0.19
 
 Finally after [gtk3-rs](https://github.com/gtk-rs/gtk3-rs)'s re-continuation of the maintainance and our new MSRV policy,
-we're able to update the chain `gtk > glib` to fix the [Unsoundness in `Iterator` and `DoubleEndedIterator` impls for `glib::VariantStrIter`](https://github.com/advisories/GHSA-wrw7-89jp-8q8g) vulnerability
+we're able to update the chain `gtk > glib` to fix the [Unsoundness in `Iterator` and `DoubleEndedIterator` impls for `glib::VariantStrIter`](https://github.com/advisories/GHSA-wrw7-89jp-8q8g) vulnerability.
 
 We have also raised the MSRV to 1.92 to match this.
 
@@ -43,6 +43,30 @@ The `deb`, `rpm` and `pacman` bundles ship a GStreamer plugin in `/usr/lib/<prod
 and `tauri dev` downloads it to the tools directory, where development binaries load it from. The plugin is downloaded at bundle time.
 
 The plugin is only used when `app > security > assetProtocol > enable` is set. It reads the requested file directly, so media playback is not restricted by `assetProtocol > scope`.
+
+### `run_mobile_plugin_with_webview`
+
+Added `PluginHandle::run_mobile_plugin_with_webview` and `PluginHandle::run_mobile_plugin_with_webview_async` to run a mobile plugin command on behalf of a webview. The native plugin gets the `UIViewController` (iOS) or `Activity` (Android) hosting that webview through `invoke.viewController` / `invoke.activity`, and `invoke.isContextual` is set, so plugins can present UI using the calling webview's controller or activity. If the webview is gone before the call reaches the native plugin, the call is rejected with the `ORIGIN_UNAVAILABLE` error code.
+
+Plugins get the view controller or activity to present from with `Invoke.presentingViewController()` (iOS) and `Plugin.presentingActivity(invoke)` (Android): contextual calls get the calling one, or `nil`/`null` when the origin is unavailable. Without a webview context, these helpers preserve the existing behavior: iOS uses the controller of the most recently registered webview, and Android uses the activity the plugin was created with. The existing `run_mobile_plugin` APIs and plugin callbacks keep their current behavior.
+
+On Android, `startActivityForResult` and `startIntentSenderForResult` launch contextual calls from the calling activity, rejecting with `RESULT_PENDING` while that activity already has a request of the same kind pending, and with `ORIGIN_UNAVAILABLE` if it is destroyed before the result arrives. Other calls keep using the existing launchers and callbacks.
+
+### `MenuItemBuilder::handler`
+
+Add `handler` to `MenuItemBuilder`, `CheckMenuItemBuilder`, and `IconMenuItemBuilder` to register a callback when a menu item is activated.
+
+For example:
+
+```rust
+MenuItemBuilder::new("item")
+    .handler(|item, _event| {
+        dbg!(item.text().unwrap());
+    })
+    .build(app)?;
+```
+
+This is similar to how the JavaScript API works and much more ergonomic than the `on_menu_event` API before.
 
 ## Notable changes
 
