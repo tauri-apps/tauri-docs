@@ -19,7 +19,7 @@ const verbose = args.includes('--verbose');
 
 const packageDir = fileURLToPath(new URL('.', import.meta.url));
 const outDir = path.join(packageDir, '.snippets/ts');
-const tsc = path.join(packageDir, 'node_modules/.bin/tsc');
+const tsc = path.join(packageDir, 'node_modules/typescript/bin/tsc');
 
 const api = path.join(root, 'packages/tauri/packages/api/src');
 const plugins = path.join(root, 'packages/plugins-workspace/plugins');
@@ -90,7 +90,7 @@ for (const program of programs) {
   // syntax errors are reported and excluded before the semantic pass.
   while (true) {
     writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify(tsconfig, null, 2));
-    const result = spawnSync(tsc, ['-p', dir, '--pretty', 'false'], { cwd: dir, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [tsc, '-p', dir, '--pretty', 'false'], { cwd: dir, encoding: 'utf8' });
     if (result.error) throw result.error;
 
     const failed = new Set();
