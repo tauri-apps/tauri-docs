@@ -28,6 +28,8 @@ packages/awesome-tauri
 
 # Files
 pnpm-lock.yaml
+# Renovate's security updates add double-quoted entries to `minimumReleaseAgeExclude`
+pnpm-workspace.yaml
 
 # Configs
 .github
