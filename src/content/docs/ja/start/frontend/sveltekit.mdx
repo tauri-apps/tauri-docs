@@ -10,7 +10,7 @@ import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 import CommandTabs from '@components/CommandTabs.astro';
 import TranslationNote from '@components/i18n/TranslationNote.astro';
 
-SvelteKit（スヴェルトキット）は Svelte（スヴェルト）用のメタ・フレームワークです。SvelteKit の詳細は「公式サイト https://svelte.dev/」をご覧ください。以下の説明内容は「SvelteKit 2.20.4 / Svelte 5.25.8」に準拠しています。
+SvelteKit（スヴェルトキット）は Svelte（スヴェルト）用のメタ・フレームワークです。SvelteKit の詳細は「公式サイト https://svelte.dev/」をご覧ください。以下の説明内容は「SvelteKit 3.4.1 / Svelte 5.59.2」に準拠しています。
 
 ## チェック項目
 
@@ -103,24 +103,20 @@ SvelteKit（スヴェルトキット）は Svelte（スヴェルト）用のメ�
 
 1.  ##### SvelteKit の設定をアップデート
 
-    ```js title="svelte.config.js" {1}
+    ```ts title="vite.config.ts" {1,8-10}
     import adapter from '@sveltejs/adapter-static';
-    import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+    import { sveltekit } from '@sveltejs/kit/vite';
+    import { defineConfig } from 'vite';
 
-    /** @type {import('@sveltejs/kit').Config} */
-    const config = {
-      // 前処理系（preprocessors）の詳細については、公式サイト
-      // https://svelte.dev/docs/kit/integrations#preprocessors （日本語版サイト： https://svelte.jp/docs/kit/integrations）を参照してください
-      preprocess: vitePreprocess(),
-
-      kit: {
-        adapter: adapter({
-          fallback: 'index.html',
+    export default defineConfig({
+      plugins: [
+        sveltekit({
+          adapter: adapter({
+            fallback: 'index.html',
+          }),
         }),
-      },
-    };
-
-    export default config;
+      ],
+    });
     ```
 
 1.  ##### 「SSR」の無効化

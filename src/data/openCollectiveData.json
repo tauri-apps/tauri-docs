@@ -445,6 +445,19 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Archon Systems Inc.",
+    "id": "Archon Systems Inc.",
+    "avatarUrl": "https://images.opencollective.com/archon-systems-inc/d9e1429/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/archon-systems-inc",
+    "socialLinks": {
+      "website": "https://www.archonsystems.com/",
+      "twitter": "https://twitter.com/archonsystems",
+      "github": "https://github.com/archonSystemsInc"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
     "name": "Noah Corona",
     "id": "Noah Corona",
     "avatarUrl": "https://images.opencollective.com/noah-corona1/1dcecb9/avatar/256.jpg",
@@ -470,19 +483,6 @@
     "socialLinks": {},
     "tier": "silver",
     "type": "INDIVIDUAL"
-  },
-  {
-    "name": "Archon Systems Inc.",
-    "id": "Archon Systems Inc.",
-    "avatarUrl": "https://images.opencollective.com/archon-systems-inc/d9e1429/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/archon-systems-inc",
-    "socialLinks": {
-      "website": "https://www.archonsystems.com/",
-      "twitter": "https://twitter.com/archonsystems",
-      "github": "https://github.com/archonSystemsInc"
-    },
-    "tier": "silver",
-    "type": "ORGANIZATION"
   },
   {
     "name": "MasterDarius",
@@ -646,6 +646,18 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Alexander Eden",
+    "id": "Alexander Eden",
+    "avatarUrl": "https://images.opencollective.com/alex-eden/31765a1/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/alex-eden",
+    "socialLinks": {
+      "website": "https://github.com/alexeden",
+      "github": "https://github.com/alexeden"
+    },
+    "tier": "silver",
+    "type": "INDIVIDUAL"
+  },
+  {
     "name": "Pochoclin",
     "id": "Pochoclin",
     "avatarUrl": "https://images.opencollective.com/pochoclin/fb0a3f2/avatar/256.jpg",
@@ -672,18 +684,6 @@
     "avatarUrl": "https://images.opencollective.com/florian-neumann/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/florian-neumann",
     "socialLinks": {},
-    "tier": "silver",
-    "type": "INDIVIDUAL"
-  },
-  {
-    "name": "Alexander Eden",
-    "id": "Alexander Eden",
-    "avatarUrl": "https://images.opencollective.com/alex-eden/31765a1/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/alex-eden",
-    "socialLinks": {
-      "website": "https://github.com/alexeden",
-      "github": "https://github.com/alexeden"
-    },
     "tier": "silver",
     "type": "INDIVIDUAL"
   },
@@ -808,6 +808,15 @@
     },
     "tier": "silver",
     "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Waypad",
+    "id": "Waypad",
+    "avatarUrl": "https://images.opencollective.com/waypad/3c62964/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/waypad",
+    "socialLinks": {},
+    "tier": "silver",
+    "type": "ORGANIZATION"
   },
   {
     "name": "praxr",
@@ -961,15 +970,6 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "Waypad",
-    "id": "Waypad",
-    "avatarUrl": "https://images.opencollective.com/waypad/3c62964/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/waypad",
-    "socialLinks": {},
-    "tier": "silver",
-    "type": "ORGANIZATION"
-  },
-  {
     "name": "Acquisity",
     "id": "Acquisity",
     "avatarUrl": "https://images.opencollective.com/acquisity/64f8224/logo/256.jpg",
@@ -987,6 +987,30 @@
     "profileUrl": "https://opencollective.com/fanout",
     "socialLinks": {
       "website": "https://fanout.sh/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "Recess",
+    "id": "Recess",
+    "avatarUrl": "https://images.opencollective.com/recess/a816daa/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/recess",
+    "socialLinks": {
+      "website": "https://recess.gg/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "Kite",
+    "id": "Kite",
+    "avatarUrl": "https://images.opencollective.com/kite-9c625da7/b1aff92/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/kite-9c625da7",
+    "socialLinks": {
+      "website": "https://kite.new/",
+      "twitter": "https://x.com/itsloukman",
+      "github": "https://github.com/kitedotnew"
     },
     "tier": "silver",
     "type": "ORGANIZATION"
@@ -3367,6 +3391,17 @@
     "avatarUrl": "https://images.opencollective.com/guest-1d8879dc/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/guest-1d8879dc",
     "socialLinks": {},
+    "tier": "bronze",
+    "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Dictation Daddy",
+    "id": "Dictation Daddy",
+    "avatarUrl": "https://images.opencollective.com/dictation-daddy/4b68856/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/dictation-daddy",
+    "socialLinks": {
+      "website": "https://dictationdaddy.com/"
+    },
     "tier": "bronze",
     "type": "INDIVIDUAL"
   },
