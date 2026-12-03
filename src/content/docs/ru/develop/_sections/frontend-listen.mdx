@@ -56,8 +56,8 @@ unlisten();
 ##### Не вызывайте `unlisten()` до разрешения обработчика
 
 Функция `listen` возвращает Promise, который разрешается в обработчик `unlisten`.
-Если вы вызовете `unlisten` синхронно до разрешения Promise, обработчик
-будет немедленно удалён, и вы не получите никаких событий:
+Если вы не используете `await`, `unlisten` хранит Promise вместо функции,
+поэтому вызов `unlisten()` выбрасывает `TypeError`, а слушатель так и не удаляется:
 
 ```js ignore
 // Wrong: unlisten is called before the listener is registered

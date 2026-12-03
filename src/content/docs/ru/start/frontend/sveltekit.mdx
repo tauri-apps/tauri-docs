@@ -9,7 +9,7 @@ tableOfContents:
 import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 import CommandTabs from '@components/CommandTabs.astro';
 
-SvelteKit — это метафреймворк для Svelte. Узнайте больше о SvelteKit на https://svelte.dragomano.ru/kit/getting-started/introduction/. Это руководство актуально для SvelteKit 2.20.4 / Svelte 5.25.8.
+SvelteKit — это метафреймворк для Svelte. Узнайте больше о SvelteKit на https://svelte.dragomano.ru/kit/getting-started/introduction/. Это руководство актуально для SvelteKit 3.4.1 / Svelte 5.59.2.
 
 ## Контрольный список
 
@@ -102,24 +102,20 @@ SvelteKit — это метафреймворк для Svelte. Узнайте б
 
 1.  ##### Обновите конфигурацию SvelteKit:
 
-    ```js title="svelte.config.js" {1}
+    ```ts title="vite.config.ts" {1,8-10}
     import adapter from '@sveltejs/adapter-static';
-    import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+    import { sveltekit } from '@sveltejs/kit/vite';
+    import { defineConfig } from 'vite';
 
-    /** @type {import('@sveltejs/kit').Config} */
-    const config = {
-      // Consult https://svelte.dev/docs/kit/integrations#preprocessors
-      // for more information about preprocessors
-      preprocess: vitePreprocess(),
-
-      kit: {
-        adapter: adapter({
-          fallback: 'index.html',
+    export default defineConfig({
+      plugins: [
+        sveltekit({
+          adapter: adapter({
+            fallback: 'index.html',
+          }),
         }),
-      },
-    };
-
-    export default config;
+      ],
+    });
     ```
 
 1.  ##### Отключите SSR
