@@ -810,6 +810,15 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Waypad",
+    "id": "Waypad",
+    "avatarUrl": "https://images.opencollective.com/waypad/3c62964/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/waypad",
+    "socialLinks": {},
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
     "name": "praxr",
     "id": "praxr",
     "avatarUrl": "https://images.opencollective.com/praxr1/logo/256.jpg",
@@ -961,15 +970,6 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "Waypad",
-    "id": "Waypad",
-    "avatarUrl": "https://images.opencollective.com/waypad/3c62964/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/waypad",
-    "socialLinks": {},
-    "tier": "silver",
-    "type": "ORGANIZATION"
-  },
-  {
     "name": "Acquisity",
     "id": "Acquisity",
     "avatarUrl": "https://images.opencollective.com/acquisity/64f8224/logo/256.jpg",
@@ -998,6 +998,19 @@
     "profileUrl": "https://opencollective.com/recess",
     "socialLinks": {
       "website": "https://recess.gg/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "Kite",
+    "id": "Kite",
+    "avatarUrl": "https://images.opencollective.com/kite-9c625da7/b1aff92/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/kite-9c625da7",
+    "socialLinks": {
+      "website": "https://kite.new/",
+      "twitter": "https://x.com/itsloukman",
+      "github": "https://github.com/kitedotnew"
     },
     "tier": "silver",
     "type": "ORGANIZATION"
