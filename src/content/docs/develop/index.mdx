@@ -115,9 +115,8 @@ This address is either a public network address (which is the default behavior) 
 needs Xcode to connect to the device.
 
 :::note
-A physical iOS device reaches the development server over the local network, so the device and the machine running the dev command must be on the same network.
+By default, a physical iOS device reaches the development server through your machine's local network address, so both must be on the same network.
 The first time the app connects, iOS asks for permission to find devices on the local network; allow it, otherwise the app cannot load the development server.
-Android does not have this requirement because the Tauri CLI forwards the development server port over `adb`.
 :::
 
 To use the iOS device's address you must open Xcode before running the dev command and ensure your device
