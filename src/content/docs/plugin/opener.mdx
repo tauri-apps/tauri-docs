@@ -170,4 +170,34 @@ Lastly, an example on how to add permissions for the exact `https://tauri.app` U
 }
 ```
 
+By default, a `*` or `**` in a path scope does not match file or folder names that start with a dot (such as `.config` or `.ssh`) on Unix-like systems. A scope like `$HOME/**/*.pdf` therefore does not allow `$HOME/.config/docs/manual.pdf`.
+
+:::tip
+To allow paths inside dot-directories without spelling out the exact directory name, set `requireLiteralLeadingDot` to `false` in the plugin configuration. The option defaults to `true` on Unix-like systems and to `false` on Windows.
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "plugins": {
+    "opener": {
+      "requireLiteralLeadingDot": false
+    }
+  }
+}
+```
+
+With this set, the following scope allows `openPath()` to open any PDF below any directory, including dot-directories:
+
+```json title="src-tauri/capabilities/default.json"
+{
+  "identifier": "opener:allow-open-path",
+  "allow": [{ "path": "**/*.pdf" }]
+}
+```
+
+Keep the scope as narrow as you can. Disabling this option also lets patterns match hidden files and folders that they would otherwise skip.
+
+The same option is available for the [file system plugin](/plugin/file-system/).
+
+:::
+
 <PluginPermissions plugin={frontmatter.plugin} />
