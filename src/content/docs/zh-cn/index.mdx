@@ -1,6 +1,6 @@
 ---
 title: Tauri 2.0
-description: 跨平台应用构建工具包
+description: 一个构建跨平台应用的工具包
 i18nReady: true
 editUrl: false
 lastUpdated: false
@@ -8,55 +8,53 @@ template: splash
 tableOfContents: false
 prev: false
 next: false
-hero:
-  tagline: 创建小型、快速、安全、跨平台的应用程序
-  image:
-    file: ../../../assets/logo-outline.svg
-  actions:
-    - text: 快速入门
-      link: /zh-cn/start/
-      icon: right-arrow
-      variant: primary
-    - text: Tauri 1.0 文档
-      link: https://v1.tauri.app
-      icon: external
-      variant: minimal
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Cta from '@fragments/cta.mdx';
+import Hero from '@components/Hero.astro';
+import SponsorList from '@components/sponsors/SponsorList.astro';
+import 'src/styles/home.css';
 
-<div class="hero-bg">
-  <div class="bg-logo"></div>
-  <div class="bg-grad"></div>
-  <div class="bg-grad-red"></div>
-</div>
+<Hero
+  tagline="创建轻量、快速、安全的跨平台应用程序"
+  getStarted="快速上手"
+  v1Docs="Tauri 1.0 文档"
+/>
 
-<div class="lp-cta-card">
+<div>
   <Card title="创建项目" icon="rocket">
     <Cta />
   </Card>
 </div>
 
-<CardGrid stagger>
-  <Card title="独立于前端" icon="rocket">
-    将你现有的网络技术栈带到 Tauri 或开始新的项目。 Tauri
-    支持任何前端框架，所以你不需要改变你的技术栈。
-  </Card>
+<CardGrid>
+  <a href="/start/frontend/" className="card-link card-frontend not-content">
+    <Card title="前端独立" icon="rocket">
+      既可以将现有的 Web 技术栈集成到 Tauri 中，也可以手动开启下一个新项目。
+      Tauri 支持所有前端框架，因此你无需更换现有的技术栈。
+    </Card>
+  </a>
+
+<a href="/distribute/" className="card-link card-platform not-content">
   <Card title="跨平台" icon="rocket">
-    使用单个代码库为 Linux、macOS、Windows、Android 和 iOS 构建你的应用程序。
+    只需一套代码，即可构建适用于 Linux、macOS、Windows、Android 和 iOS 的应用程序。
+    使用 JavaScript 编写前端，使用 Rust 实现应用程序逻辑，
+    并通过 Swift 和 Kotlin 实现与系统的深度集成，在 Tauri 上都能轻松实现。
   </Card>
-  <Card title="进程间通讯" icon="rocket">
-    用 JavaScript 编写前端，用 Rust 编写应用程序逻辑，并使用 Swift 和 Kotlin
-    在系统中深入集成。
+</a>
+
+<a href="/security/" className="card-link card-security not-content">
+  <Card title="极致安全" icon="rocket">
+    安全性始终是 Tauri 团队的首要任务，是推动我们创新的核心动力。
   </Card>
-  <Card title="高安全性" icon="rocket">
-    Tauri 团队的首要目标，推动我们的首要任务和最大的创新。
-  </Card>
-  <Card title="最小化体积" icon="rocket">
-    使用操作系统的本地网页渲染器，Tauri 应用的体积可以达到最小 600KB。
-  </Card>
-  <Card title="由 Rust 驱动" icon="rocket">
-    以性能和安全性为中心，Rust 是下一代应用程序的语言。
-  </Card>
+</a>
+
+  <a href="/concept/size/" className="card-link card-size not-content">
+    <Card title="极小体积" icon="rocket">
+      通过使用操作系统原生的 Web 渲染引擎，Tauri 应用的体积可以小至 600 KB。
+    </Card>
+  </a>
 </CardGrid>
+
+<SponsorList />
