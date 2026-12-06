@@ -1,0 +1,60 @@
+---
+title: Tauri 2.0
+description: O kit de ferramentas para criar aplicativos multiplataforma
+i18nReady: true
+editUrl: false
+lastUpdated: false
+template: splash
+tableOfContents: false
+prev: false
+next: false
+hero:
+  tagline: Crie aplicativos pequenos, rápidos, seguros e multiplataforma
+  image:
+    file: ../../../assets/logo-outline.svg
+  actions:
+    - text: Começar
+      link: /pt-br/start/
+      icon: right-arrow
+      variant: primary
+    - text: Documentação do Tauri 1.0
+      link: https://v1.tauri.app
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+import Cta from '@fragments/cta.mdx';
+
+<div class="hero-bg">
+  <div class="bg-logo"></div>
+  <div class="bg-grad"></div>
+  <div class="bg-grad-red"></div>
+</div>
+
+<div class="lp-cta-card">
+  <Card title="Criar um projeto" icon="rocket">
+    <Cta />
+  </Card>
+</div>
+
+<CardGrid stagger>
+  <Card title="Independente de frontend" icon="rocket">
+    Traga sua stack web atual para o Tauri ou comece aquele novo projeto dos
+    sonhos. O Tauri funciona com qualquer framework de frontend, então você não
+    precisa mudar sua stack.
+  </Card>
+  <Card title="Multiplataforma" icon="rocket">
+    Crie seu aplicativo para Linux, macOS, Windows, Android e iOS, tudo a partir
+    de uma única base de código. Escreva o frontend em JavaScript, a lógica do
+    aplicativo em Rust e integre-se profundamente ao sistema com Swift e Kotlin.
+  </Card>
+  <Card title="Segurança máxima" icon="rocket">
+    Uma prioridade máxima para o time do Tauri, que impulsiona nossas inovações
+    mais importantes.
+  </Card>
+  <Card title="Tamanho mínimo" icon="rocket">
+    Por usar o renderizador web nativo do sistema operacional, um aplicativo
+    Tauri pode ter apenas 600 KB.
+  </Card>
+</CardGrid>
