@@ -212,7 +212,7 @@ On Windows the frontend files in production apps are now hosted on `http://tauri
 
 ### New `gen` folder
 
-Tauri v2 generates a `src-tauri/gen` folder. It contains the capability JSON schemas (`gen/schemas`), which are written when the app is built and ignored by the `.gitignore` of new projects, and the Android and iOS projects (`gen/android` and `gen/apple`) once you add mobile targets.
+Tauri v2 generates a `src-tauri/gen` folder. Add `/gen/schemas` to your `src-tauri/.gitignore`, these files are written again on every build.
 See [Project Structure](/start/project-structure/) for more information.
 
 ## Detailed Migration Steps
