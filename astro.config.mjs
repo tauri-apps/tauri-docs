@@ -104,7 +104,7 @@ export default defineConfig({
             {
               label: {
                 en: 'Guides',
-                'zh-CN': '指引',
+                'zh-CN': '指南',
                 es: 'Guías',
               },
               id: 'guides',
@@ -356,7 +356,7 @@ export default defineConfig({
               ],
             },
             {
-              label: 'Blog',
+              label: { en: 'Blog', 'zh-CN': '博客' },
               id: 'blog',
               link: '/blog/',
               icon: 'pen',
