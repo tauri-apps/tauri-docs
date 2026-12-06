@@ -24,6 +24,30 @@ emitted when the system creates an activity that is not attached to a window,
 for instance when the app is launched again while a foreground service kept its process alive.
 Pass its `activity_id` to the new `WebviewWindowBuilder::activity_id` (or `WindowBuilder::activity_id`) to attach a window to that activity.
 
+For exampe:
+
+```rust
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .build(tauri::generate_context!())
+        .unwrap()
+        .run(|app, event| {
+            #[cfg(target_os = "android")]
+            if let tauri::RunEvent::ActivityRequested { activity_id, .. } = event {
+                tauri::WebviewWindowBuilder::new(
+                    app,
+                    format!("activity-{activity_id}"),
+                    tauri::WebviewUrl::default(),
+                )
+                .activity_id(activity_id)
+                .build()
+                .unwrap();
+            }
+        });
+}
+```
+
 ### `androidTauriProtocolHostname`
 
 Added `app > androidTauriProtocolHostname` config to serve the Android app from `https://<androidTauriProtocolHostname>` instead of `http(s)://tauri.localhost`,
