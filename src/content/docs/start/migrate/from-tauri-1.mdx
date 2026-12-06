@@ -210,6 +210,11 @@ The `WebviewWindow` JS API type is now re-exported from `@tauri-apps/api/webview
 
 On Windows the frontend files in production apps are now hosted on `http://tauri.localhost` instead of `https://tauri.localhost`. Because of this IndexedDB, LocalStorage and Cookies will be reset unless `dangerousUseHttpScheme` was used in v1. To prevent this you can set `app > windows > useHttpsScheme` to `true` or use `WebviewWindowBuilder::use_https_scheme` to keep using the `https` scheme.
 
+### New `gen` folder
+
+Tauri v2 generates a `src-tauri/gen` folder. Add `/gen/schemas` to your `src-tauri/.gitignore`, these files are written again on every build.
+See [Project Structure](/start/project-structure/) for more information.
+
 ## Detailed Migration Steps
 
 Common scenarios you may encounter when migrating your Tauri 1.0 app to Tauri 2.0.
