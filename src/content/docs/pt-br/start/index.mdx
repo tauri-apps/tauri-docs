@@ -1,0 +1,53 @@
+---
+title: O que é o Tauri?
+description: Informações para começar a usar o Tauri, incluindo pré-requisitos e instruções de instalação
+i18nReady: true
+sidebar:
+  order: 0
+---
+
+O Tauri é um framework para criar binários pequenos e rápidos para todas as principais plataformas desktop e mobile. Os desenvolvedores podem integrar qualquer framework de frontend que compile para HTML, JavaScript e CSS para construir a experiência do usuário, e usar linguagens como Rust, Swift e Kotlin para a lógica do backend quando necessário.
+
+Comece a criar com o [`create-tauri-app`](https://github.com/tauri-apps/create-tauri-app) usando um dos comandos abaixo. Não deixe de seguir o [guia de pré-requisitos](/pt-br/start/prerequisites/) para instalar todas as dependências exigidas pelo Tauri. Para um passo a passo mais detalhado, veja [Criar um projeto](/pt-br/start/create-project/#usando-create-tauri-app).
+
+import Cta from '../../_fragments/cta.mdx';
+
+<Cta />
+
+Depois de criar seu primeiro aplicativo, dê uma olhada em [Estrutura do projeto](/pt-br/start/project-structure/) para entender o que cada arquivo faz.
+
+Ou explore as configurações de projeto e os recursos nos exemplos ([tauri](https://github.com/tauri-apps/tauri/tree/dev/examples) | [plugins-workspace](https://github.com/tauri-apps/plugins-workspace/tree/v2/examples/api)).
+
+## Por que o Tauri?
+
+O Tauri oferece 3 vantagens principais para os desenvolvedores:
+
+- Uma base segura para criar aplicativos
+- Pacotes menores, por usar o webview nativo do sistema
+- Flexibilidade para usar qualquer frontend e bindings para várias linguagens
+
+Saiba mais sobre a filosofia do Tauri no [post de lançamento do Tauri 1.0](/blog/tauri-1-0/).
+
+### Base segura
+
+Por ser construído em Rust, o Tauri aproveita a segurança de memória, a segurança entre threads e a segurança de tipos que o Rust oferece. Aplicativos feitos com Tauri recebem esses benefícios automaticamente, mesmo sem serem desenvolvidos por especialistas em Rust.
+
+O Tauri também passa por uma auditoria de segurança a cada versão major e minor. Ela cobre não só o código da organização Tauri, mas também as dependências upstream das quais o Tauri depende. Claro que isso não elimina todos os riscos, mas oferece uma base sólida para os desenvolvedores construírem em cima.
+
+Leia a [política de segurança do Tauri](https://github.com/tauri-apps/tauri/security/policy) e o [relatório de auditoria do Tauri 2.0](https://github.com/tauri-apps/tauri/blob/dev/audits/Radically_Open_Security-v2-report.pdf).
+
+### Aplicativos menores
+
+Os aplicativos Tauri aproveitam o webview que já existe no sistema de cada usuário. Um aplicativo Tauri contém apenas o código e os arquivos específicos daquele aplicativo, sem precisar empacotar um motor de navegador junto. Isso significa que um aplicativo Tauri mínimo pode ter menos de 600 KB.
+
+Saiba mais sobre como criar aplicativos otimizados no conceito de [Tamanho do aplicativo](/pt-br/concept/size/).
+
+### Arquitetura flexível
+
+Como o Tauri usa tecnologias web, praticamente qualquer framework de frontend é compatível com ele. O [guia de Configuração do frontend](/pt-br/start/frontend/) traz configurações comuns para os frameworks de frontend mais populares.
+
+Os bindings entre JavaScript e Rust ficam disponíveis por meio da função `invoke` no JavaScript, e bindings para Swift e Kotlin estão disponíveis para [Plugins do Tauri](/pt-br/develop/plugins/).
+
+O [TAO](https://github.com/tauri-apps/tao) é responsável por criar as janelas do Tauri e o [WRY](https://github.com/tauri-apps/wry) é responsável por renderizar o webview. Essas bibliotecas são mantidas pelo Tauri e podem ser usadas diretamente se você precisar de uma integração com o sistema mais profunda do que o Tauri oferece.
+
+Além disso, o Tauri mantém vários plugins que ampliam o que o núcleo do Tauri oferece. Você encontra esses plugins, junto com os criados pela comunidade, na [seção de Plugins](/pt-br/plugin/).

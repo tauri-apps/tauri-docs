@@ -106,6 +106,7 @@ export default defineConfig({
                 en: 'Guides',
                 'zh-CN': '指引',
                 es: 'Guías',
+                'pt-BR': 'Guias',
               },
               id: 'guides',
               link: '/start/',
@@ -116,6 +117,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '快速开始',
                     es: 'Guía rápida',
+                    'pt-BR': 'Início rápido',
                   },
                   collapsed: true,
                   items: [
@@ -152,6 +154,7 @@ export default defineConfig({
                       translations: {
                         'zh-CN': '前端配置',
                         es: 'Configuración del frontend',
+                        'pt-BR': 'Configuração do frontend',
                       },
                       collapsed: true,
                       items: [
@@ -165,6 +168,7 @@ export default defineConfig({
                       translations: {
                         'zh-CN': '升级和迁移',
                         es: 'Actualizar y migrar',
+                        'pt-BR': 'Atualizar e migrar',
                       },
                       collapsed: true,
                       items: [{ autogenerate: { directory: 'start/migrate' } }],
@@ -176,6 +180,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '核心概念',
                     es: 'Conceptos básicos',
+                    'pt-BR': 'Conceitos básicos',
                   },
                   collapsed: true,
                   items: [{ autogenerate: { directory: 'concept', collapsed: true } }],
@@ -185,6 +190,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '安全',
                     es: 'Seguridad',
+                    'pt-BR': 'Segurança',
                   },
                   collapsed: true,
                   items: [{ autogenerate: { directory: 'security', collapsed: true } }],
@@ -194,6 +200,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '开发',
                     es: 'Desarrollo',
+                    'pt-BR': 'Desenvolvimento',
                   },
                   collapsed: true,
                   items: [
@@ -240,6 +247,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '分发',
                     es: 'Distribuir',
+                    'pt-BR': 'Distribuir',
                   },
                   collapsed: true,
                   items: [
@@ -253,6 +261,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '学习',
                     es: 'Aprende',
+                    'pt-BR': 'Aprenda',
                   },
                   collapsed: true,
                   items: [
@@ -266,6 +275,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '插件',
                     es: 'Plugins',
+                    'pt-BR': 'Plugins',
                   },
                   collapsed: true,
                   items: [
@@ -279,6 +289,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '关于',
                     es: 'Acerca de',
+                    'pt-BR': 'Sobre',
                   },
                   collapsed: true,
                   items: [
@@ -290,7 +301,12 @@ export default defineConfig({
               ],
             },
             {
-              label: { en: 'References', 'zh-CN': '参考', es: 'Referencias' },
+              label: {
+                en: 'References',
+                'zh-CN': '参考',
+                es: 'Referencias',
+                'pt-BR': 'Referências',
+              },
               id: 'references',
               link: '/reference/cli',
               icon: 'document',
@@ -300,6 +316,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '命令行接口（CLI）',
                     es: 'Interfaz de línea de comandos',
+                    'pt-BR': 'Interface de linha de comando',
                   },
                   link: '/reference/cli/',
                 },
@@ -308,6 +325,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '安全',
                     es: 'Seguridad',
+                    'pt-BR': 'Segurança',
                   },
                   collapsed: true,
                   items: [
@@ -321,6 +339,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '配置',
                     es: 'Configuración',
+                    'pt-BR': 'Configuração',
                   },
                   link: '/reference/config/',
                 },
@@ -329,6 +348,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '环境变量',
                     es: 'Variables de entorno',
+                    'pt-BR': 'Variáveis de ambiente',
                   },
                   link: '/reference/environment-variables/',
                 },
@@ -337,6 +357,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': 'Webview 版本',
                     es: 'Versiones de Webview',
+                    'pt-BR': 'Versões do Webview',
                   },
                   link: '/reference/webview-versions/',
                 },
