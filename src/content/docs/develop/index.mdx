@@ -32,6 +32,27 @@ Please refer to your framework's documentation to learn more and determine the c
 
 :::
 
+:::note[Where the command runs]
+
+`beforeDevCommand`, `beforeBuildCommand` and `beforeBundleCommand` are run by a shell (`sh -c` on Linux and macOS, `cmd /S /C` on Windows).
+By default their working directory is your frontend folder: the folder you run the Tauri CLI from if it contains a `package.json`,
+otherwise the first subfolder (up to three levels deep) that contains one. If no `package.json` is found, the parent folder of `src-tauri` is used.
+
+To run a command in another folder, use the object form and set `cwd`. A relative `cwd` is resolved from the `src-tauri` folder (the folder that contains `tauri.conf.json`):
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../frontend"
+    }
+  }
+}
+```
+
+:::
+
 Otherwise, if you are not using a UI framework or module bundler, you can point Tauri to your frontend source code
 and the Tauri CLI will start a development server for you:
 
