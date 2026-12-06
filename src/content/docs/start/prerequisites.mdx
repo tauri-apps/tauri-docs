@@ -429,6 +429,35 @@ Next: [Create a project](/start/create-project/).
 
 If you run into any issues during installation be sure to check the [Troubleshooting Guide](/develop/debug/) or reach out on the [Tauri Discord](https://discord.com/invite/tauri).
 
+### Proxy Configuration for Downloads
+
+Some Tauri CLI and bundler downloads use the standard `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY` environment variables. Set them in the same terminal session that runs the Tauri command. For example, for an HTTP proxy:
+
+```sh
+export HTTP_PROXY="http://127.0.0.1:8080"
+export HTTPS_PROXY="$HTTP_PROXY"
+export http_proxy="$HTTP_PROXY"
+export https_proxy="$HTTPS_PROXY"
+export NO_PROXY="localhost,127.0.0.1"
+```
+
+If your proxy uses SOCKS, set `ALL_PROXY` and `all_proxy` instead:
+
+```sh
+export ALL_PROXY="socks5://127.0.0.1:1080"
+export all_proxy="$ALL_PROXY"
+```
+
+On Windows PowerShell, set the variables for the current session with:
+
+```powershell
+$env:HTTP_PROXY = "http://127.0.0.1:8080"
+$env:HTTPS_PROXY = $env:HTTP_PROXY
+$env:NO_PROXY = "localhost,127.0.0.1"
+```
+
+Replace the example proxy URL with your own proxy address. Package managers and mobile SDK tools such as Cargo, pnpm, and Gradle may have separate proxy configuration, and proxy settings for the web view at runtime are distinct from these development-time download settings.
+
 <Card title="Next Steps" icon="rocket">
 
 Now that you've installed all of the prerequisites you're ready to [create your first Tauri project](/start/create-project/)!
