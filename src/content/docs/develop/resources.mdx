@@ -8,7 +8,7 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 You may need to include additional files in your application bundle that aren't part of your frontend (your `frontendDist`) directly or which are too big to be inlined into the binary. We call these files `resources`.
 
 :::note
-Resources are not the same as the assets of your frontend. The frontend assets are the files that [`frontendDist`](/reference/config/#frontenddist) points to. Tauri embeds them in the app binary and serves them to the web view, and they can be read from Rust with `AppHandle::asset_resolver()`. Resources are the separate files listed in `bundle > resources`, which are bundled with the app and read from the file system at runtime as described below.
+Resources are not the same as the assets of your frontend. The frontend assets are the files that [`frontendDist`](/reference/config/#frontenddist) points to. When you build your app, Tauri embeds them in the app binary and serves them to the web view, and they can be read from Rust with [`AppHandle::asset_resolver()`](https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.asset_resolver). Resources are the separate files listed in `bundle > resources`, which are bundled with the app and read from the file system at runtime as described below.
 :::
 
 ## Configuration
