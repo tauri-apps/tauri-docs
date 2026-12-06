@@ -1,0 +1,104 @@
+---
+title: Announcing Tauri 2.13
+date: 2026-11-30
+authors: tony
+excerpt: The Tauri team is happy to announce the 2.13 release.
+slug: blog/tauri-2.13
+---
+
+**Tauri 2.13 is here!**
+
+## GTK 0.19
+
+Finally after [gtk3-rs](https://github.com/gtk-rs/gtk3-rs)'s re-continuation of the maintainance and our new MSRV policy,
+we're able to update the chain `gtk > glib` to fix the [Unsoundness in `Iterator` and `DoubleEndedIterator` impls for `glib::VariantStrIter`](https://github.com/advisories/GHSA-wrw7-89jp-8q8g) vulnerability.
+
+We have also raised the MSRV to 1.92 to match this.
+
+## New features
+
+### `RunEvent::ActivityRequested` on Android
+
+Added `RunEvent::ActivityRequested` on Android,
+emitted when the system creates an activity that is not attached to a window,
+for instance when the app is launched again while a foreground service kept its process alive.
+Pass its `activity_id` to the new `WebviewWindowBuilder::activity_id` (or `WindowBuilder::activity_id`) to attach a window to that activity.
+
+For exampe:
+
+```rust
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .build(tauri::generate_context!())
+        .unwrap()
+        .run(|app, event| {
+            #[cfg(target_os = "android")]
+            if let tauri::RunEvent::ActivityRequested { activity_id, .. } = event {
+                tauri::WebviewWindowBuilder::new(
+                    app,
+                    format!("activity-{activity_id}"),
+                    tauri::WebviewUrl::default(),
+                )
+                .activity_id(activity_id)
+                .build()
+                .unwrap();
+            }
+        });
+}
+```
+
+### `androidTauriProtocolHostname`
+
+Added `app > androidTauriProtocolHostname` config to serve the Android app from `https://<androidTauriProtocolHostname>` instead of `http(s)://tauri.localhost`,
+so autofill services can link webview credentials to the app through Digital Asset Links.
+The other custom protocols keep following `useHttpsScheme`.
+
+### Pacman packaging on Arch Linux
+
+Add the `pacman` bundle target for Arch Linux. It produces a `.tar.gz` archive with a `PKGBUILD` and `.SRCINFO` ready to be published to the AUR;
+see `bundle > linux > pacman` for the package name (`<name>-bin` by default), release, dependencies, install script, changelog and source options. `bundle > licenseFile` is installed to `/usr/share/licenses/<pkgname>/`.
+
+The `pacman` target is part of `"all"`, so Linux builds that bundle all targets now also produce the pacman package; list the targets explicitly in `bundle > targets` to opt out.
+
+### Audio and video elements can now play `asset://` URLs on Linux
+
+The `deb`, `rpm` and `pacman` bundles ship a GStreamer plugin in `/usr/lib/<productName>/gstreamer-1.0`, the `appimage` bundle includes it when `bundle > linux > appimage > bundleMediaFramework` is enabled,
+and `tauri dev` downloads it to the tools directory, where development binaries load it from. The plugin is downloaded at bundle time.
+
+The plugin is only used when `app > security > assetProtocol > enable` is set. It reads the requested file directly, so media playback is not restricted by `assetProtocol > scope`.
+
+### `run_mobile_plugin_with_webview`
+
+Added `PluginHandle::run_mobile_plugin_with_webview` and `PluginHandle::run_mobile_plugin_with_webview_async` to run a mobile plugin command on behalf of a webview. The native plugin gets the `UIViewController` (iOS) or `Activity` (Android) hosting that webview through `invoke.viewController` / `invoke.activity`, and `invoke.isContextual` is set, so plugins can present UI using the calling webview's controller or activity. If the webview is gone before the call reaches the native plugin, the call is rejected with the `ORIGIN_UNAVAILABLE` error code.
+
+Plugins get the view controller or activity to present from with `Invoke.presentingViewController()` (iOS) and `Plugin.presentingActivity(invoke)` (Android): contextual calls get the calling one, or `nil`/`null` when the origin is unavailable. Without a webview context, these helpers preserve the existing behavior: iOS uses the controller of the most recently registered webview, and Android uses the activity the plugin was created with. The existing `run_mobile_plugin` APIs and plugin callbacks keep their current behavior.
+
+On Android, `startActivityForResult` and `startIntentSenderForResult` launch contextual calls from the calling activity, rejecting with `RESULT_PENDING` while that activity already has a request of the same kind pending, and with `ORIGIN_UNAVAILABLE` if it is destroyed before the result arrives. Other calls keep using the existing launchers and callbacks.
+
+### `MenuItemBuilder::handler`
+
+Add `handler` to `MenuItemBuilder`, `CheckMenuItemBuilder`, and `IconMenuItemBuilder` to register a callback when a menu item is activated.
+
+For example:
+
+```rust
+MenuItemBuilder::new("item")
+    .handler(|item, _event| {
+        dbg!(item.text().unwrap());
+    })
+    .build(app)?;
+```
+
+This is similar to how the JavaScript API works and much more ergonomic than the `on_menu_event` API before.
+
+## Notable changes
+
+- On Android, Tauri's back callback is now enabled only while the webview can go back or a `back-button` listener is registered
+  so Android 16 and above can now play its predictive back-to-home animation.
+- On Windows, link the Windows resource file, including the application manifest, into all targets of the package instead of only into binaries,
+  so tests that link Tauri no longer fail with `STATUS_ENTRYPOINT_NOT_FOUND`.
+
+## Other changes
+
+[View all changes](/release/core/#213x)
