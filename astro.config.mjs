@@ -208,6 +208,9 @@ export default defineConfig({
                     'develop/icons',
                     {
                       label: 'Debug',
+                      translations: {
+                        'zh-CN': '调试',
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -217,6 +220,9 @@ export default defineConfig({
                     },
                     {
                       label: 'Plugins',
+                      translations: {
+                        'zh-CN': '插件',
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -226,6 +232,9 @@ export default defineConfig({
                     },
                     {
                       label: 'Tests',
+                      translations: {
+                        'zh-CN': '测试',
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -335,7 +344,7 @@ export default defineConfig({
                 {
                   label: 'Webview Versions',
                   translations: {
-                    'zh-CN': 'Webview 版本',
+                    'zh-CN': 'WebView 版本',
                     es: 'Versiones de Webview',
                   },
                   link: '/reference/webview-versions/',
@@ -356,7 +365,10 @@ export default defineConfig({
               ],
             },
             {
-              label: { en: 'Blog', 'zh-CN': '博客' },
+              label: 'Blog',
+              translations: {
+                'zh-CN': '博客',
+              },
               id: 'blog',
               link: '/blog/',
               icon: 'pen',
