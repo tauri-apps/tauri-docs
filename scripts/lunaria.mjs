@@ -4,11 +4,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLunaria, generateDashboard } from '@lunariajs/core';
+import { execSync } from 'node:child_process';
 
 //if (process.env.CONTEXT === 'deploy-preview') {
 //  console.log('Skipping the translation status dashboard on deploy previews');
 //  process.exit(0);
 //}
+
+if (process.env.NETLIFY === 'true') {
+  execSync('git rev-parse --is-shallow-repository && (git fetch --unshallow || git fetch --all) && git rev-parse --is-shallow-repository', { stdio: 'inherit' });
+}
 
 const lunaria = await createLunaria();
 const status = await lunaria.getFullStatus();
