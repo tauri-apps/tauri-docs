@@ -366,9 +366,6 @@ export default defineConfig({
             },
             {
               label: 'Blog',
-              translations: {
-                'zh-CN': '博客',
-              },
               id: 'blog',
               link: '/blog/',
               icon: 'pen',
