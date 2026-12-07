@@ -38,7 +38,7 @@
     "astrojs-service-worker": "^2.0.3",
     "mdast-util-definitions": "^6.0.0",
     "mdast-util-to-string": "^4.0.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "prettier-plugin-astro": "^1.1.2",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
