@@ -23,7 +23,7 @@
     "build:releases": "pnpm --filter releases-site run generate",
     "build:astro": "astro build",
     "build:lunaria": "node ./scripts/lunaria.mjs",
-    "build": "pnpm dev:setup && git rev-parse --is-shallow-repository && pnpm build:references && pnpm build:config && pnpm build:cli && pnpm build:releases && pnpm build:astro && pnpm build:lunaria",
+    "build": "pnpm dev:setup && git rev-parse --is-shallow-repository && (git fetch --unshallow || git fetch --all) && git rev-parse --is-shallow-repository && pnpm build:references && pnpm build:config && pnpm build:cli && pnpm build:releases && pnpm build:astro && pnpm build:lunaria",
     "preview": "astro preview",
     "test": "node --test \"src/**/*.test.ts\""
   },
