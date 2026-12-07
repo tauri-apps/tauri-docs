@@ -9,7 +9,7 @@ i18nReady: true
 
 Tauri 是一个多语言、通用的且组合性极强的工具包。开发者可以借此开发各种各样的应用。Tauri 使用 Rust 编写，并使用 WebView 渲染 HTML 页面。因此它可以用于开发桌面应用。使用 Tauri 开发的应用可以使用 JS API 和 Rust API 组件来让 WebView 通过消息控制操作系统。开发者不仅可以按需扩展默认 API，还可以轻松地连接 WebView 与基于 Rust 的后端。
 
-Tauri 应用支持[系统托盘](/learn/system-tray/)、[应用内更新](/plugin/updater/)等功能。同时操作系统也支持管理 Tauri 应用。Tauri 使用系统自带的 WebView，不附带运行时，因此应用非常小巧。Tauri 使用 Rust 生成最终的二进制文件，因此这也让[逆向 Tauri 应用](/security/)并非易事。
+Tauri 应用支持[系统托盘](/zh-cn/learn/system-tray/)、[应用内更新](/zh-cn/plugin/updater/)等功能。同时操作系统也支持管理 Tauri 应用。Tauri 使用系统自带的 WebView，不附带运行时，因此应用非常小巧。Tauri 使用 Rust 生成最终的二进制文件，因此这也让[逆向 Tauri 应用](/zh-cn/security/)并非易事。
 
 ### Tauri 不是什么
 
@@ -58,7 +58,7 @@ Core."tauri-runtime-wry" -> Upstream.Wry {style.animated: true}
 
 [在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri)
 
-它是将所有内容整合在一起的 crate，也是 Tauri 最核心的 crate。运行时、宏、工具和 API 都被它汇集在一起。tauri 在编译期读取 [`tauri.conf.json`](/reference/config/) 以引入相关特性，同时执行应用的实际配置（甚至包括项目中的 `Cargo.toml` 文件）。同时它也在运行时处理脚本注入（用于 polyfill 与原型修订）的相关工作，承载用于系统交互的 API，甚至管理应用更新流程。
+它是将所有内容整合在一起的 crate，也是 Tauri 最核心的 crate。运行时、宏、工具和 API 都被它汇集在一起。tauri 在编译期读取 [`tauri.conf.json`](/zh-cn/reference/config/) 以引入相关特性，同时执行应用的实际配置（甚至包括项目中的 `Cargo.toml` 文件）。同时它也在运行时处理脚本注入（用于 polyfill 与原型修订）的相关工作，承载用于系统交互的 API，甚至管理应用更新流程。
 
 ### tauri-runtime
 
@@ -88,7 +88,7 @@ Tauri 自身与底层 WebView 库之间的粘合层。
 
 [在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-codegen)
 
-嵌入、散列并压缩包括应用图标以及系统托盘图标在内的资源。在编译期解析 [`tauri.conf.json`](/reference/config/) 并生成 `Config` 结构体。
+嵌入、散列并压缩包括应用图标以及系统托盘图标在内的资源。在编译期解析 [`tauri.conf.json`](/zh-cn/reference/config/) 并生成 `Config` 结构体。
 
 ### tauri-runtime-wry
 
@@ -162,7 +162,7 @@ Tauri 将 WRY 用作抽象层，负责确定使用哪个 WebView（以及交互�
 
 ## 插件
 
-[Tauri 插件开发指南](/develop/plugins/)
+[Tauri 插件开发指南](/zh-cn/develop/plugins/)
 
 通常来讲，插件由第三方开发（当然也有一些插件是官方开发并支持的）。一个插件通常需要完成 3 件事：
 
