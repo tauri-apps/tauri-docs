@@ -10,9 +10,10 @@
 // Docs often show a builder chain on its own (`tauri::Builder::default().setup(..)`),
 // so the trailing expression of a block without `fn main` is terminated with a `;`.
 //
-// usage: node check-rust.mjs [--report] [--all-locales] [--verbose] [paths...] [-- <cargo test args>]
+// usage: node check-rust.mjs [--report] [--all-locales] [--verbose] [--list] [paths...] [-- <cargo test args>]
 //   paths          only check docs files starting with these paths (relative to the repo root),
 //                  e.g. src/content/docs/plugin/
+//   --list         print the blocks that would be checked and exit, without compiling them
 //   --report       print failures but exit successfully
 //   --all-locales  also check translated pages
 //   --verbose      print the full compiler output of each failure
@@ -47,6 +48,12 @@ const blocks = blocksFor(['rust', 'rs'], { allLocales: args.includes('--all-loca
     !hasFlag(block, 'ignore') &&
     (!paths.length || paths.some((prefix) => block.file.startsWith(prefix.replace(/^\.\//, ''))))
 );
+
+if (args.includes('--list')) {
+  // the line of the opening fence, like the failures
+  for (const block of blocks) console.log(`${block.file}:${block.line - 1}`);
+  await exit(0);
+}
 
 if (!blocks.length) {
   console.log('no Rust blocks to check');

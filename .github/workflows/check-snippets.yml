@@ -1,6 +1,16 @@
 name: 'Check code snippets'
 
 on:
+  # the run on v2 saves the Rust cache that pull requests restore
+  push:
+    branches:
+      - v2
+    paths:
+      - 'src/content/docs/**'
+      - 'packages/doc-snippets/**'
+      - 'packages/tauri'
+      - 'packages/plugins-workspace'
+      - '.github/workflows/check-snippets.yml'
   pull_request:
     paths:
       - 'src/content/docs/**'
@@ -14,7 +24,7 @@ permissions:
 
 concurrency:
   group: snippets-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   typescript:
@@ -42,19 +52,50 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # a pull request is checked out as a merge commit, its first parent is the base branch
+          fetch-depth: 2
+
+      # Each block compiles on its own, so a pull request only needs the pages it changes.
+      # Every page is checked on v2, and when the crates or the checker change.
+      - name: Find the pages to check
+        id: scope
+        run: |
+          pages="$RUNNER_TEMP/pages"
+          : > "$pages"
+          blocks=all
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git -c core.quotePath=false diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+            if ! grep -qE '^(packages/doc-snippets/|packages/(tauri|plugins-workspace)$|\.github/workflows/check-snippets\.yml$)' "$RUNNER_TEMP/changed"; then
+              grep '^src/content/docs/' "$RUNNER_TEMP/changed" > "$pages" || true
+              xargs -r -d '\n' -a "$pages" node packages/doc-snippets/check-rust.mjs --list > "$RUNNER_TEMP/blocks"
+              cat "$RUNNER_TEMP/blocks"
+              blocks=$(wc -l < "$RUNNER_TEMP/blocks")
+            fi
+          fi
+          echo "Rust blocks to check: $blocks"
+          echo "blocks=$blocks" >> "$GITHUB_OUTPUT"
 
       - run: git submodule update --init packages/tauri packages/plugins-workspace
+        if: steps.scope.outputs.blocks != '0'
 
       - name: Install Linux dependencies
+        if: steps.scope.outputs.blocks != '0'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
 
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.scope.outputs.blocks != '0'
 
       - uses: Swatinem/rust-cache@v2
+        if: steps.scope.outputs.blocks != '0'
         with:
           workspaces: packages/doc-snippets
+          # a cache saved by a pull request is only visible to that pull request
+          save-if: ${{ github.ref == 'refs/heads/v2' }}
 
       - name: Compile Rust blocks
-        run: node packages/doc-snippets/check-rust.mjs
+        if: steps.scope.outputs.blocks != '0'
+        # the list of pages is empty when every page is checked
+        run: xargs -d '\n' -a "$RUNNER_TEMP/pages" node packages/doc-snippets/check-rust.mjs
