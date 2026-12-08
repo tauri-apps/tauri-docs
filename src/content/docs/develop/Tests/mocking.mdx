@@ -33,11 +33,16 @@ The following examples use [Vitest], but you can use any other frontend testing 
 
 ### Mocking Commands for `invoke`
 
+With Vitest and `jsdom` installed, save this example as `src/tauri.test.ts` in your frontend project and run
+`npx vitest run src/tauri.test.ts`. The environment comment sets up a browser-like `window` for this test file.
+The test calls `invoke` and checks the mock's result without starting Tauri or compiling the Rust backend.
+
 ```typescript
-import { beforeAll, expect, test } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, beforeAll, expect, test } from 'vitest';
 import { randomFillSync } from 'crypto';
 
-import { mockIPC } from '@tauri-apps/api/mocks';
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { invoke } from '@tauri-apps/api/core';
 
 // jsdom doesn't come with a WebCrypto implementation
@@ -52,14 +57,17 @@ beforeAll(() => {
   });
 });
 
-test('invoke simple', async () => {
+afterEach(() => clearMocks());
+
+test('invoke returns the result of a mocked command', async () => {
   mockIPC((cmd, args) => {
-    // simulated rust command called "add" that just adds two numbers
     if (cmd === 'add') {
       const { a, b } = args as { a: number; b: number };
       return a + b;
     }
   });
+
+  await expect(invoke<number>('add', { a: 12, b: 15 })).resolves.toBe(27);
 });
 ```
 
