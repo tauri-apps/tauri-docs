@@ -13,7 +13,10 @@ if (process.env.CONTEXT === 'deploy-preview') {
 
 if (process.env.NETLIFY === 'true') {
   // Netlify seems to have started to do shallow clones roughly at the beginning of Dec 2026
-  execSync('git rev-parse --is-shallow-repository && (git fetch --unshallow || git fetch --all) && git rev-parse --is-shallow-repository', { stdio: 'inherit' });
+  execSync(
+    'git rev-parse --is-shallow-repository && (git fetch --unshallow || git fetch --all) && git rev-parse --is-shallow-repository',
+    { stdio: 'inherit' }
+  );
 }
 
 const lunaria = await createLunaria();
