@@ -63,6 +63,12 @@
       "matchManagers": ["cargo"],
       "matchFileNames": ["packages/doc-snippets/**"],
       "groupName": "doc-snippets crates"
+    },
+    {
+      "description": "Disable wasm-bindgen updates",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["wasm-bindgen", "wasm-bindgen-futures"],
+      "enabled": false
     }
   ]
 }
