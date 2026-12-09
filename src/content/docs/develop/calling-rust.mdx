@@ -144,6 +144,7 @@ If a command can return an error, the promise returned by `invoke()` rejects and
 Add the `catch` attribute to get the error back as a `Result` instead:
 
 ```rust
+# use wasm_bindgen::prelude::*;
 #[wasm_bindgen]
 extern "C" {
     // invoke a command that can return an error
@@ -151,10 +152,12 @@ extern "C" {
     async fn try_invoke(cmd: &str, args: JsValue) -> Result<JsValue, JsValue>;
 }
 
+# async fn login(args: JsValue) {
 match try_invoke("login", args).await {
     Ok(message) => { /* the command returned `Ok` */ }
     Err(error) => { /* the command returned `Err` */ }
 }
+# }
 ```
 
 ### Passing Arguments
