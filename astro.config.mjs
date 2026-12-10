@@ -104,7 +104,7 @@ export default defineConfig({
             {
               label: {
                 en: 'Guides',
-                'zh-CN': '指引',
+                'zh-CN': '指南',
                 es: 'Guías',
                 ru: 'Руководства',
               },
@@ -230,7 +230,10 @@ export default defineConfig({
                     'develop/icons',
                     {
                       label: 'Debug',
-                      translations: { ru: 'Отладка' },
+                      translations: {
+                        ru: 'Отладка',
+                        'zh-CN': '调试',
+                      }
                       collapsed: true,
                       items: [
                         {
@@ -240,7 +243,10 @@ export default defineConfig({
                     },
                     {
                       label: 'Plugins',
-                      translations: { ru: 'Плагины' },
+                      translations: {
+                        ru: 'Плагины',
+                        'zh-CN': '插件',
+                      }
                       collapsed: true,
                       items: [
                         {
@@ -250,7 +256,10 @@ export default defineConfig({
                     },
                     {
                       label: 'Tests',
-                      translations: { ru: 'Тесты' },
+                      translations: {
+                        ru: 'Тесты',
+                        'zh-CN': '测试',
+                      }
                       collapsed: true,
                       items: [
                         'develop/tests',
@@ -438,7 +447,7 @@ export default defineConfig({
                 {
                   label: 'Webview Versions',
                   translations: {
-                    'zh-CN': 'Webview 版本',
+                    'zh-CN': 'WebView 版本',
                     es: 'Versiones de Webview',
                     ru: 'Версии Webview',
                   },

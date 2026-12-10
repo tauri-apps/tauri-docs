@@ -1,0 +1,133 @@
+---
+title: 应用图标
+sidebar:
+  order: 1
+---
+
+{/* TODO: More platform specific explanations like macOS requiring padding in the icon (waiting for https://github.com/tauri-apps/tauri/pull/11037) */}
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+Tauri 在项目中内置了一套基于 Tauri Logo 的应用图标。不过，你肯定不希望在发布应用的时候使用这套图标。好在，Tauri 命令行提供了 `icon` 命令来解决这个问题。该命令会读取指定的源文件（默认为 `"./app-icon.png"`），并自动生成适用于各个平台的图标。
+
+:::note[文件类型说明]
+
+- `icon.icns`：macOS
+- `icon.ico`：Windows
+- `*.png`：Linux
+- `Square*Logo.png` 和 `StoreLogo.png`：目前暂未使用，预留给 AppX / Microsoft Store 应用
+
+某些类型的图标也可能用于上述列表以外的平台（尤其是 `png` 格式）。因此，我们仍建议保留所有类型的图标，即使你只希望为一部分平台构建应用。
+
+:::
+
+## 命令用法
+
+<CommandTabs
+  npm="npm run tauri icon"
+  yarn="yarn tauri icon"
+  pnpm="pnpm tauri icon"
+  cargo="cargo tauri icon"
+  deno="deno task tauri icon"
+/>
+
+```console
+> pnpm tauri icon --help
+
+Generate various icons for all major platforms
+
+Usage: pnpm run tauri icon [OPTIONS] [INPUT]
+
+Arguments:
+  [INPUT]  Path to the source icon (squared PNG or SVG file with transparency) [default: ./app-icon.png]
+
+Options:
+  -o, --output <OUTPUT>        Output directory. Default: 'icons' directory next to the tauri.conf.json file
+  -v, --verbose...             Enables verbose logging
+  -p, --png <PNG>              Custom PNG icon sizes to generate. When set, the default icons are not generated
+      --ios-color <IOS_COLOR>  The background color of the iOS icon - string as defined in the W3C's CSS Color Module Level 4 <https://www.w3.org/TR/css-color-4/> [default: #fff]
+  -h, --help                   Print help
+  -V, --version                Print version
+```
+
+默认情况下，**桌面端**图标会生成到 `src-tauri/icons` 中，并在构建时自动打包。
+
+如果你希望从其他位置加载图标，可以修改 `tauri.conf.json` 中的如下配置：
+
+```json
+{
+  "bundle": {
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}
+```
+
+**移动端**图标则会直接生成到 Xcode 和 Android Studio 工程中！
+
+## 手动创建图标
+
+如果你更倾向于自行制作这些图标（例如你对小尺寸图标拥有更简洁的设计，或不想依赖 CLI 内部的图像缩放方法），请确保你的图标满足下方要求：
+
+- `icon.icns`：[`icns`] 文件必须满足相关的尺寸要求与命名规范，详情请参阅 [Tauri 仓库中的相关说明]。
+- `icon.ico`：[`ico`] 文件必须包含 16px、24px、32px、48px、64px 和 256px 尺寸的图标。为确保*开发*过程中 ICO 图标能够获得最佳显示效果，我们建议将 32px 尺寸的图标放在首位。
+- `png`：PNG 图标必须满足以下要求：1. 宽度与高度相等 2. 采用 RGBA 格式（RGB + 透明通道），并且每像素为 32 位（每个颜色通道 8 位）。桌面端常用的图标尺寸为 32px、128px、256px 和 512px。我们建议至少提供与 `tauri icon` 命令生成结果相同的图标文件，即：`32x32.png`、`128x128.png`、`128x128@2x.png` 和 `icon.png`。
+
+### Android
+
+对于 Android 平台，你需要准备一系列尺寸不同 PNG 图标。对于 PNG 文件的要求见上。这些图标必须放置在 Android 工程所对应的目录中。
+
+- `src-tauri/gen/android/app/src/main/res/`
+  - `mipmap-hdpi/`
+    - `ic_launcher.png`、`ic_launcher_round.png`：49x49px
+    - `ic_launcher_foreground.png`：162x162px
+  - `mipmap-mdpi/`
+    - `ic_launcher.png`、`ic_launcher_round.png`：48x48px
+    - `ic_launcher_foreground.png`：108x108px
+  - `mipmap-xhdpi/`
+    - `ic_launcher.png`、`ic_launcher_round.png`：96x96px
+    - `ic_launcher_foreground.png`：216x216px
+  - `mipmap-xxhdpi/`
+    - `ic_launcher.png`、`ic_launcher_round.png`：144x144px
+    - `ic_launcher_foreground.png`：324x324px
+  - `mipmap-xxxhdpi/`
+    - `ic_launcher.png`、`ic_launcher_round.png`：192x192px
+    - `ic_launcher_foreground.png`：432x432px
+
+如果无法使用 `tauri icon` 命令，我们建议使用 Android Studio 提供的 [Image Asset Studio] 工具生成图标。
+
+### iOS
+
+对于 iOS 平台，你同样需要准备符合上述格式要求的 PNG 图标，但有两点不同：**图标不能包含透明通道**，并且需要提供不同尺寸的版本。
+
+这些图标必须直接放置在 Xcode 项目的 `src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/` 目录下。
+
+具体需要准备以下尺寸的图标：
+
+- 20px：1x、2x、3x，以及一个额外图标
+- 29px：1x、2x、3x，以及一个额外图标
+- 40px：1x、2x、3x，以及一个额外图标
+- 60px：2x、3x
+- 76px：1x、2x
+- 83.5px：2x
+- 512px：2x（文件名为 `AppIcon-512@2x.png`）
+
+文件名格式为 `AppIcon-{size}x{size}@{scaling}{extra}.png`。
+
+以 20px 图标为例，你需要准备 20x20、40x40 和 60x60 三种尺寸的图标，文件名分别为：
+
+- `AppIcon-20x20@1x.png`
+- `AppIcon-20x20@2x.png`
+- `AppIcon-20x20@3x.png`
+
+此外，还需要额外提供一份 2x 图标，文件名为 `AppIcon-20x20@2x-1.png`（即上述所说的“额外图标”）。
+
+[`icns`]: https://en.wikipedia.org/wiki/Apple_Icon_Image_format
+[Tauri 仓库中的相关说明]: https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-cli/src/helpers/icns.json
+[`ico`]: https://en.wikipedia.org/wiki/ICO_(file_format)
+[Image Asset Studio]: https://developer.android.com/studio/write/create-app-icons

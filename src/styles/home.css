@@ -26,13 +26,24 @@
 
 /*
  * Hover effects
- * Lift the inner card rather than the link itself: moving the hovered element
- * shifts its hit area away from the pointer, which toggles :hover on and off
- * near the card edges and makes the card bounce.
+ * Only on devices that can hover: touch screens emulate :hover on tap and keep
+ * it applied, so cards would light up and lift while the page is scrolled.
  */
-.card-link:hover > .card {
-  transform: translateY(-4px);
-  filter: brightness(1.1);
+@media (hover: hover) {
+  .card-link:hover > .card {
+    filter: brightness(1.1);
+  }
+
+  /*
+   * Lift the inner card rather than the link itself: moving the hovered element
+   * shifts its hit area away from the pointer, which toggles :hover on and off
+   * near the card edges and makes the card bounce.
+   * Skip the lift on a keyboard-focused card, since the browser's focus ring is
+   * drawn on the link and would separate from the lifted card.
+   */
+  .card-link:hover:not(:focus-visible) > .card {
+    transform: translateY(-4px);
+  }
 }
 
 /**

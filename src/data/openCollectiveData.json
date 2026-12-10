@@ -895,6 +895,17 @@
     "type": "ORGANIZATION"
   },
   {
+    "name": "INSTABOOST",
+    "id": "INSTABOOST",
+    "avatarUrl": "https://images.opencollective.com/instaboostme/9ee9506/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/instaboostme",
+    "socialLinks": {
+      "website": "https://instaboost.me/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
     "name": "James Carlson",
     "id": "James Carlson",
     "avatarUrl": "https://images.opencollective.com/james-carlson/baddfff/avatar/256.jpg",
@@ -1122,6 +1133,17 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Ставки на спорт",
+    "id": "Ставки на спорт",
+    "avatarUrl": "https://images.opencollective.com/stavki-na-sport-ua/3c02929/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/stavki-na-sport-ua",
+    "socialLinks": {
+      "website": "https://betking.com.ua/sports-book/"
+    },
+    "tier": "bronze",
+    "type": "ORGANIZATION"
+  },
+  {
     "name": "bigbeno37",
     "id": "bigbeno37",
     "avatarUrl": "https://images.opencollective.com/bigbeno37/avatar/256.jpg",
@@ -1141,17 +1163,6 @@
     },
     "tier": "bronze",
     "type": "INDIVIDUAL"
-  },
-  {
-    "name": "Ставки на спорт",
-    "id": "Ставки на спорт",
-    "avatarUrl": "https://images.opencollective.com/stavki-na-sport-ua/ecee984/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/stavki-na-sport-ua",
-    "socialLinks": {
-      "website": "https://betking.com.ua/sports-book/"
-    },
-    "tier": "bronze",
-    "type": "ORGANIZATION"
   },
   {
     "name": "Ruslanas Abdrachimovas",
