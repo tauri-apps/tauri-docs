@@ -233,7 +233,7 @@ export default defineConfig({
                       translations: {
                         ru: 'Отладка',
                         'zh-CN': '调试',
-                      }
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -246,7 +246,7 @@ export default defineConfig({
                       translations: {
                         ru: 'Плагины',
                         'zh-CN': '插件',
-                      }
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -259,7 +259,7 @@ export default defineConfig({
                       translations: {
                         ru: 'Тесты',
                         'zh-CN': '测试',
-                      }
+                      },
                       collapsed: true,
                       items: [
                         'develop/tests',

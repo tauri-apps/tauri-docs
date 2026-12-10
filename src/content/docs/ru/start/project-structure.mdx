@@ -23,14 +23,17 @@ i18nReady: true
 │   │   ├── icon.png
 │   │   ├── icon.icns
 │   │   └── icon.ico
-│   └── capabilities/
-│       └── default.json
+│   ├── capabilities/
+│   │   └── default.json
+│   └── gen/
+│       └── schemas/
 ```
 
 В данном случае проект на JavaScript находится в корневом уровне, а проект на Rust расположен внутри `src-tauri/`. Проект на Rust — это обычный [проект Cargo](https://doc.rust-lang.org/cargo/guide/project-layout.html) с некоторыми дополнительными файлами:
 
 - `tauri.conf.json` — это основной файл конфигурации для Tauri, он содержит всё: от идентификатора приложения до URL сервера разработки. Этот файл также служит маркером для [CLI Tauri](/reference/cli/), чтобы найти проект на Rust. Чтобы узнать об этом больше, см. [Конфигурация Tauri](/ru/develop/configuration-files/#конфигурация-tauri).
 - Каталог `capabilities/` — это папка по умолчанию, из которой Tauri читает [файлы возможностей](/ru/security/capabilities/) (кратко: здесь нужно разрешить команды, чтобы использовать их в своём коде JavaScript). Чтобы узнать об этом больше, см. раздел [Безопасность](/ru/security/).
+- Каталог `gen/` содержит файлы, генерируемые Tauri. В `gen/schemas/` хранятся JSON-схемы для [файлов возможностей](/ru/security/capabilities/), которые записывает `tauri_build::build()` при сборке приложения, а `.gitignore` нового проекта игнорирует `/gen/schemas`. Команды `tauri android init` и `tauri ios init` создают проекты Android и iOS в `gen/android/` и `gen/apple/`.
 - Каталог `icons/` — это каталог вывода по умолчанию команды [`tauri icon`](/reference/cli/#icon); обычно на него ссылаются в `tauri.conf.json > bundle > icon`, и он используется для значков приложения.
 - `build.rs` содержит `tauri_build::build()`, которая используется для системы сборки tauri.
 - `src/lib.rs` содержит код Rust и точку входа для мобильных устройств (функцию, помеченную `#[cfg_attr(mobile, tauri::mobile_entry_point)]`). Мы не пишем код непосредственно в `main.rs`, потому что при сборке для мобильных устройств ваше приложение компилируется в библиотеку и загружается через фреймворки платформы.

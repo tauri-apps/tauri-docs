@@ -209,6 +209,11 @@ Tauri v2 вводит поддержку нескольких WebView, кото�
 
 В Windows файлы фронтенда в производственных приложениях теперь размещаются на `http://tauri.localhost` вместо `https://tauri.localhost`. Из-за этого IndexedDB, LocalStorage и Cookies будут сброшены, если в v1 не использовался `dangerousUseHttpScheme`. Чтобы предотвратить это, вы можете установить `app > windows > useHttpsScheme` в `true` или использовать `WebviewWindowBuilder::use_https_scheme`, чтобы продолжать использовать схему `https`.
 
+### Новая папка `gen`
+
+Tauri v2 генерирует папку `src-tauri/gen`. Добавьте `/gen/schemas` в ваш `src-tauri/.gitignore` — эти файлы перезаписываются при каждой сборке.
+Подробнее см. [Структура проекта](/ru/start/project-structure/).
+
 ## Подробные шаги миграции
 
 Типовые сценарии, с которыми вы можете столкнуться при миграции вашего приложения Tauri 1.0 на Tauri 2.0.

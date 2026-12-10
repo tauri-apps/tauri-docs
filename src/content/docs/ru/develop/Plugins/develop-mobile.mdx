@@ -522,7 +522,22 @@ class ExamplePlugin: Plugin {
 </Tabs>
 
 Tauri автоматически реализует две команды для плагина: `checkPermissions` и `requestPermissions`.
-Эти команды можно вызывать напрямую из JavaScript или Rust:
+Эти команды можно вызывать напрямую из JavaScript или Rust.
+
+Вызовы из JavaScript проходят через [систему разрешений](/ru/security/permissions/), как и любая другая команда плагина,
+поэтому плагин должен их объявить, а приложение — разрешить:
+
+1. Добавьте `check_permissions` и `request_permissions` в список `COMMANDS` в `build.rs` плагина.
+   Это создаст разрешения `allow-check-permissions` и `allow-request-permissions`.
+2. Включите эти разрешения в набор разрешений по умолчанию плагина (`permissions/default.toml`),
+   или предоставьте их в [возможностях](/ru/security/capabilities/) приложения, например `<plugin-name>:allow-check-permissions`.
+3. Вызывайте команды как `plugin:<plugin-name>|check_permissions` и `plugin:<plugin-name>|request_permissions`.
+   Когда у плагина нет Rust-команды с таким именем, Tauri перенаправляет вызов нативному плагину
+   и преобразует имя команды в camelCase (`checkPermissions` и `requestPermissions`).
+
+```rust title="build.rs"
+const COMMANDS: &[&str] = &["ping", "check_permissions", "request_permissions"];
+```
 
 <Tabs syncKey="lang">
 <TabItem label="JavaScript">
@@ -536,7 +551,7 @@ interface Permissions {
 
 // check permission state
 const permission = await invoke<Permissions>(
-  'plugin:<plugin-name>|checkPermissions'
+  'plugin:<plugin-name>|check_permissions'
 );
 
 if (permission.postNotification === 'prompt-with-rationale') {
@@ -546,7 +561,7 @@ if (permission.postNotification === 'prompt-with-rationale') {
 // request permission
 if (permission.postNotification.startsWith('prompt')) {
   const state = await invoke<Permissions>(
-    'plugin:<plugin-name>|requestPermissions',
+    'plugin:<plugin-name>|request_permissions',
     { permissions: ['postNotification'] }
   );
 }

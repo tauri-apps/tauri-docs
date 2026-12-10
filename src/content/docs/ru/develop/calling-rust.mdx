@@ -140,6 +140,26 @@ extern "C" {
 }
 ```
 
+Если команда может вернуть ошибку, promise, возвращаемый `invoke()`, отклоняется, и привязка без `catch` вызывает панику.
+Добавьте атрибут `catch`, чтобы получать ошибку как `Result` вместо этого:
+
+```rust
+# use wasm_bindgen::prelude::*;
+#[wasm_bindgen]
+extern "C" {
+    // invoke a command that can return an error
+    #[wasm_bindgen(catch, js_namespace = ["window", "__TAURI__", "core"], js_name = invoke)]
+    async fn try_invoke(cmd: &str, args: JsValue) -> Result<JsValue, JsValue>;
+}
+
+# async fn login(args: JsValue) {
+match try_invoke("login", args).await {
+    Ok(message) => { /* the command returned `Ok` */ }
+    Err(error) => { /* the command returned `Err` */ }
+}
+# }
+```
+
 ### Передача аргументов
 
 Обработчики ваших команд могут принимать аргументы:
