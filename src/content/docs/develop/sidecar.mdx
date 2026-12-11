@@ -34,6 +34,14 @@ So `binaries/my-sidecar` would represent `<PROJECT ROOT>/src-tauri/binaries/my-s
 To make the external binary work on each supported architecture, a binary with the same name and a `-$TARGET_TRIPLE` suffix must exist on the specified path.
 For instance, `"externalBin": ["binaries/my-sidecar"]` requires a `src-tauri/binaries/my-sidecar-x86_64-unknown-linux-gnu` executable on Linux or `src-tauri/binaries/my-sidecar-aarch64-apple-darwin` on Mac OS with Apple Silicon.
 
+:::caution[Choosing a sidecar name]
+
+Sidecars are placed in the same folder as your app's main executable, using the file name without the `-$TARGET_TRIPLE` suffix.
+Give each sidecar a name that is different from the main executable (your Cargo package name, or [`mainBinaryName`](/reference/config/#mainbinaryname) if you set it) and from your other sidecars, otherwise one file replaces the other.
+`tauri-build` reports an error when it detects a sidecar with the same name as your Cargo package.
+
+:::
+
 You can find your **current** platform's `-$TARGET_TRIPLE` suffix by running the following command:
 
 ```sh
