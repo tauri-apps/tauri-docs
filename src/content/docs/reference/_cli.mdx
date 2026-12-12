@@ -23,6 +23,24 @@ You can add the Tauri CLI to your current project using your package manager of 
   cargo='cargo install tauri-cli --version "^2.0.0" --locked'
 />
 
+## Use a prebuilt CLI in an offline environment
+
+Before going offline, download a `cargo-tauri` archive from the
+[Tauri CLI releases](https://github.com/tauri-apps/tauri/releases?q=tauri-cli).
+Choose a release tagged `tauri-cli-v…` and an archive that matches the
+operating system and architecture of the machine running the build.
+The available targets vary by release.
+
+Extract the executable and add its directory to `PATH`.
+Run `cargo tauri --version` if Cargo is available, or
+`cargo-tauri tauri --version` to check the binary directly.
+
+The archive supplies the CLI executable. Prepare the app's Rust dependencies,
+system prerequisites, and any bundled installer tools separately for the
+offline build. If there is no prebuilt CLI for your build machine and you
+need to compile it offline, [vendor the CLI's Cargo dependencies](https://doc.rust-lang.org/cargo/commands/cargo-vendor.html)
+before going offline.
+
 :::tip[Developing a Plugin]
 
 For CLI commands related to developing plugins visit the [Develop a Tauri Plugin guide](/develop/plugins/).
