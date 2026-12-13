@@ -1,0 +1,30 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -47,1 +47,2 @@
+     emitExternalStylesheet?: boolean | undefined;
++    injectCssAndJs?: 'inline' | 'head';
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -131,3 +131,3 @@
+   const hashedScripts = [];
+-  plugins.push({
++  if (ecConfig?.injectCssAndJs !== "head") plugins.push({
+     name: "astro-expressive-code",
+@@ -186,1 +186,1 @@
+-  if (emitExternalStylesheet) {
++  if (emitExternalStylesheet || ecConfig?.injectCssAndJs === "head") {
+@@ -342,1 +342,3 @@
+   const modules = {};
++  if (processedEcConfig.injectCssAndJs === "head")
++    modules["virtual:astro-expressive-code/styles.css"] = styles[0][1];
+@@ -444,2 +446,2 @@
+-    {
++    processedEcConfig.injectCssAndJs !== "head" && {
+       name: "vite-plugin-astro-expressive-code-build",
+@@ -487,1 +489,4 @@
++        if (processedEcConfig.injectCssAndJs === "head") {
++          args.injectScript("page", hashedScripts[0][1]);
++        }
+         const rehypeExpressiveCodeOptions = {

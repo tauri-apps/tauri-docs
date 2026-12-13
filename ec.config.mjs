@@ -6,4 +6,5 @@ import { pluginHiddenLines } from './src/plugins/expressive-code-hidden-lines.mj
 
 export default defineEcConfig({
   plugins: [pluginHiddenLines()],
+  injectCssAndJs: 'head',
 });
