@@ -1,30 +1,252 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -47,1 +47,2 @@
+@@ -20,6 +20,12 @@ type CreateAstroRendererArgs = {
+     logger?: ConfigSetupHookArgs['logger'] | undefined;
+ };
+ type AstroExpressiveCodeRenderer = RehypeExpressiveCodeRenderer & {
+-    hashedStyles: [string, string][];
+-    hashedScripts: [string, string][];
++    hashedStyles: {
++        route: string;
++        content: string;
++    };
++    hashedScripts: {
++        route: string;
++        content: string;
++    };
+ };
+@@ -46,4 +52,21 @@
+      */
      emitExternalStylesheet?: boolean | undefined;
-+    injectCssAndJs?: 'inline' | 'head';
++    /**
++     * Controls how the CSS and JavaScript for expressive code blocks are injected.
++     *
++     * - `'inline'` - Inject the CSS and JavaScript inside each rendered `<Code />` Astro component and fenced code block in Markdown files.
++     *   Note this might cause the browser to render half of the page then when encountered the first code block,
++     *   it will be blocked to get the CSS and then render the rest of the page,
++     *   this might also injected them multiple times in some cases.
++     * - `'head'` - Inject the CSS and JavaScript once into the document `<head>`.
++     *   Note this will inject them to every page.
++     * - `'none'` - Do not inject any CSS or JavaScript.
++     *   You can import them in your Astro components through
++     * 	 `import virtual:astro-expressive-code/styles.css` in the font matter
++     * 	 and `<script src="virtual:astro-expressive-code/scripts.js"></script>`.
++     *
++     * @default 'inline'
++     */
++    injectCssAndJs?: 'inline' | 'head' | 'none';
+     /**
+      * This advanced option allows you to influence the rendering process by creating
+@@ -137,5 +160,5 @@
+     name: string;
+     hooks: {
+-        'astro:config:setup': (args: unknown) => Promise<void>;
++        'astro:config:setup': ({ command, config: astroConfig, updateConfig, logger, addWatchFile, injectScript }: ConfigSetupHookArgs) => Promise<void>;
+     };
+ };
 diff --git a/dist/index.js b/dist/index.js
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -131,3 +131,3 @@
-   const hashedScripts = [];
+@@ -126,47 +126,50 @@ import { createRenderer, getStableObjectHash } from "rehype-expressive-code";
+ async function createAstroRenderer({ ecConfig, astroConfig, logger }) {
+   const { emitExternalStylesheet = true, customCreateRenderer, plugins = [], shiki = true, ...rest } = ecConfig ?? {};
+   const assetsDir = astroConfig.build?.assets || "_astro";
+-  let inlineStyles = "";
+-  const hashedStyles = [];
+-  const hashedScripts = [];
 -  plugins.push({
-+  if (ecConfig?.injectCssAndJs !== "head") plugins.push({
-     name: "astro-expressive-code",
-@@ -186,1 +186,1 @@
+-    name: "astro-expressive-code",
+-    hooks: {
+-      postprocessRenderedBlockGroup: ({ renderData, renderedGroupContents }) => {
+-        const isFirstGroupInDocument = renderedGroupContents[0]?.codeBlock.parentDocument?.positionInDocument?.groupIndex === 0;
+-        if (!isFirstGroupInDocument)
+-          return;
+-        const extraElements = [];
+-        hashedStyles.forEach(([hashedRoute]) => {
+-          extraElements.push({
+-            type: "element",
+-            tagName: "link",
+-            properties: { rel: "stylesheet", href: `${getAssetsBaseHref(".css", astroConfig.build?.assetsPrefix, astroConfig.base)}${hashedRoute}` },
+-            children: []
+-          });
+-        });
+-        if (inlineStyles) {
+-          extraElements.push({
+-            type: "element",
+-            tagName: "style",
+-            properties: {},
+-            children: [{ type: "text", value: inlineStyles }]
+-          });
+-        }
+-        hashedScripts.forEach(([hashedRoute]) => {
++  const injectCssAndJs = ecConfig.injectCssAndJs ?? "inline";
++  const injectCssAndJsInline = injectCssAndJs === "inline";
++  let hashedStyles;
++  let hashedScripts;
++  if (injectCssAndJsInline) {
++    plugins.push({
++      name: "astro-expressive-code",
++      hooks: {
++        postprocessRenderedBlockGroup: ({ renderData, renderedGroupContents }) => {
++          if (!(hashedStyles && hashedScripts)) {
++            return;
++          }
++          const isFirstGroupInDocument = renderedGroupContents[0]?.codeBlock.parentDocument?.positionInDocument?.groupIndex === 0;
++          if (!isFirstGroupInDocument)
++            return;
++          const extraElements = [];
++          if (emitExternalStylesheet) {
++            extraElements.push({
++              type: "element",
++              tagName: "link",
++              properties: { rel: "stylesheet", href: `${getAssetsBaseHref(".css", astroConfig.build?.assetsPrefix, astroConfig.base)}${hashedStyles.route}` },
++              children: []
++            });
++          } else {
++            extraElements.push({
++              type: "element",
++              tagName: "style",
++              properties: {},
++              children: [{ type: "text", value: hashedStyles.content }]
++            });
++          }
+           extraElements.push({
+             type: "element",
+             tagName: "script",
+-            properties: { type: "module", src: `${getAssetsBaseHref(".js", astroConfig.build?.assetsPrefix, astroConfig.base)}${hashedRoute}` },
++            properties: { type: "module", src: `${getAssetsBaseHref(".js", astroConfig.build?.assetsPrefix, astroConfig.base)}${hashedScripts.route}` },
+             children: []
+           });
+-        });
+-        if (!extraElements.length)
+-          return;
+-        renderData.groupAst.children.unshift(...extraElements);
++          if (!extraElements.length)
++            return;
++          renderData.groupAst.children.unshift(...extraElements);
++        }
+       }
+-    }
+-  });
++    });
++  }
+   const mergedShikiConfig = shiki === true ? {} : shiki;
+   const astroShikiConfig = astroConfig.markdown?.shikiConfig;
+   if (mergedShikiConfig) {
+@@ -181,25 +184,21 @@ async function createAstroRenderer({ ecConfig, astroConfig, logger }) {
+     shiki: mergedShikiConfig,
+     ...rest
+   });
++  const combinedStyles = `${renderer.baseStyles}${renderer.themeStyles}`;
++  hashedStyles = getHashedRouteWithContent(combinedStyles, `/${assetsDir}/ec.{hash}.css`);
+   renderer.hashedStyles = hashedStyles;
+-  renderer.hashedScripts = hashedScripts;
 -  if (emitExternalStylesheet) {
-+  if (emitExternalStylesheet || ecConfig?.injectCssAndJs === "head") {
-@@ -342,1 +342,3 @@
-   const modules = {};
-+  if (processedEcConfig.injectCssAndJs === "head")
-+    modules["virtual:astro-expressive-code/styles.css"] = styles[0][1];
-@@ -444,2 +446,2 @@
+-    const combinedStyles = `${renderer.baseStyles}${renderer.themeStyles}`;
+-    hashedStyles.push(getHashedRouteWithContent(combinedStyles, `/${assetsDir}/ec.{hash}.css`));
+-  } else {
+-    inlineStyles = `${renderer.baseStyles}${renderer.themeStyles}`;
+-  }
+   renderer.baseStyles = "";
+   renderer.themeStyles = "";
+   const uniqueJsModules = [...new Set(renderer.jsModules)];
+   const mergedJsCode = uniqueJsModules.join("\n");
++  hashedScripts = getHashedRouteWithContent(mergedJsCode, `/${assetsDir}/ec.{hash}.js`);
++  renderer.hashedScripts = hashedScripts;
+   renderer.jsModules = [];
+-  hashedScripts.push(getHashedRouteWithContent(mergedJsCode, `/${assetsDir}/ec.{hash}.js`));
+   return renderer;
+ }
+ function getHashedRouteWithContent(content, routeTemplate) {
+   const contentHash = getStableObjectHash(content, { hashLength: 5 });
+-  return [routeTemplate.replace("{hash}", contentHash), content];
++  return { route: routeTemplate.replace("{hash}", contentHash), content };
+ }
+
+ // src/satteri.ts
+@@ -339,7 +338,10 @@ function vitePluginAstroExpressiveCode({
+   astroConfig,
+   command
+ }) {
+-  const modules = {};
++  const modules = {
++    "virtual:astro-expressive-code/styles.css": styles.content,
++    "virtual:astro-expressive-code/scripts.js": scripts.content
++  };
+   const configModuleContents = [];
+   configModuleContents.push(`export const astroConfig = ${serializePartialAstroConfig(astroConfig)}`);
+   const { customConfigPreprocessors, ...otherEcIntegrationOptions } = ecIntegrationOptions;
+@@ -365,13 +367,15 @@ function vitePluginAstroExpressiveCode({
+   const configuredBundledThemes = effectiveThemes.filter((theme) => typeof theme === "string");
+   const shikiAssetRegExp = /(?<=\n)\s*\{[\s\S]*?"id": "(.*?)",[\s\S]*?\n\s*\},?\s*\n/g;
+   const shikiBundledLanguagesModuleRegExp = /\/shiki\/dist\/langs(?:-bundle-full-[^/]+)?\.m?js$/;
++  const emitExternalStylesheet = processedEcConfig.emitExternalStylesheet ?? true;
++  const injectCssAndJs = processedEcConfig.injectCssAndJs ?? "inline";
++  const injectCssAndJsInline = injectCssAndJs === "inline";
+   const noQuery = (source) => source.split("?")[0];
+   const getVirtualModuleContents = (source) => {
+     if (command === "dev") {
+-      for (const file of [...styles, ...scripts]) {
+-        const [fileName, contents] = file;
+-        if (noQuery(fileName) === noQuery(source))
+-          return contents;
++      for (const resource of [styles, scripts]) {
++        if (noQuery(resource.route) === noQuery(source))
++          return resource.content;
+       }
+     }
+     return source in modules ? modules[source] : void 0;
+@@ -391,7 +395,7 @@ function vitePluginAstroExpressiveCode({
+           if (resolved)
+             return resolved;
+         }
+-        if (getVirtualModuleContents(source))
++        if (getVirtualModuleContents(source) !== void 0)
+           return `\0${source}`;
+       },
+       load: (id) => id?.[0] === "\0" ? getVirtualModuleContents(id.slice(1)) : void 0,
+@@ -441,17 +445,17 @@ function vitePluginAstroExpressiveCode({
+     },
+     // Add a second plugin that only runs in build mode (to avoid Vite warnings about emitFile)
+     // which emits the extracted styles & scripts as static assets
 -    {
-+    processedEcConfig.injectCssAndJs !== "head" && {
++    injectCssAndJsInline && {
        name: "vite-plugin-astro-expressive-code-build",
-@@ -487,1 +489,4 @@
+       apply: "build",
+       buildEnd() {
+-        for (const file of [...styles, ...scripts]) {
+-          const [fileName, source] = file;
++        const resources = [emitExternalStylesheet && styles, scripts].filter(Boolean);
++        for (const resource of resources) {
+           this.emitFile({
+             type: "asset",
+             // Remove leading slash and any query params
+-            fileName: noQuery(fileName.slice(1)),
+-            source
++            fileName: noQuery(resource.route.slice(1)),
++            source: resource.content
+           });
+         }
+       }
+@@ -465,8 +469,7 @@ function astroExpressiveCode(integrationOptions = {}) {
+   const integration = {
+     name: "astro-expressive-code",
+     hooks: {
+-      "astro:config:setup": async (args) => {
+-        const { command, config: astroConfig, updateConfig, logger, addWatchFile } = args;
++      "astro:config:setup": async ({ command, config: astroConfig, updateConfig, logger, addWatchFile, injectScript }) => {
+         const ownPosition = astroConfig.integrations.findIndex((integration2) => integration2.name === "astro-expressive-code");
+         const mdxPosition = astroConfig.integrations.findIndex((integration2) => integration2.name === "@astrojs/mdx");
+         if (ownPosition > -1 && mdxPosition > -1 && mdxPosition < ownPosition) {
+@@ -484,6 +487,10 @@ function astroExpressiveCode(integrationOptions = {}) {
+         delete processedEcConfig.customCreateAstroRenderer;
+         delete processedEcConfig.customConfigPreprocessors;
+         const { hashedStyles, hashedScripts, ...renderer } = await (customCreateAstroRenderer ?? createAstroRenderer)({ astroConfig, ecConfig: processedEcConfig, logger });
 +        if (processedEcConfig.injectCssAndJs === "head") {
-+          args.injectScript("page", hashedScripts[0][1]);
++          injectScript("page-ssr", 'import "virtual:astro-expressive-code/styles.css"');
++          injectScript("page", hashedScripts.content);
 +        }
          const rehypeExpressiveCodeOptions = {
+           // Even though we have created a custom renderer, some options are used
+           // by the rehype integration itself (e.g. `tabWidth`, `getBlockLocale`),

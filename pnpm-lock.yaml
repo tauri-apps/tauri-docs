@@ -172,7 +172,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  astro-expressive-code@0.44.4: f669b5e019929423839bc3652c83256729bc3419b9aff6474dc6ffc412ead18f
+  astro-expressive-code@0.44.4: 81f586e31206161caf09e45ee5c1c400dc65f539f6737d0a9973cf326ce09fe8
 
 importers:
 
@@ -5610,7 +5610,7 @@ snapshots:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       astro: 7.4.14(@astrojs/markdown-remark@7.3.4(supports-color@10.2.2))(@types/node@24.19.4)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(yaml@2.9.1)
-      astro-expressive-code: 0.44.4(patch_hash=f669b5e019929423839bc3652c83256729bc3419b9aff6474dc6ffc412ead18f)(astro@7.4.14(@astrojs/markdown-remark@7.3.4(supports-color@10.2.2))(@types/node@24.19.4)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(yaml@2.9.1))
+      astro-expressive-code: 0.44.4(patch_hash=81f586e31206161caf09e45ee5c1c400dc65f539f6737d0a9973cf326ce09fe8)(astro@7.4.14(@astrojs/markdown-remark@7.3.4(supports-color@10.2.2))(@types/node@24.19.4)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(yaml@2.9.1))
       bcp-47: 2.1.2
       hast-util-format: 1.1.0
       hast-util-select: 6.0.4
@@ -7596,7 +7596,7 @@ snapshots:
       satteri: 0.10.5
       unist-util-visit: 5.1.0
 
-  astro-expressive-code@0.44.4(patch_hash=f669b5e019929423839bc3652c83256729bc3419b9aff6474dc6ffc412ead18f)(astro@7.4.14(@astrojs/markdown-remark@7.3.4(supports-color@10.2.2))(@types/node@24.19.4)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(yaml@2.9.1)):
+  astro-expressive-code@0.44.4(patch_hash=81f586e31206161caf09e45ee5c1c400dc65f539f6737d0a9973cf326ce09fe8)(astro@7.4.14(@astrojs/markdown-remark@7.3.4(supports-color@10.2.2))(@types/node@24.19.4)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       astro: 7.4.14(@astrojs/markdown-remark@7.3.4(supports-color@10.2.2))(@types/node@24.19.4)(jiti@2.7.0)(sass@1.108.2)(terser@5.51.4)(yaml@2.9.1)
       rehype-expressive-code: 0.44.4

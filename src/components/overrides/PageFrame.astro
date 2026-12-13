@@ -10,6 +10,8 @@ const isSplash = !route.hasSidebar;
 route.hasSidebar = true;
 ---
 
+<script src="virtual:astro-expressive-code/scripts.js"></script>
+
 <Default>
   <slot name="header" slot="header" />
   {isSplash ? <Sidebar slot="sidebar" /> : <slot name="sidebar" slot="sidebar" />}

@@ -15,6 +15,7 @@ allowBuilds:
 minimumReleaseAge: 4320
 
 # Backport head injection from https://github.com/expressive-code/expressive-code/pull/458
-# TODO: Remove once its merge and released, also remove `virtual:astro-expressive-code/styles.css` from `PageFrame.astro`
+# TODO: Remove once its merge and released,
+# and remove `virtual:astro-expressive-code/styles.css` from `PageFrame.astro` when starlight fixes the cascade layers ordering
 patchedDependencies:
   astro-expressive-code@0.44.4: patches/astro-expressive-code@0.44.4.patch
