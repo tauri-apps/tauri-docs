@@ -1,29 +1,33 @@
 ---
 title: 設定ファイル
 sidebar:
-  order: 1
 i18nReady: true
 ---
 
 import CommandTabs from '@components/CommandTabs.astro';
+import TranslationNote from '@components/i18n/TranslationNote.astro';
 
-Tauri はアプリケーションを構築するためのツールキットであるため、プロジェクト設定を構成するためのファイルが多数になることもあります。よく目にする一般的なファイルは、`tauri.conf.json`、`package.json`、`Cargo.toml` などでしょう。この章では、どのファイルを修正すべきなのかを正しく判断できるように、それぞれについて簡単に説明します。
+Tauri はアプリケーションを構築するためのツールキットであるため、プロジェクトの設定を担う<sup>※</sup>ファイルが多数になることもあります。よく目にする共用のファイルは、`tauri.conf.json`、`package.json`、`Cargo.toml` などでしょう。この章では、どのファイルを変更すべきなのかを正しく判断できるように、それぞれについて簡単に説明します。
 
-> > > 《訳注》 **設定**と**構成**　どちらも configuration の訳語。本稿では厳密な区別はなく用いているため、訳文に違和感がある場合は適宜読み替えてください。
+<TranslationNote lang="ja">
 
-## Tauri の設定
+・**プロジェクトの設定を担う**　（configure project settings）：「configure／configuration」は「構成する・設定する」を意味する語で、本稿では しばしば「設定」として訳していますが、この部分は「セッティングを設定する」と意味が重複するため意訳しています。訳文に違和感がある場合は「設定←→構成」を適宜読み替えてください。
 
-「Tauri の設定」は、Web アプリ・ソースの定義、アプリケーションのメタデータの記述、バンドルの設定、プラグイン構成の設定、および、ウィンドウやトレイ・アイコン、メニューなどの設定による実行時の動作変更に使用されます。
+</TranslationNote>
 
-このファイルは、「Tauri ランタイム」と「Tauri CLI」によって使用されています。「ビルド設定」を定義したり（[`tauri build`][before-build-command] や [`tauri dev`][before-dev-command] が起動する前に実行されるコマンドなど）、アプリの [名前](/reference/config/#productname) や [バージョン](/reference/config/#version)を設定したり、[Tauri ランタイムの制御][appconfig]、[プラグインの設定] などが行なえます。
+## Tauri 設定ファイル／tauri.conf.json
+
+「Tauri 設定ファイル」は、Web アプリ・ソースの定義、アプリケーション・メタデータの記述、バンドルの設定、プラグイン設定の定義、さらには、ウィンドウやトレイ・アイコン、メニューなどの設定による実行時の動作変更に使用されます。
+
+このファイルは、「[Tauri runtime](/ja/concept/architecture/#tauri-runtimeタウリランタイム)」と「Tauri CLI」によって使用されています。たとえば、「ビルドの設定項目」（[`tauri build`][before-build-command] や [`tauri dev`][before-dev-command] が起動する前に実行されるコマンドなど）を定義したり、アプリの [名称](/reference/config/#productname) や [バージョン](/reference/config/#version)の設定、[Tauri ランタイムの制御][appconfig]、[プラグインの設定][configure plugins] などが行なえます。
 
 :::tip
-すべてのオプションについては、[Reference の Configuration]（「参考情報／設定」【英語版】）の項を参照してください。
+オプション項目のすべてについては、[『Reference』の「Configuration」][configuration reference] の章【英語版】を参照してください。
 :::
 
 ### サポートされている形式
 
-デフォルトの Tauri 設定形式は「JSON」です。「JSON5」あるいは「TOML」形式も、`Cargo.toml` の `tauri` と `tauri-build` の依存関係に `config-json5` あるいは `config-toml` 機能フラグをそれぞれ追加することで有効化できます。
+Tauri 設定ファイルのデフォルトの形式は「JSON」です。`Cargo.toml` 内の `tauri` と `tauri-build` の依存関係欄に、`config-json5` または `config-toml` をそれぞれ「機能フラグ `features = [ ]`」に追加することで「JSON5」あるいは「TOML」形式が使用できるようになります。
 
 ```toml title=Cargo.toml
 [build-dependencies]
@@ -33,13 +37,13 @@ tauri-build = { version = "2.0.0", features = [ "config-json5" ] }
 tauri = { version = "2.0.0", features = [  "config-json5" ] }
 ```
 
-体系と値はすべての形式で同じですが、書式設定はそれぞれのファイルの形式と一致している必要があります：
+構成と値はすべてのファイル形式で同じですが、書式設定はそれぞれのファイル形式のものと一致している必要があります：
 
 ```json5 title=tauri.conf.json or tauri.conf.json5
 {
   build: {
     devUrl: 'http://localhost:3000',
-    // start the dev server
+    // start the dev server　《「dev サーバー」起動》
     beforeDevCommand: 'npm run dev',
   },
   bundle: {
@@ -80,9 +84,13 @@ pubkey = "updater pub key"
 endpoints = ["https://my.app.updater/{{target}}/{{current_version}}"]
 ```
 
-JSON5 と TOML はコメントをサポートしており、TOML ではより慣用的な「ケバブ・ケース」を設定名に使用できることに注意してください。
+JSON5 と TOML は「コメント」をサポートしており、TOML では、より慣用的な「ケバブ・ケース」を「設定名」に使用できることに注意してください。「フィールド名」は三つの形式すべてにおいて、大文字と小文字が区別されます。
 
-> > > 《訳注》 **ケバブ・ケース**　原文 kebab-case。複合語を作成する場合に、小文字の単語間にハイフン（-）入れて作成する命名規則。文字を串刺しにした形に見えるため「ケバブ・ケース」と呼ばれています。
+<TranslationNote lang="ja">
+
+・**ケバブ・ケース**　（kebab-case）：　複合語を作成する場合に、小文字の単語間にハイフン（-）入れて作成する命名規則。文字を串刺しにした形に見えるため「ケバブ・ケース」と呼ばれています。
+
+</TranslationNote>
 
 ### プラットフォーム固有の設定
 
@@ -94,15 +102,24 @@ JSON5 と TOML はコメントをサポートしており、TOML ではより慣
 - Android 用： `tauri.android.conf.json` または `Tauri.android.toml`
 - iOS 用： `tauri.ios.conf.json` または `Tauri.ios.toml`
 
-プラットフォーム固有の設定ファイルは、[JSON Merge Patch (RFC 7396)] 仕様に従ってメインの設定オブジェクトと統合（マージ）されます。
+プラットフォーム固有の設定ファイルは、[JSON Merge Patch (RFC 7396)] 仕様に従ってメインの設定オブジェクト（ファイル）とマージ（統合）されます。
 
-たとえば、次のような基本の `tauri.conf.json` があるとします：
+:::note
+
+オブジェクトはキー項目ごとにマージ（統合）されますが、配列はオブジェクト内にネストされた配列も含め、配列全体が丸ごと置き換えられます。
+以下の事例では、`bundle` はマージされますが、`bundle.resources` は置き換えになります： プラットフォーム固有のエントリ（入力項目）は元のリストとに統合されるのではなく、そのリストに取って代わるのです。
+配列の要素が `app.windows` のようなオブジェクトである場合も同様です。
+プラットフォーム固有のエントリは、元のリストのエントリにマージされるのではなく、元のエントリそのものを置き換えます。このため入力を行なわなかったフィールドでは、元々の設定値ではなく、そのプラットフォーム本来のデフォルト値で代替されます。
+元の設定値を引き継ぎたい設定項目があれば、その値を忘れずにプラットフォーム固有のエントリの方に再入力しておいてください。
+:::
+
+たとえば、次のような元となる設定ファイル `tauri.conf.json` があるとします：
 
 ```json title=tauri.conf.json
 {
   "productName": "MyApp",
   "bundle": {
-    "resources": ["./resources"]
+    "resources": ["./resources", "./shared-assets"]
   },
   "plugins": {
     "deep-link": {}
@@ -110,7 +127,7 @@ JSON5 と TOML はコメントをサポートしており、TOML ではより慣
 }
 ```
 
-さらに、指定されたプラットフォーム固有の `tauri.linux.conf.json`：
+そして、プラットフォーム固有の `tauri.linux.conf.json` が以下のような内容であった場合：
 
 ```json title=tauri.linux.conf.json
 {
@@ -130,9 +147,13 @@ JSON5 と TOML はコメントをサポートしており、TOML ではより慣
 }
 ```
 
-Linux 用の最終的な構成は次のオブジェクトのようになります：
+この Linux 用の最終的な設定内容<sup>※</sup>は以下のオブジェクトのようになります：
 
-> > > 《訳注》 **最終的な構成**　原文は resolved configuration。直訳「解決された設定／構成」。「最終的に決定された」意味と解釈して訳してあります。次項「設定の拡張」での表現も同様。
+<TranslationNote lang="ja">
+
+・**最終的な設定**　（resolved configuration）：　直訳すると「解決された設定」。最終的に内容が確定／決定された状態。
+
+</TranslationNote>
 
 ```json
 {
@@ -152,17 +173,17 @@ Linux 用の最終的な構成は次のオブジェクトのようになりま�
 }
 ```
 
-さらには、CLI（コマンド・ライン・インターフェース）経由でマージする設定を行なうこともできます。詳細については、次項を参照してください。
+加えて、設定を CLI（コマンド・ライン・インターフェース）経由でマージすることもできます。詳細については、次項を参照してください。
 
 ### 設定の拡張
 
-Tauri CLI を使用すると、`dev`、`android dev`、`ios dev`、`build`、`android build`、`ios build`、または `bundle` コマンドのいずれかを実行するときに、Tauri の設定を拡張できます。
-拡張設定は、JSON 文字列をそのままの形で、あるいは JSON ファイルへのパスとして、`--config` 引数により与えることが可能です。
-Tauri は [JSON Merge Patch (RFC 7396)] 仕様を使用して、提供された設定値を元々の最終的な構成オブジェクトとマージします。
+Tauri CLI を使用すると、`dev`、`android dev`、`ios dev`、`build`、`android build`、`ios build`、`bundle` コマンドのいずれかを実行する際に、Tauri の設定を拡張できます。
+設定の拡張（設定追加）は、`--config` 引数を通して、JSON 文字列をそのままの形で渡すか、あるいは JSON ファイルへのパスとして指定することで、可能になります。
+Tauri は [JSON Merge Patch (RFC 7396)] 仕様を使用して、新たに提示された設定値を元々確定していた設定オブジェクトにマージします。
 
-このメカニズムを使用すると、アプリケーションの複数のフレーバーを定義したり、アプリケーション・バンドルを構成する際の柔軟性を高めたりすることができます。
+この仕組みを使用すると、アプリケーションに複数のフレーバーを定義したり、アプリケーション・バンドルを構成する際の柔軟性を高めたりすることができます。
 
-たとえば、正式版とは完全に切り離された*ベータ版*アプリケーションを配布するには、この機能を使用して別のアプリケーション名と識別子を設定できます：
+たとえば、正式版とは完全に切り離された「_ベータ版_」アプリケーションを配布するために、この機能を利用（別の JSON 設定ファイルへのパスを指定）して正式版とは別のアプリケーション名と識別子を設定できます：
 
 ```json title=src-tauri/tauri.beta.conf.json
 {
@@ -171,7 +192,7 @@ Tauri は [JSON Merge Patch (RFC 7396)] 仕様を使用して、提供された�
 }
 ```
 
-この切り離された*ベータ版*アプリを配布するには、ビルド時に以下の設定ファイルを作成します：
+独立した「_ベータ版_」アプリを配布するには、ビルド時にこの設定ファイルを指定します：
 
 <CommandTabs
   npm="npm run tauri build -- --config src-tauri/tauri.beta.conf.json"
@@ -182,11 +203,17 @@ Tauri は [JSON Merge Patch (RFC 7396)] 仕様を使用して、提供された�
   cargo="cargo tauri build --config src-tauri/tauri.beta.conf.json"
 />
 
-## `Cargo.toml`
+## `Cargo.toml`<sup>※</sup> ファイルについて
 
-Cargo のマニフェスト・ファイルは、アプリが依存する Rust クレート、アプリに関するメタデータ、およびその他の Rust 関連の機能を宣言するために使用されます。Rust を使用してアプリのバックエンド開発を行なうつもりがないのであれば、このファイルの変更はあまり行なわないかもしれませんが、このようなファイルがあり、それが何をするのかを知っておくことは重要です。
+<TranslationNote lang="ja">
 
-以下は、Tauri プロジェクトの必要最低限​​の `Cargo.toml` ファイルの例です：
+・**.toml**　（Tom's Obvious, Minimal Language の略）：　設定ファイル・フォーマットの種類の一つ。「ミニマル」且つ明確な構文で読みやすいフォーマットとなるように作られています。"Tom” は開発者の名前に由来します。《[参考](https://ja.wikipedia.org/wiki/TOML)》
+
+</TranslationNote>
+
+Cargo のマニフェスト・ファイルは、アプリが依存する Rust のクレート、アプリに関するメタデータ、およびその他の Rust 関連の機能を宣言するために使用されます。Rust を使用してアプリのバックエンド開発を行なうつもりがないのであれば、このファイルの変更をあまり行なわないかもしれませんが、このようなファイルがあり、それが何をしているのかを知っておくことは重要です。
+
+以下は、Tauri プロジェクトにとって​必要最小限の `Cargo.toml` ファイルの例です：
 
 ```toml title=Cargo.toml
 [package]
@@ -209,9 +236,9 @@ serde = { version = "1.0", features = ["derive"] }
 tauri = { version = "2.0.0", features = [ ] }
 ```
 
-注意を払うべき最も重要な部分は、`tauri-build` と `tauri` の依存関係です。通常、このふたつは両方とも Tauri CLI と同様、最新の「最新バグ修正版（マイナー・バージョン）」である必要がありますが、これは厳密には必須ではありません。アプリの実行中に問題が発生した場合には、すべての Tauri バージョン （`tauri` と `tauri-cli`）がそれぞれの「最新バグ修正版」（マイナー・リリースの最新バージョン）であることを確認する必要があります。
+注意を払うべき最も重要な部分は、`tauri-build` と `tauri` の依存関係です。通常、このふたつは両方とも Tauri CLI と同じ「最新のマイナー・バージョン」である必要がありますが、これは厳密には必須ではありません。アプリの試行中に問題が発生した場合には、Tauri のバージョン（`tauri` と `tauri-cli` ）が、それぞれの「マイナー・リリースの最新バージョン」になっているかを確認してください。
 
-Cargo のバージョン番号は [セマンティック・バージョニング] （Semver）方式［[参考](https://ja.wikipedia.org/wiki/セマンティックバージョニング)］を使用しています。`src-tauri` フォルダー内の `cargo update` を実行すると、すべての依存関係に対して Semver 互換の最新バージョンが取得されます。たとえば、`tauri-build` のバージョンとして `2.0.0` を指定すると、Cargo は最新の Semver 互換バージョンである `2.0.0.0` を検出してダウンロードします。Tauri は、重大な変更が導入されるときには「メジャー・バージョン番号」を更新します。つまり、最新のマイナー・バージョンとパッチ・バージョンの更新では、自分のコードが〔最新機能で〕破壊されることを心配することなく、常に安全にアップグレード可能です。
+Cargo のバージョン番号は [セマンティック・バージョニング] （Semver）方式［[参考](https://ja.wikipedia.org/wiki/セマンティックバージョニング)］を使用しています。`src-tauri` フォルダーに移動して `cargo update` を実行すると、すべての依存関係に対して Semver 互換の最新バージョンが取得されます。たとえば、`tauri-build` のバージョンとして `2.0.0` を指定すると、Cargo は最新の Semver 互換バージョンである `2.0.1.` を検出してダウンロードします。Tauri では、重大な変更が導入されるときには「メジャー・バージョン番号」を更新します。よって、最新のマイナー・バージョンとパッチ・バージョンの更新では、自分のコードが破壊されることを心配することなく、常に安全にアップグレードできるはずです。
 
 特定のクレート・バージョンを使用したい場合には、依存関係のバージョン番号の前に `=` を追加することで、指定したバージョンを使用できます：
 
@@ -219,17 +246,23 @@ Cargo のバージョン番号は [セマンティック・バージョニング
 tauri-build = { version = "=2.0.0" }
 ```
 
-さらに注意すべき事は、`tauri` 依存関係の `features=[]` 部分です。`tauri dev` と `tauri build` を実行すると、「Tauri の設定」に基づいてあなたのプロジェクトでどの機能を有効化する必要があるのかを自動的に判断します。`tauri` 機能フラグの詳細については、[こちらのドキュメント（英語版）][tauri Cargo features] を参照してください。
+もうひとつ注意すべき点は、上記ファイル例の [dependencies] 部に記載された `tauri` 依存関係の `features=[]`<sup>※</sup>部分です。`tauri dev` と `tauri build` を実行すると、「Tauri 設定ファイル」に基づいてあなたのプロジェクトでどの機能を有効化する必要があるのかを自動的に判断します。`tauri` 機能フラグの詳細については、[こちらのドキュメント（英語版）][tauri Cargo features] を参照してください。
 
-アプリケーションをビルドすると、`Cargo.lock` ファイルが生成されます。このファイルは主に、開発中、マシン同士で同じ依存関係が使用されるようにするために使用されます（Node.js の `yarn.lock`、`pnpm-lock.yaml`、あるいは `package-lock.json` と同様です）。一貫性のあるビルドを得るために、このファイルをあなたのソース・リポジトリにコミットすることをお勧めします。
+<TranslationNote lang="ja">
+
+・**features=[]**　この「空白」部分（`=[]`）は、「必要最小限の基本機能のみを自動的に有効化する」という指定です。ユーザー側で追加実装したいオプション機能があれば、この部分にそれを追記することになります。
+
+</TranslationNote>
+
+アプリケーションのビルドを実行すると、`Cargo.lock` ファイルが生成されます。このファイルは主に、開発中にどのマシンでも同じ依存関係が確実に用いられるようにするために使用されます（Node.js の `yarn.lock`、`pnpm-lock.yaml`、あるいは `package-lock.json` と同様です）。一貫性のあるビルドを得るためには、このファイルをあなたのソース・リポジトリにコミットしておくことを推奨します。
 
 Cargo マニフェスト・ファイルの詳細については、[公式ドキュメント（英語版）][cargo-manifest] を参照してください。
 
-## `package.json`
+## `package.json` ファイル
 
-これは、Node.js で使用されるパッケージ・ファイルです。Tauri アプリのフロントエンドが Node.js ベースの技術（`npm`、`yarn`、`pnpm` など）を使用して開発されている場合、このファイルはフロントエンドの依存関係とスクリプトを構成するために使用されます。
+これは、Node.js で使用されるパッケージ・ファイルです。Tauri アプリのフロントエンドが Node.js ベースの技術（`npm`、`yarn`、`pnpm` など）を利用して開発されている場合、このファイルはフロントエンドの依存関係とスクリプトを設定するために使用されます。
 
-Tauri プロジェクトの必要最低限​​の `package.json` ファイルは次の例のようになります：
+Tauri プロジェクトにとって必要最小限の `package.json` ファイル内容はこのような感じになります：
 
 ```json title=package.json
 {
@@ -239,17 +272,26 @@ Tauri プロジェクトの必要最低限​​の `package.json` ファイル�
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.0.0.0",
-    "@tauri-apps/cli": "^2.0.0.0"
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/cli": "^2.0.0"
   }
 }
 ```
 
-Tauri アプリケーションで使用されるフロントエンドの起動とビルドに使用されるコマンドの保存には、`"scripts"` セクションを使用するのが一般的です。
-上記の `package.json` ファイルでは、「`dev` コマンド」と「`build` コマンド」を指定しています。「`dev` コマンド」はフロントエンド・フレームワークを起動するために `yarn dev` または `npm run dev` を使用して実行され、「`build` コマンド」は本番環境で Tauri によって追加されるフロントエンドの Web アセットをビルドするために `yarn build` または `npm run build` を使用して実行されます。
-このようなスクリプトを使用する最も便利な方法は、「[Tauri の設定](#tauri-の設定)」の [beforeDevCommand][before-dev-command] および [beforeBuildCommand][before-build-command] のフックを経由して、Tauri CLI でそのスクリプトをフックすることです：
+Tauri アプリケーションで使用される「フロントエンドの起動とビルド<sup>※</sup>」に使用されるコマンドの保存には、「`"scripts"` セクション」を使用するのが一般的です。
+上記の `package.json` ファイルでは、「`dev` コマンド」と「`build` コマンド」を指定しています。「`dev` コマンド」はフロントエンド・フレームワークを起動するために `yarn dev` または `npm run dev` を使用して実行され、「`build` コマンド」は本番環境において Tauri によって追加されるフロントエンドの Web アセットをビルドするために `yarn build` または `npm run build` を使用して実行されます。
+これらのスクリプト（"scripts" 欄記載のコマンド）を使用する際の最も便利な方法は、Tauri 設定ファイルの [beforeDevCommand][before-dev-command] および [beforeBuildCommand][before-build-command] を通じて、Tauri CLI でそのスクリプトを割り込み実行（フック<sup>※</sup>）することです：
 
-> > > 《訳注》 **フック**　原文 hooks。プログラム中の特定の箇所（フック）に、利用者が独自の処理を追加（フック）できるようにする仕組み（[Wikipedia](<https://ja.wikipedia.org/wiki/フック_(プログラミング)>)）
+<TranslationNote lang="ja">
+
+・**フロントエンドの起動とビルド**　（to launch and build the frontend）： 具体的には上記 package.json ファイルの事例に示された `"scripts"` 部分の `"dev"` と `"build"` の内容を指しています。<br />
+
+- "dev": "アプリの開発モード（開発サーバー）を起動するコマンド"
+- "build": "アプリのフロントエンドを構築するコマンド（配布用のパッケージを作成）" <br />
+
+・**フック**　（hook）：　原意は「引っ掛ける、割り込み接続する」。プログラム中の特定の箇所（フック）を通して、利用者が独自の処理を追加（フック＝割り込み処理）できるようにする仕組み（[参考](<https://ja.wikipedia.org/wiki/フック_(プログラミング)>)）。たとえば「`dev` コマンド」では、`beforeDevCommand` などを利用して「開発サーバーの起動」のような「`Dev` 実行前（beforeDev）に自動起動するように指定されたコマンド」を割り込み実行できます。
+
+</TranslationNote>
 
 ```json title=tauri.conf.json
 {
@@ -264,23 +306,23 @@ Tauri アプリケーションで使用されるフロントエンドの起動�
 「スクリプト」セクション内の `"tauri"` 指定は `npm` を使用する場合にのみ必要です。
 :::
 
-依存関係オブジェクトは、`yarn`、`pnpm install`、あるいは `npm install` のいずれかを実行するときに（この場合 Tauri CLI と API で）、 Node.js がどの依存関係をダウンロードするかを指定します。
+上記の package.json に記載されている "dependencies" オブジェクトは、`yarn`、`pnpm install`、あるいは `npm install` のいずれかを実行するときに、 Node.js がどの依存関係をダウンロードするかを指定しています（この場合は Tauri CLI と API です）。
 
-`package.json` ファイルに加えて、`yarn.lock`、`pnpm-lock.yaml`、または `package-lock.json` ファイルが表示される場合があります。これらのファイルは、後で依存関係をダウンロードする際に、開発中に使用したものと全く同じバージョンを確実に取得するために役立ちます（Rust の `Cargo.lock` と同様です）。
+`package.json` ファイルに加えて、`yarn.lock`、`pnpm-lock.yaml`、あるいは `package-lock.json` などのロック・ファイルを見かけるかもしれません。これらのファイルは、後から依存関係をダウンロードする際に、開発中に使用したものと全く同じバージョンを確実に取得するために役立ちます（Rust の `Cargo.lock` と同様です）。
 
 「`package.json` ファイル形式」の詳細については、[公式ドキュメント][npm-package]（英語版）を参照してください。
 
-[reference の configuration]: /reference/config/
+[configuration reference]: /reference/config/
 [before-dev-command]: /reference/config/#beforedevcommand-1
 [before-build-command]: /reference/config/#beforebuildcommand
 [appconfig]: /reference/config/#appconfig
 [configure plugins]: /reference/config/#plugins
-[セマンティック・バージョニング]: https://semver.org
+[セマンティック・バージョニング]: https://semver.org/lang/ja/
 [cargo-manifest]: https://doc.rust-lang.org/cargo/reference/manifest.html
 [npm-package]: https://docs.npmjs.com/cli/v8/configuring-npm/package-json
 [tauri Cargo features]: https://docs.rs/tauri/2.0.0/tauri/#cargo-features
 [JSON Merge Patch (RFC 7396)]: https://datatracker.ietf.org/doc/html/rfc7396
 
 <div style="text-align: right">
-  【※ この日本語版は、「Mar 29, 2025 英語版」に基づいています】
+  【※ この日本語版は、「Aug 17, 2026 英語版」に基づいています】
 </div>
