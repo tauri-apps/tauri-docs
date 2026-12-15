@@ -1,0 +1,436 @@
+---
+title: Pré-requisitos
+i18nReady: true
+sidebar:
+  order: 0
+---
+
+import { Tabs, TabItem, Card } from '@astrojs/starlight/components';
+
+Para começar a criar seu projeto com Tauri, primeiro você precisa instalar algumas dependências:
+
+1. [Dependências do sistema](#dependências-do-sistema)
+2. [Rust](#rust)
+3. [Configurar para plataformas mobile](#configurar-para-plataformas-mobile) (necessário apenas se você for desenvolver para mobile)
+
+## Dependências do sistema
+
+Siga o link do seu sistema operacional para começar:
+
+- [Linux](#linux) (veja abaixo as distribuições específicas)
+- [macOS Catalina (10.15) ou mais recente](#macos)
+- [Windows 7 ou mais recente](#windows)
+
+### Linux
+
+O Tauri exige várias dependências do sistema para desenvolver no Linux. Elas podem variar de acordo com a sua distribuição, mas incluímos abaixo algumas distribuições populares para ajudar na configuração.
+
+<Tabs syncKey="distro">
+  <TabItem label="Debian">
+
+```sh
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev \
+  build-essential \
+  curl \
+  wget \
+  file \
+  libxdo-dev \
+  libssl-dev \
+  libayatana-appindicator3-dev \
+  librsvg2-dev
+```
+
+  </TabItem>
+  <TabItem label="Arch">
+
+```sh
+sudo pacman -Syu
+sudo pacman -S --needed \
+  webkit2gtk-4.1 \
+  base-devel \
+  curl \
+  wget \
+  file \
+  openssl \
+  appmenu-gtk-module \
+  libappindicator-gtk3 \
+  librsvg \
+  xdotool
+```
+
+  </TabItem>
+  <TabItem label="Fedora">
+
+```sh
+sudo dnf check-update
+sudo dnf install webkit2gtk4.1-devel \
+  openssl-devel \
+  curl \
+  wget \
+  file \
+  libappindicator-gtk3-devel \
+  librsvg2-devel \
+  libxdo-devel
+sudo dnf group install "c-development"
+```
+
+  </TabItem>
+  <TabItem label="Gentoo">
+
+```sh
+sudo emerge --ask \
+  net-libs/webkit-gtk:4.1 \
+  dev-libs/libayatana-appindicator \
+  net-misc/curl \
+  net-misc/wget \
+  sys-apps/file
+```
+
+  </TabItem>
+  <TabItem label="OSTree">
+
+```sh
+sudo rpm-ostree install webkit2gtk4.1-devel \
+  openssl-devel \
+  curl \
+  wget \
+  file \
+  libappindicator-gtk3-devel \
+  librsvg2-devel \
+  libxdo-devel \
+  gcc \
+  gcc-c++ \
+  make
+sudo systemctl reboot
+```
+
+  </TabItem>
+  <TabItem label="openSUSE">
+
+```sh
+sudo zypper up
+sudo zypper in webkit2gtk3-devel \
+  libopenssl-devel \
+  curl \
+  wget \
+  file \
+  libappindicator3-1 \
+  librsvg-devel
+sudo zypper in -t pattern devel_basis
+```
+
+  </TabItem>
+  <TabItem label="Alpine">
+```sh
+sudo apk add \
+  build-base \
+  webkit2gtk-4.1-dev \
+  curl \
+  wget \
+  file \
+  openssl \
+  libayatana-appindicator-dev \
+  librsvg
+```
+
+> Observação: os containers do Alpine Linux não incluem nenhuma fonte por padrão. Para garantir que o texto seja exibido corretamente no seu aplicativo Tauri, instale pelo menos um pacote de fontes (por exemplo, `font-dejavu `).
+
+> Observação: o Alpine usa a biblioteca C musl, então os builds de Rust linkam várias bibliotecas do sistema de forma estática. Se o `cargo`/`pnpm tauri build` falhar com erros de linker para símbolos de bibliotecas que o `pkg-config` informa como presentes, instale os pacotes `*-static` correspondentes junto com os pacotes `-dev` acima:
+>
+> ```sh
+> sudo apk add --no-cache \
+>   openssl-libs-static \
+>   cairo-static \
+>   harfbuzz-static \
+>   glib-static \
+>   wayland-static \
+>   zlib-static
+> ```
+>
+> Nem toda dependência que o Tauri usa tem um pacote `*-static` no Alpine; nesses casos, talvez você precise compilar a biblioteca estática que falta a partir do código-fonte.
+
+  </TabItem>
+  <TabItem label="NixOS">
+
+:::note
+As instruções para Nix/NixOS estão na [Wiki do NixOS](https://wiki.nixos.org/wiki/Tauri).
+:::
+
+  </TabItem>
+</Tabs>
+
+Se a sua distribuição não está na lista acima, confira o [Awesome Tauri no GitHub](https://github.com/tauri-apps/awesome-tauri#guides) para ver se já existe um guia para ela.
+
+Próximo passo: [Instalar o Rust](#rust)
+
+### macOS
+
+O Tauri usa o [Xcode](https://developer.apple.com/xcode/resources/) e várias dependências de desenvolvimento do macOS e do iOS.
+
+Baixe e instale o Xcode em um destes lugares:
+
+- [Mac App Store](https://apps.apple.com/gb/app/xcode/id497799835?mt=12)
+- [Site da Apple para desenvolvedores](https://developer.apple.com/xcode/resources/).
+
+Não deixe de abrir o Xcode depois de instalar, para que ele termine a configuração.
+
+<details>
+<summary>Vai desenvolver só para desktop?</summary>
+Se você pretende desenvolver apenas aplicativos desktop, sem iOS, pode instalar só as Xcode Command Line Tools:
+
+```sh
+xcode-select --install
+```
+
+</details>
+
+Próximo passo: [Instalar o Rust](#rust)
+
+### Windows
+
+O Tauri usa as Microsoft C++ Build Tools para o desenvolvimento e o Microsoft Edge WebView2. Os dois são necessários para desenvolver no Windows.
+
+Siga os passos abaixo para instalar as dependências necessárias.
+
+#### Microsoft C++ Build Tools
+
+1. Baixe o instalador das [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) e abra-o para começar a instalação.
+2. Durante a instalação, marque a opção "Desktop development with C++" ("Desenvolvimento para desktop com C++").
+
+![Captura de tela do instalador das Visual Studio C++ Build Tools](@assets/start/prerequisites/visual-studio-build-tools-installer.png)
+
+Próximo passo: [Instalar o WebView2](#webview2).
+
+#### WebView2
+
+:::tip
+O WebView2 já vem instalado no Windows 10 (a partir da versão 1803) e nas versões mais recentes do Windows. Se você usa uma dessas versões, pode pular este passo e ir direto para a [instalação do Rust](#rust).
+:::
+
+O Tauri usa o Microsoft Edge WebView2 para renderizar o conteúdo no Windows.
+
+Instale o WebView2 pela [seção de download do WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section). Baixe o "Evergreen Bootstrapper" e instale.
+
+Próximo passo: [Verificar o VBSCRIPT](#vbscript-para-instaladores-msi)
+
+#### VBSCRIPT (para instaladores MSI)
+
+:::note[Apenas para gerar pacotes MSI]
+Isso só é necessário se você pretende gerar instaladores MSI (`"targets": "msi"` ou `"targets": "all"` no `tauri.conf.json`).
+:::
+
+Gerar pacotes MSI no Windows exige que o recurso opcional VBSCRIPT esteja ativado. Ele vem ativado por padrão na maioria das instalações do Windows, mas pode ter sido desativado em alguns sistemas.
+
+Se aparecerem erros como `failed to run light.exe` ao gerar pacotes MSI, talvez seja preciso ativar o recurso VBSCRIPT:
+
+1. Abra **Configurações** → **Aplicativos** → **Recursos opcionais** → **Mais recursos do Windows**
+2. Encontre **VBSCRIPT** na lista e confirme que ele está marcado
+3. Clique em **Avançar** e reinicie o computador se for solicitado
+
+**Observação:** o VBSCRIPT vem ativado por padrão na maioria das instalações do Windows, mas está [sendo descontinuado](https://techcommunity.microsoft.com/blog/windows-itpro-blog/vbscript-deprecation-timelines-and-next-steps/4148301) e pode ser desativado em versões futuras do Windows.
+
+Próximo passo: [Instalar o Rust](#rust)
+
+## Rust
+
+O Tauri é construído com [Rust](https://www.rust-lang.org) e precisa dele para o desenvolvimento. Instale o Rust usando um dos métodos abaixo. Você encontra mais métodos de instalação em https://www.rust-lang.org/tools/install.
+
+<Tabs syncKey="OS">
+  <TabItem label="Linux e macOS" class="content">
+
+Instale via [`rustup`](https://github.com/rust-lang/rustup) com o seguinte comando:
+
+```sh
+curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh
+```
+
+:::tip[Dica de segurança]
+Nós auditamos esse script bash e ele faz o que diz fazer. Mesmo assim, antes de executar um script com curl às cegas, é sempre bom dar uma olhada nele primeiro.
+
+Aqui está o arquivo como script puro: [rustup.sh](https://sh.rustup.rs/)
+:::
+
+  </TabItem>
+  <TabItem label="Windows">
+
+Acesse https://www.rust-lang.org/tools/install para instalar o `rustup`.
+
+Outra opção é usar o `winget` para instalar o rustup com o seguinte comando no PowerShell:
+
+```powershell
+winget install --id Rustlang.Rustup
+```
+
+:::caution[Toolchain MSVC como padrão]
+
+Para ter suporte completo ao Tauri e a ferramentas como o [`trunk`](https://trunk-rs.github.io/trunk/), confirme que a toolchain MSVC do Rust está selecionada como `default host triple` na janela do instalador. Dependendo do seu sistema, ela deve ser `x86_64-pc-windows-msvc`, `i686-pc-windows-msvc` ou `aarch64-pc-windows-msvc`.
+
+Se você já tem o Rust instalado, pode garantir que a toolchain correta está instalada com este comando:
+
+```powershell
+rustup default stable-msvc
+```
+
+:::
+
+  </TabItem>
+</Tabs>
+
+**Não esqueça de reiniciar o terminal (e, em alguns casos, o sistema) para que as mudanças tenham efeito.**
+
+Próximo passo: [Configurar para plataformas mobile](#configurar-para-plataformas-mobile), se você quiser gerar builds para Android e iOS, ou, se quiser usar um framework JavaScript, [instalar o Node](#nodejs). Caso contrário, [Criar um projeto](/pt-br/start/create-project/).
+
+## Node.js
+
+:::note[Ecossistema JavaScript]
+Apenas se você pretende usar um framework de frontend JavaScript
+:::
+
+1. Acesse o [site do Node.js](https://nodejs.org), baixe a versão Long Term Support (LTS) e instale.
+2. Verifique se o Node foi instalado corretamente executando:
+
+```sh
+node -v
+# v20.10.0
+npm -v
+# 10.2.3
+```
+
+É importante reiniciar o terminal para que ele reconheça a nova instalação. Em alguns casos, pode ser necessário reiniciar o computador.
+
+Embora o npm seja o gerenciador de pacotes padrão do Node.js, você também pode usar outros, como pnpm ou yarn. Para ativá-los, execute `corepack enable` no terminal. Esse passo é opcional e só é necessário se você preferir um gerenciador de pacotes diferente do npm.
+
+Próximo passo: [Configurar para plataformas mobile](#configurar-para-plataformas-mobile) ou [Criar um projeto](/pt-br/start/create-project/).
+
+## Configurar para plataformas mobile
+
+Se você quer que seu aplicativo rode no Android ou no iOS, há algumas dependências adicionais que precisam ser instaladas:
+
+- [Android](#android)
+- [iOS](#ios)
+
+### Android
+
+1. Baixe e instale o [Android Studio pelo site Android Developers](https://developer.android.com/studio)
+2. Defina a variável de ambiente `JAVA_HOME`:
+
+{/* TODO: Can this be done in the 4th step? */}
+
+<Tabs syncKey="prereqs">
+<TabItem label="Linux">
+
+```sh
+export JAVA_HOME=/opt/android-studio/jbr
+```
+
+</TabItem>
+<TabItem label="macOS">
+
+```sh
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```ps
+[System.Environment]::SetEnvironmentVariable("JAVA_HOME", "C:\Program Files\Android\Android Studio\jbr", "User")
+```
+
+</TabItem>
+</Tabs>
+3. Use o SDK Manager do Android Studio para instalar:
+
+- Android SDK Platform
+- Android SDK Platform-Tools
+- NDK (Side by side)
+- Android SDK Build-Tools
+- Android SDK Command-line Tools
+
+Marcar "Show Package Details" no SDK Manager permite instalar versões mais antigas dos pacotes. Só instale versões antigas se for necessário, porque elas podem causar problemas de compatibilidade ou riscos de segurança.
+
+4. Defina as variáveis de ambiente `ANDROID_HOME` e `NDK_HOME`.
+
+<Tabs syncKey="prereqs">
+<TabItem label="Linux">
+
+```sh
+export ANDROID_HOME="$HOME/Android/Sdk"
+export NDK_HOME="$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)"
+```
+
+</TabItem>
+<TabItem label="macOS">
+
+```sh
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export NDK_HOME="$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)"
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```ps
+[System.Environment]::SetEnvironmentVariable("ANDROID_HOME", "$env:LocalAppData\Android\Sdk", "User")
+$VERSION = Get-ChildItem -Name "$env:LocalAppData\Android\Sdk\ndk" | Select-Object -Last 1
+[System.Environment]::SetEnvironmentVariable("NDK_HOME", "$env:LocalAppData\Android\Sdk\ndk\$VERSION", "User")
+```
+
+:::tip
+A maioria dos aplicativos não atualiza as variáveis de ambiente automaticamente. Para que eles reconheçam as mudanças,
+você pode reiniciar o terminal e a IDE ou, na sessão atual do PowerShell, atualizá-las com
+
+```ps
+[System.Environment]::GetEnvironmentVariables("User").GetEnumerator() | % { Set-Item -Path "Env:\$($_.key)" -Value $_.value }
+```
+
+:::
+
+</TabItem>
+
+</Tabs>
+
+5. Adicione os targets do Android com o `rustup`:
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+```
+
+Próximo passo: [Configurar para iOS](#ios) ou [Criar um projeto](/pt-br/start/create-project/).
+
+### iOS
+
+:::caution[Apenas macOS]
+O desenvolvimento para iOS exige o Xcode e só está disponível no macOS. Confirme que você instalou o Xcode, e não apenas as Xcode Command Line Tools, na [seção de dependências do sistema para macOS](#macos).
+:::
+
+1. Adicione os targets do iOS com o `rustup` no terminal:
+
+```sh
+rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
+```
+
+2. Instale o [Homebrew](https://brew.sh):
+
+```sh
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+3. Instale o [Cocoapods](https://cocoapods.org) usando o Homebrew:
+
+```sh
+brew install cocoapods
+```
+
+Próximo passo: [Criar um projeto](/pt-br/start/create-project/).
+
+## Solução de problemas
+
+Se você tiver algum problema durante a instalação, confira o [Guia de solução de problemas](/pt-br/develop/debug/) ou peça ajuda no [Discord do Tauri](https://discord.com/invite/tauri).
+
+<Card title="Próximos passos" icon="rocket">
+
+Agora que você instalou todos os pré-requisitos, está pronto para [criar seu primeiro projeto Tauri](/pt-br/start/create-project/)!
+
+</Card>
