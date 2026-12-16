@@ -9,37 +9,39 @@ import { Tabs, TabItem, Card } from '@astrojs/starlight/components';
 
 <Tabs>
   <TabItem label="Open Source">
-1. Получите необходимые инструменты.
+**1. Получите необходимые инструменты**
 ```sh
 git submodule add https://github.com/flatpak/flatpak-builder-tools.git
 cd flatpak-builder-tools/node/flatpak_node_generator
 pipx install . # Change this to your preferred installation method
 ```
-2. Сгенерируйте источники
+**2. Сгенерируйте источники**
+
 <Tabs>
-<TabItem label="Yarn">
+  <TabItem label="Yarn">
+
 ```sh
 # Generate your Node Sources
 flatpak-node-generator --no-requests-cache -o node-sources.json yarn /path/to/your/lock/file/yarn.lock
 
 # Generate your cargo sources
-
 python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.json src-tauri/Cargo.lock
+```
 
-````
-</TabItem>
-<TabItem label="NPM">
+  </TabItem>
+  <TabItem label="NPM">
+
 ```sh
 # Generate your Node Sources
 flatpak-node-generator --no-requests-cache -o node-sources.json npm /path/to/your/lock/file/package-lock.json
 
 # Generate your cargo sources
 python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.json src-tauri/Cargo.lock
-````
+```
 
-</TabItem>
+  </TabItem>
 </Tabs>
-3. Создайте metainfo
+**3. Создайте metainfo**
 Обязательно замените соответствующие поля.
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -110,7 +112,8 @@ python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.
       }
     }
 ```
-4. Создайте манифест
+**4. Создайте манифест**
+
 ```yaml
 id: org.your.id
 
@@ -120,50 +123,47 @@ sdk: org.gnome.Sdk
 
 command: tauri-app
 finish-args:
-
-- --socket=wayland # Permission needed to show the window
-- --socket=fallback-x11 # Permission needed to show the window on legacy windowing systems
-- --device=dri # OpenGL, not necessary for all projects
-- --share=ipc
-  sdk-extensions:
-- org.freedesktop.Sdk.Extension.node20
-- org.freedesktop.Sdk.Extension.rust-stable
-  build-options:
+  - --socket=wayland # Permission needed to show the window
+  - --socket=fallback-x11 # Permission needed to show the window on legacy windowing systems
+  - --device=dri # OpenGL, not necessary for all projects
+  - --share=ipc
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node20
+  - org.freedesktop.Sdk.Extension.rust-stable
+build-options:
   append-path: /usr/lib/sdk/node20/bin:/usr/lib/sdk/rust-stable/bin
 
 modules:
-
-- name: your-command
-  buildsystem: simple
-  env:
-  HOME: /run/build/your-module
-  CARGO_HOME: /run/build/your-module/src-tauri
-  XDG_CACHE_HOME: /run/build/your-module/flatpak-node/cache
-  yarn_config_offline: 'true'
-  yarn_config_cache: /run/build/your-module/flatpak-node/yarn-cache
-  sources:
-  - type: git
-    url: https://github.com/Your-Github-Username/Your-Git-Repo.git
-    tag: v1.2.2
-  - cargo-sources.json
-  - node-sources.json
+  - name: your-command
+    buildsystem: simple
+    env:
+      HOME: /run/build/your-module
+      CARGO_HOME: /run/build/your-module/src-tauri
+      XDG_CACHE_HOME: /run/build/your-module/flatpak-node/cache
+      yarn_config_offline: 'true'
+      yarn_config_cache: /run/build/your-module/flatpak-node/yarn-cache
+    sources:
+      - type: git
+        url: https://github.com/Your-Github-Username/Your-Git-Repo.git
+        tag: v1.2.2
+      - cargo-sources.json
+      - node-sources.json
     build-commands:
-  - echo -e 'yarn-offline-mirror "/run/build/your-module/flatpak-node/yarn-mirror"\nyarn-offline-mirror-pruning true' > /run/build/your-module/.yarnrc
-  - mkdir -p src-tauri/.cargo && echo -e '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "/run/build/your-module/cargo/vendor"' > src-tauri/.cargo/config.toml
-  - yarn install --offline --immutable --immutable-cache --inline-builds
-  - yarn run tauri build -- -b deb
-  - ar -x src-tauri/target/release/bundle/deb/\*.deb
-  - tar -xf src-tauri/target/release/bundle/deb/your-app/data.tar.gz
-  - install -Dm755 src-tauri/target/release/bundle/deb/your-app/data/usr/bin/your-command /app/bin/your-command
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/applications/your-app.desktop /app/share/applications/org.your.id.desktop
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/128x128/apps/your-app.png /app/share/icons/hicolor/128x128/apps/your-app.png
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/32x32/apps/your-app.png /app/share/icons/hicolor/32x32/apps/your-app.png
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/256x256@2/apps/your-app.png /app/share/icons/hicolor/512x512/apps/your-app.png
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/scalable/apps/your-app.svg /app/share/icons/hicolor/scalable/apps/your-app.svg
+      - echo -e 'yarn-offline-mirror "/run/build/your-module/flatpak-node/yarn-mirror"\nyarn-offline-mirror-pruning true' > /run/build/your-module/.yarnrc
+      - mkdir -p src-tauri/.cargo && echo -e '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "/run/build/your-module/cargo/vendor"' > src-tauri/.cargo/config.toml
+      - yarn install --offline --immutable --immutable-cache --inline-builds
+      - yarn run tauri build -- -b deb
+      - ar -x src-tauri/target/release/bundle/deb/*.deb
+      - tar -xf src-tauri/target/release/bundle/deb/your-app/data.tar.gz
+      - install -Dm755 src-tauri/target/release/bundle/deb/your-app/data/usr/bin/your-command /app/bin/your-command
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/applications/your-app.desktop /app/share/applications/org.your.id.desktop
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/128x128/apps/your-app.png /app/share/icons/hicolor/128x128/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/32x32/apps/your-app.png /app/share/icons/hicolor/32x32/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/256x256@2/apps/your-app.png /app/share/icons/hicolor/512x512/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/scalable/apps/your-app.svg /app/share/icons/hicolor/scalable/apps/your-app.svg
 
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/metainfo/org.your.id /app/share/metainfo/org.your.id
-
-````
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/metainfo/org.your.id /app/share/metainfo/org.your.id
+```
 ## Отправка в Flathub
 **_1. Сделайте форк [репозитория Flathub](https://github.com/flathub/flathub/fork)_**
 
@@ -171,7 +171,7 @@ modules:
 
 ```shell
 git clone --branch=new-pr git@github.com:your_github_username/flathub.git
-````
+```
 
 **_3. Войдите в репозиторий_**
 

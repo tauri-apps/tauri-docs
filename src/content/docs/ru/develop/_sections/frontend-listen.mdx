@@ -281,6 +281,20 @@ appWebview.once('ready', () => {});
   }
   ```
 
+События, испускаемые из Rust с помощью функций [`Emitter`], также доставляются этим обработчикам,
+поэтому вы также можете использовать события для связи между разными частями вашего Rust-кода:
+
+```rust
+# use tauri::{Emitter, Listener};
+# let app: &mut tauri::App = todo!();
+app.listen("job-finished", |event| {
+  println!("job finished with {}", event.payload());
+});
+
+// somewhere else in your Rust code, e.g. a background task
+app.emit("job-finished", 42).unwrap();
+```
+
 Функция `listen` сохраняет регистрацию обработчика событий на всё время жизни приложения.
 Чтобы перестать слушать событие, вы можете использовать функцию `unlisten`:
 
@@ -313,3 +327,4 @@ app.once("ready", |event| {
 В этом случае обработчик событий немедленно снимается с регистрации после первого срабатывания.
 
 [Вызов Rust из фронтенда]: /ru/develop/calling-rust/
+[`Emitter`]: https://docs.rs/tauri/2/tauri/trait.Emitter.html

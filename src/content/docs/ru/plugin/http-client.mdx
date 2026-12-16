@@ -125,6 +125,17 @@ import PluginPermissions from '@components/PluginPermissions.astro';
 
     :::
 
+    :::note
+
+    Опция `proxy` функции `fetch` по умолчанию принимает URL прокси `http://` и `https://`. Чтобы использовать прокси SOCKS, например `socks5://127.0.0.1:1080`, включите флаг возможности `socks`:
+
+    ```toml title="src-tauri/Cargo.toml"
+    [dependencies]
+    tauri-plugin-http = { version = "2", features = ["socks"] }
+    ```
+
+    :::
+
 </Steps>
 
 ### Rust

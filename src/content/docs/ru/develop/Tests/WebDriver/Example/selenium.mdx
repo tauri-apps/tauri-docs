@@ -60,13 +60,14 @@ import CommandTabs from '@components/CommandTabs.astro';
 <CommandTabs
   npm="npm install mocha chai selenium-webdriver"
   yarn="yarn add mocha chai selenium-webdriver"
+  pnpm="pnpm add mocha chai selenium-webdriver"
 />
 
 Я также предлагаю добавить пункт `"test": "mocha"` в ключ `"scripts"` файла `package.json`, чтобы запуск Mocha можно было
 вызывать
 просто с помощью
 
-<CommandTabs npm="npm test" yarn="yarn test" />
+<CommandTabs npm="npm test" yarn="yarn test" pnpm="pnpm test" />
 
 </details>
 
@@ -214,7 +215,7 @@ onShutdown(() => {
 
 Теперь, когда мы всё настроили с зависимостями и нашим тестовым скриптом, давайте запустим его!
 
-<CommandTabs npm="npm test" yarn="yarn test" />
+<CommandTabs npm="npm test" yarn="yarn test" pnpm="pnpm test" />
 
 Мы должны увидеть следующий вывод:
 

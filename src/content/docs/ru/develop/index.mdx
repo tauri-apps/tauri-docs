@@ -32,6 +32,27 @@ import CommandTabs from '@components/CommandTabs.astro';
 
 :::
 
+:::note[Где выполняется команда]
+
+`beforeDevCommand`, `beforeBuildCommand` и `beforeBundleCommand` выполняются оболочкой (`sh -c` на Linux и macOS, `cmd /S /C` на Windows).
+По умолчанию их рабочая директория — папка вашего фронтенда: папка, из которой вы запускаете CLI Tauri, если она содержит `package.json`,
+иначе первый подкаталог (до двух уровней вглубь, например `apps/web`), который его содержит. Если `package.json` не найден, используется родительская папка `src-tauri`.
+
+Чтобы выполнить команду в другой папке, используйте объектную форму и задайте `cwd`. Относительный `cwd` разрешается от папки `src-tauri` (папки, содержащей `tauri.conf.json`):
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../frontend"
+    }
+  }
+}
+```
+
+:::
+
 В противном случае, если вы не используете UI-фреймворк или сборщик модулей, вы можете указать Tauri исходный код вашего фронтенда,
 и CLI Tauri запустит сервер разработки для вас:
 
