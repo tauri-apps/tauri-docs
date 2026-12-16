@@ -26,5 +26,9 @@
   "ru": {
     "label": "Русский",
     "lang": "ru"
+  },
+  "pt-br": {
+    "label": "Português (Brasil)",
+    "lang": "pt-BR"
   }
 }
