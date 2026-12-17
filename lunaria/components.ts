@@ -32,7 +32,7 @@ export function TranslationNeedsReview() {
           const shadowRoot = this.attachShadow({ mode: 'open' });
           const style = 'a{color: var(--theme-accent);text-decoration: none;}a:hover { text-decoration: underline;color: var(--theme-text-bright);}'
           this.getPullRequestData().then((data) => {
-            let list = data.filter((pr) => pr.labels.find((label) => label.name === 'i18n'))
+            let list = data.filter((pr) => pr.title.startsWith('i18n') || pr.labels.some((label) => label.name === 'i18n'))
             let bodyHtml = this.renderLiElements(list);
             shadowRoot.innerHTML = ['<style>', style, '</style>', '<ul>', bodyHtml, '</ul>'].join(" ");
           }).catch(()=>{
