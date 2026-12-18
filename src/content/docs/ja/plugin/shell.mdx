@@ -135,7 +135,7 @@ if output.status.success() {
 
 詳細については「[セキュリティ・レベル Capabilities](/ja/security/capabilities/)」の章を参照してください。また、プラグインのアクセス権限を設定するには「[プライグン・アクセス権の使用](/ja/learn/security/using-plugin-permissions/)」の章のステップ・バイ・ステップ・ガイドを参照してください。
 
-```json title="src-tauri/capabilities/default.json" ins={6-23}
+```json title="src-tauri/capabilities/default.json" ins={6-18}
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-capability",
@@ -148,12 +148,7 @@ if output.status.success() {
         {
           "name": "exec-sh",
           "cmd": "sh",
-          "args": [
-            "-c",
-            {
-              "validator": "\\S+"
-            }
-          ],
+          "args": ["-c", "echo 'Hello World!'"],
           "sidecar": false
         }
       ]
