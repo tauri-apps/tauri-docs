@@ -61,20 +61,35 @@ Here's a Node.js script to append the target triple to a binary:
 import { execSync } from 'child_process';
 import fs from 'fs';
 
-const extension = process.platform === 'win32' ? '.exe' : '';
+const targetTriple =
+  process.env.TAURI_ENV_TARGET_TRIPLE ||
+  execSync('rustc --print host-tuple').toString().trim();
 
-const targetTriple = execSync('rustc --print host-tuple').toString().trim();
 if (!targetTriple) {
   console.error('Failed to determine platform target triple');
+  process.exit(1);
 }
+
+const extension =
+  process.env.TAURI_ENV_PLATFORM === 'windows' ||
+  targetTriple.includes('windows')
+    ? '.exe'
+    : '';
+
 fs.renameSync(
   `src-tauri/binaries/sidecar${extension}`,
   `src-tauri/binaries/sidecar-${targetTriple}${extension}`
 );
 ```
 
-Note that this script will not work if you compile for a different architecture than the one its running on,
-so only use it as a starting point for your own build scripts.
+:::note[Cross-compiling and CI/CD runners]
+
+Avoid using Node's `process.platform` or `process.architecture`, or falling back unconditionally to `rustc --print host-tuple`, when cross-compiling (for example, targeting Intel macOS `x86_64-apple-darwin` from an Apple Silicon `arm64` CI runner). Those values inspect the host runner rather than the build target.
+
+- When this script runs via Tauri's [`beforeBuildCommand`](/reference/config/#beforebuildcommand) or `beforeDevCommand` hook, Tauri automatically sets [`TAURI_ENV_TARGET_TRIPLE`](/reference/environment-variables/#tauri-cli-hook-commands) and [`TAURI_ENV_PLATFORM`](/reference/environment-variables/#tauri-cli-hook-commands) to match the target being built.
+- When running this script as a standalone step before invoking `tauri build`, pass the target triple explicitly via an argument (such as `--target`) or environment variable, and make sure the sidecar executable itself is compiled for that target architecture.
+
+:::
 
 ## Running it from Rust
 
