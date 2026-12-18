@@ -81,5 +81,5 @@ Core -> "Events & Commands 3"{style.animated: true}
 [microsoft edge webview2]: https://docs.microsoft.com/en-us/microsoft-edge/webview2/
 [wkwebview]: https://developer.apple.com/documentation/webkit/wkwebview
 [webkitgtk]: https://webkitgtk.org
-[svelte]: https://svelte.dragomano.ru
-[vite]: https://vite-docs.ru/
+[svelte]: https://svelte.dev/
+[vite]: https://vite.dev/
