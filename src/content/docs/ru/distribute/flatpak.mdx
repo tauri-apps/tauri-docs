@@ -9,12 +9,15 @@ import { Tabs, TabItem, Card } from '@astrojs/starlight/components';
 
 <Tabs>
   <TabItem label="Open Source">
+
 **1. Получите необходимые инструменты**
+
 ```sh
 git submodule add https://github.com/flatpak/flatpak-builder-tools.git
 cd flatpak-builder-tools/node/flatpak_node_generator
 pipx install . # Change this to your preferred installation method
 ```
+
 **2. Сгенерируйте источники**
 
 <Tabs>
@@ -41,8 +44,11 @@ python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.
 
   </TabItem>
 </Tabs>
+
 **3. Создайте metainfo**
+
 Обязательно замените соответствующие поля.
+
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
@@ -102,7 +108,9 @@ python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.
 
 </component>
 ```
+
 Ваши метаданные рекомендуется включать в ваш debian-бандл, хотя это не обязательно. Это можно сделать, изменив конфигурацию бандла следующим образом.
+
 ```json
 "linux": {
       "deb": {
@@ -112,6 +120,7 @@ python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.
       }
     }
 ```
+
 **4. Создайте манифест**
 
 ```yaml
@@ -164,7 +173,9 @@ modules:
 
       - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/metainfo/org.your.id /app/share/metainfo/org.your.id
 ```
+
 ## Отправка в Flathub
+
 **_1. Сделайте форк [репозитория Flathub](https://github.com/flathub/flathub/fork)_**
 
 **_2. Клонируйте форк_**
@@ -350,7 +361,11 @@ flatpak -y --user update <your flatpak id>
 
 ## Добавление дополнительных библиотек
 
-Если вашему итоговому бинарному файлу требуется больше библиотек, чем стандартному приложению tauri, вам нужно добавить их в ваш flatpak-манифест. Есть два способа сделать это. Для быстрой локальной разработки может сработать простое включение уже собранного файла библиотеки (`.so`) из вашей локальной системы. Однако это не рекомендуется для финальной сборки flatpak, так как ваш локальный файл библиотеки не собран для среды выполнения flatpak. Это может привести к различным ошибкам, которые очень трудно найти. Поэтому рекомендуется собирать библиотеку, от которой зависит ваша программа, из исходников внутри flatpak в качестве шага сборки.
+Если вашему итоговому бинарному файлу требуется больше библиотек, чем стандартному приложению tauri, вам нужно добавить их в ваш flatpak-манифест.
+Есть два способа сделать это. Для быстрой локальной разработки может сработать простое включение уже собранного файла библиотеки (`.so`) из вашей локальной системы.
+Однако это не рекомендуется для финальной сборки flatpak, так как ваш локальный файл библиотеки не собран для среды выполнения flatpak.
+Это может привести к различным ошибкам, которые очень трудно найти.
+Поэтому рекомендуется собирать библиотеку, от которой зависит ваша программа, из исходников внутри flatpak в качестве шага сборки.
 
 ## Отправка в Flathub
 
