@@ -23,17 +23,30 @@ from hosts you trust, and preferably own.
 At compile time, Tauri appends its nonces and hashes to the relevant CSP attributes automatically
 to bundled code and assets, so you only need to worry about what is unique to your application.
 
-This is an example CSP configuration taken from the [`api`](https://github.com/tauri-apps/tauri/blob/dev/examples/api/src-tauri/tauri.conf.json#L22)
+:::caution
+
+Avoid allowing `data:` and `blob:` scheme URLs in `script-src` like `script-src data: blob: ...`,
+this will allow attackers to bypass the protection from the nonces and hashes we inject.
+For example, these will execute when the CSP looks something like `script-src data: blob: 'nonce-rAnd0m';`:
+
+```html
+<script src="data:text/javascript,alert(document.cookie)"></script>
+<script src="blob:https://app.localhost/abc-123"></script>
+```
+
+:::
+
+This is an example CSP configuration taken from the [`api`](https://github.com/tauri-apps/tauri/blob/cb5c75809fd0000f562358a666f522aa08a7cfc3/examples/api/src-tauri/tauri.conf.json#L23-L30)
 example of Tauri, but every application developer needs to tailor this to their own application needs.
 
 ```json title="tauri/examples/api/src-tauri/tauri.conf.json"
-  "csp": {
-        "default-src": "'self' customprotocol: asset:",
-        "connect-src": "ipc: http://ipc.localhost",
-        "font-src": ["https://fonts.gstatic.com"],
-        "img-src": "'self' asset: http://asset.localhost blob: data:",
-        "style-src": "'unsafe-inline' 'self' https://fonts.googleapis.com"
-      },
+"csp": {
+  "default-src": "'self' customprotocol: asset:",
+  "connect-src": "ipc: http://ipc.localhost",
+  "font-src": ["https://fonts.gstatic.com"],
+  "img-src": "'self' asset: http://asset.localhost blob: data:",
+  "style-src": "'unsafe-inline' 'self' https://fonts.googleapis.com"
+}
 ```
 
 :::tip
