@@ -11,9 +11,11 @@ const sections = ["Tauri's Environment Variables", 'Tauri CLI', 'Tauri CLI Hook 
 
 interface Props {
   section: (typeof sections)[number];
+  /** title of the `<Aside>` that upstream blockquotes render as */
+  asideTitle?: string;
 }
 
-const { section } = Astro.props;
+const { section, asideTitle } = Astro.props;
 
 const sourcePath = path.join(
   fileURLToPath(ProjectContext.root),
@@ -89,7 +91,7 @@ const processor = await createSatteriMarkdownProcessor({
 });
 const { code } = await processor.render(source);
 
-// magic
+// split the html at the tagged blockquotes so each one renders inside an `<Aside>`
 const segments = code
   .split(new RegExp(`<${quoteTag}>([\\s\\S]*?)</${quoteTag}>`))
   .map((html, index) => ({ html, isQuote: index % 2 === 1 }));
@@ -97,7 +99,7 @@ const segments = code
 
 {segments.map(({ html, isQuote }) =>
   isQuote ? (
-    <Aside type="tip">
+    <Aside type="tip" title={asideTitle}>
       <Fragment set:html={html} />
     </Aside>
   ) : (
