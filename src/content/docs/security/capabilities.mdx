@@ -6,7 +6,7 @@ i18nReady: true
 ---
 
 Tauri provides application and plugin developers with a capabilities system,
-to granually enable and constrain the core exposure to the application frontend running in the
+to granularly enable and constrain the core exposure to the application frontend running in the
 system WebView.
 
 Capabilities define which [permissions](/security/permissions/)
@@ -67,7 +67,7 @@ This is likely the most common configuration method,
 where the individual capabilities are inlined and only
 permissions are referenced by identifier.
 
-This requires well defined
+This requires well-defined
 capability files in the `capabilities` directory.
 
 ```json title=src-tauri/tauri.conf.json
@@ -192,7 +192,7 @@ _What does it protect against?_
 Depending on the permissions and capabilities it is able to:
 
 - Minimize impact of frontend compromise
-- Prevent or reduce (accidential) exposure of local system interfaces and data
+- Prevent or reduce (accidental) exposure of local system interfaces and data
 - Prevent or reduce possible privilege escalation from frontend to backend/system
 
 _What does it **not** protect against?_
@@ -207,9 +207,9 @@ _What does it **not** protect against?_
 
 :::tip[Security Tip]
 
-The security boundaries are depending on window labels (**not titles**).
-We recommend to only expose of the window creation functionality
-to higher privileged windows.
+The security boundaries depend on window labels (**not titles**).
+We recommend to expose the window creation functionality
+to higher privileged windows only.
 
 :::
 

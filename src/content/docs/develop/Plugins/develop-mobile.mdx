@@ -23,8 +23,9 @@ The desktop implementation uses Rust code to implement a functionality, while th
 
 ```rust title="src/lib.rs"
 use tauri::Runtime;
+# pub struct Example<R: Runtime>(tauri::AppHandle<R>);
 
-impl<R: Runtime> <plugin-name><R> {
+impl<R: Runtime> Example<R> {
   pub fn do_something(&self) {
     // do something that is a shared implementation between desktop and mobile
   }
@@ -246,7 +247,7 @@ class ExamplePlugin: Plugin {
 
 Use the [`tauri::plugin::PluginHandle`](https://docs.rs/tauri/2.0.0/tauri/plugin/struct.PluginHandle.html) to call a mobile command from Rust:
 
-```rust
+```rust ignore
 use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use tauri::Runtime;
@@ -264,7 +265,7 @@ pub struct Photo {
 }
 
 
-impl<R: Runtime> <plugin-name;pascal-case><R> {
+impl<R: Runtime> Example<R> {
   pub fn open_camera(&self, payload: CameraRequest) -> crate::Result<Photo> {
     self
       .0
@@ -440,7 +441,9 @@ static func helloWorld(name: String) -> String? {
 Then, implement the Rust side. The `extern` functions here must match the `@_silgen_name` annotations on the Swift side:
 
 ```rust
-#[no_mangle]
+use std::ffi::{c_char, CStr, CString};
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn hello_world_ffi(c_name: *const c_char) -> *mut c_char {
     let name = match CStr::from_ptr(c_name).to_str() {
         Ok(s) => s,
@@ -461,7 +464,7 @@ pub unsafe extern "C" fn hello_world_ffi(c_name: *const c_char) -> *mut c_char {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn free_hello_result_ffi(result: *mut c_char) {
     if !result.is_null() {
         drop(CString::from_raw(result));
@@ -519,20 +522,37 @@ class ExamplePlugin: Plugin {
 </Tabs>
 
 Tauri automatically implements two commands for the plugin: `checkPermissions` and `requestPermissions`.
-Those commands can be directly called from JavaScript or Rust:
+Those commands can be directly called from JavaScript or Rust.
+
+Calls from JavaScript go through the [permission system](/security/permissions/) like any other plugin command,
+so the plugin has to declare them and the app has to allow them:
+
+1. Add `check_permissions` and `request_permissions` to the `COMMANDS` list in the plugin's `build.rs`.
+   This generates the `allow-check-permissions` and `allow-request-permissions` permissions.
+2. Include those permissions in the plugin's default permission set (`permissions/default.toml`),
+   or grant them in the app's [capabilities](/security/capabilities/), for example `<plugin-name>:allow-check-permissions`.
+3. Invoke the commands as `plugin:<plugin-name>|check_permissions` and `plugin:<plugin-name>|request_permissions`.
+   When the plugin has no Rust command with that name, Tauri forwards the call to the native plugin
+   and converts the command name to camel case (`checkPermissions` and `requestPermissions`).
+
+```rust title="build.rs"
+const COMMANDS: &[&str] = &["ping", "check_permissions", "request_permissions"];
+```
 
 <Tabs syncKey="lang">
 <TabItem label="JavaScript">
 
-```javascript
-import { invoke, PermissionState } from '@tauri-apps/api/core'
+```typescript
+import { invoke, PermissionState } from '@tauri-apps/api/core';
 
 interface Permissions {
-  postNotification: PermissionState
+  postNotification: PermissionState;
 }
 
 // check permission state
-const permission = await invoke<Permissions>('plugin:<plugin-name>|checkPermissions')
+const permission = await invoke<Permissions>(
+  'plugin:<plugin-name>|check_permissions'
+);
 
 if (permission.postNotification === 'prompt-with-rationale') {
   // show information to the user about why permission is needed
@@ -540,14 +560,17 @@ if (permission.postNotification === 'prompt-with-rationale') {
 
 // request permission
 if (permission.postNotification.startsWith('prompt')) {
-  const state = await invoke<Permissions>('plugin:<plugin-name>|requestPermissions', { permissions: ['postNotification'] })
+  const state = await invoke<Permissions>(
+    'plugin:<plugin-name>|request_permissions',
+    { permissions: ['postNotification'] }
+  );
 }
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust ignore
 use serde::{Serialize, Deserialize};
 use tauri::{plugin::PermissionState, Runtime};
 
@@ -637,17 +660,13 @@ class ExamplePlugin: Plugin {
 
 The helper functions can then be called from the NPM package by using the [`addPluginListener`](/reference/javascript/api/namespacecore/#addpluginlistener) helper function:
 
-```javascript
+```typescript
 import { addPluginListener, PluginListener } from '@tauri-apps/api/core';
 
 export async function onRequest(
-	handler: (url: string) => void
+  handler: (url: string) => void
 ): Promise<PluginListener> {
-	return await addPluginListener(
-		'<plugin-name>',
-		'event-name',
-		handler
-	);
+  return await addPluginListener('<plugin-name>', 'event-name', handler);
 }
 ```
 

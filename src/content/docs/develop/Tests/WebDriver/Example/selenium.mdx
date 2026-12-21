@@ -60,13 +60,14 @@ If you want to install the dependencies from scratch, just run the following com
 <CommandTabs
   npm="npm install mocha chai selenium-webdriver"
   yarn="yarn add mocha chai selenium-webdriver"
+  pnpm="pnpm add mocha chai selenium-webdriver"
 />
 
 I suggest also adding a `"test": "mocha"` item in the `package.json` `"scripts"` key so that running Mocha can be
 called
 simply with
 
-<CommandTabs npm="npm test" yarn="yarn test" />
+<CommandTabs npm="npm test" yarn="yarn test" pnpm="pnpm test" />
 
 </details>
 
@@ -214,7 +215,7 @@ more WebDriver related items.
 
 Now that we are all set up with our dependencies and our test script, let's run it!
 
-<CommandTabs npm="npm test" yarn="yarn test" />
+<CommandTabs npm="npm test" yarn="yarn test" pnpm="pnpm test" />
 
 We should see output the following output:
 

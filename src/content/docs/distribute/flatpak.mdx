@@ -9,38 +9,46 @@ import { Tabs, TabItem, Card } from '@astrojs/starlight/components';
 
 <Tabs>
   <TabItem label="Open Source">
-1. Get your required tools.
+
+**1. Get your required tools**
+
 ```sh
 git submodule add https://github.com/flatpak/flatpak-builder-tools.git
 cd flatpak-builder-tools/node/flatpak_node_generator
-pipx install . # Change this to your prefered installation method
+pipx install . # Change this to your preferred installation method
 ```
-2. Generate your sources
+
+**2. Generate your sources**
+
 <Tabs>
-<TabItem label="Yarn">
+  <TabItem label="Yarn">
+
 ```sh
 # Generate your Node Sources
 flatpak-node-generator --no-requests-cache -o node-sources.json yarn /path/to/your/lock/file/yarn.lock
 
 # Generate your cargo sources
-
 python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.json src-tauri/Cargo.lock
+```
 
-````
-</TabItem>
-<TabItem label="NPM">
+  </TabItem>
+  <TabItem label="NPM">
+
 ```sh
 # Generate your Node Sources
 flatpak-node-generator --no-requests-cache -o node-sources.json npm /path/to/your/lock/file/package-lock.json
 
 # Generate your cargo sources
 python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.json src-tauri/Cargo.lock
-````
+```
 
-</TabItem>
+  </TabItem>
 </Tabs>
-3. Create your metainfo
+
+**3. Create your metainfo**
+
 Make sure to replace the relevant fields.
+
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
@@ -100,7 +108,9 @@ Make sure to replace the relevant fields.
 
 </component>
 ```
+
 Your metadata is recommended to be included into your debian bundle although it is not required. This can be done by adjusting your bundle configuration like so.
+
 ```json
 "linux": {
       "deb": {
@@ -110,68 +120,69 @@ Your metadata is recommended to be included into your debian bundle although it 
       }
     }
 ```
-4. Create your manifest
+
+**4. Create your manifest**
+
 ```yaml
 id: org.your.id
 
 runtime: org.gnome.Platform
-runtime-version: '47'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 
 command: tauri-app
 finish-args:
-
-- --socket=wayland # Permission needed to show the window
-- --socket=fallback-x11 # Permission needed to show the window on legacy windowing systems
-- --device=dri # OpenGL, not necessary for all projects
-- --share=ipc
-  sdk-extensions:
-- org.freedesktop.Sdk.Extension.node20
-- org.freedesktop.Sdk.Extension.rust-stable
-  build-options:
+  - --socket=wayland # Permission needed to show the window
+  - --socket=fallback-x11 # Permission needed to show the window on legacy windowing systems
+  - --device=dri # OpenGL, not necessary for all projects
+  - --share=ipc
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node20
+  - org.freedesktop.Sdk.Extension.rust-stable
+build-options:
   append-path: /usr/lib/sdk/node20/bin:/usr/lib/sdk/rust-stable/bin
 
 modules:
-
-- name: your-command
-  buildsystem: simple
-  env:
-  HOME: /run/build/your-module
-  CARGO_HOME: /run/build/your-module/src-tauri
-  XDG_CACHE_HOME: /run/build/your-module/flatpak-node/cache
-  yarn_config_offline: 'true'
-  yarn_config_cache: /run/build/your-module/flatpak-node/yarn-cache
-  sources:
-  - type: git
-    url: https://github.com/Your-Github-Username/Your-Git-Repo.git
-    tag: v1.2.2
-  - cargo-sources.json
-  - node-sources.json
+  - name: your-command
+    buildsystem: simple
+    env:
+      HOME: /run/build/your-module
+      CARGO_HOME: /run/build/your-module/src-tauri
+      XDG_CACHE_HOME: /run/build/your-module/flatpak-node/cache
+      yarn_config_offline: 'true'
+      yarn_config_cache: /run/build/your-module/flatpak-node/yarn-cache
+    sources:
+      - type: git
+        url: https://github.com/Your-Github-Username/Your-Git-Repo.git
+        tag: v1.2.2
+      - cargo-sources.json
+      - node-sources.json
     build-commands:
-  - echo -e 'yarn-offline-mirror "/run/build/your-module/flatpak-node/yarn-mirror"\nyarn-offline-mirror-pruning true' > /run/build/your-module/.yarnrc
-  - mkdir -p src-tauri/.cargo && echo -e '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "/run/build/your-module/cargo/vendor"' > src-tauri/.cargo/config.toml
-  - yarn install --offline --immutable --immutable-cache --inline-builds
-  - yarn run tauri build -- -b deb
-  - ar -x src-tauri/target/release/bundle/deb/\*.deb
-  - tar -xf src-tauri/target/release/bundle/deb/your-app/data.tar.gz
-  - install -Dm755 src-tauri/target/release/bundle/deb/your-app/data/usr/bin/your-command /app/bin/your-command
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/applications/your-app.desktop /app/share/applications/org.your.id.desktop
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/128x128/apps/your-app.png /app/share/icons/hicolor/128x128/apps/your-app.png
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/32x32/apps/your-app.png /app/share/icons/hicolor/32x32/apps/your-app.png
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/256x256@2/apps/your-app.png /app/share/icons/hicolor/512x512/apps/your-app.png
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/scalable/apps/your-app.svg /app/share/icons/hicolor/scalable/apps/your-app.svg
+      - echo -e 'yarn-offline-mirror "/run/build/your-module/flatpak-node/yarn-mirror"\nyarn-offline-mirror-pruning true' > /run/build/your-module/.yarnrc
+      - mkdir -p src-tauri/.cargo && echo -e '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "/run/build/your-module/cargo/vendor"' > src-tauri/.cargo/config.toml
+      - yarn install --offline --immutable --immutable-cache --inline-builds
+      - yarn run tauri build -- -b deb
+      - ar -x src-tauri/target/release/bundle/deb/*.deb
+      - tar -xf src-tauri/target/release/bundle/deb/your-app/data.tar.gz
+      - install -Dm755 src-tauri/target/release/bundle/deb/your-app/data/usr/bin/your-command /app/bin/your-command
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/applications/your-app.desktop /app/share/applications/org.your.id.desktop
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/128x128/apps/your-app.png /app/share/icons/hicolor/128x128/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/32x32/apps/your-app.png /app/share/icons/hicolor/32x32/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/256x256@2/apps/your-app.png /app/share/icons/hicolor/512x512/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/scalable/apps/your-app.svg /app/share/icons/hicolor/scalable/apps/your-app.svg
 
-  - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/metainfo/org.your.id /app/share/metainfo/org.your.id
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/metainfo/org.your.id /app/share/metainfo/org.your.id
+```
 
-````
 ## Submitting To Flathub
+
 **_1. Fork The [Flathub Repository](https://github.com/flathub/flathub/fork)_**
 
 **_2. Clone the Fork_**
 
 ```shell
 git clone --branch=new-pr git@github.com:your_github_username/flathub.git
-````
+```
 
 **_3. Enter the repository_**
 
@@ -199,50 +210,54 @@ This guide assumes you want to distribute your Flatpak via [Flathub](https://fla
 
 To test your app inside the Flatpak runtime you can build the Flatpak locally first before uploading your app to Flathub. This can also be helpful if you want to quickly share development builds.
 
-**1. Install `flatpak` and `flatpak-builder`**
+**1. Install `flatpak` and `org.flatpak.Builder`**
 
-To build Flatpaks locally you need the `flatpak` and `flatpak-builder` tools. For example on Ubuntu you can run this command:
+To build Flatpaks locally you need `flatpak` from your distribution's package manager:
 
 <Tabs syncKey="distro">
   <TabItem label="Debian">
 
 ```sh
-sudo apt install flatpak flatpak-builder
+sudo apt install flatpak
 ```
 
   </TabItem>
   <TabItem label="Arch">
 
 ```sh
-sudo pacman -S --needed flatpak flatpak-builder
+sudo pacman -S --needed flatpak
 ```
 
   </TabItem>
   <TabItem label="Fedora">
 
 ```sh
-sudo dnf install flatpak flatpak-builder
+sudo dnf install flatpak
 ```
 
   </TabItem>
   <TabItem label="Gentoo">
 
 ```sh
-sudo emerge --ask \
-sys-apps/flatpak \
-dev-util/flatpak-builder
+sudo emerge --ask sys-apps/flatpak
 ```
 
   </TabItem>
 </Tabs>
 
+Then install the Flatpak-packaged `flatpak-builder` from Flathub instead of your distribution's native `flatpak-builder` package (it avoids distro packaging issues and includes `flatpak-builder-lint` for Flathub readiness checks):
+
+```shell
+flatpak install flathub org.flatpak.Builder
+```
+
 **2. Install the Flatpak Runtime**
 
 ```shell
-flatpak install flathub org.gnome.Platform//46 org.gnome.Sdk//46
+flatpak install flathub org.gnome.Platform//51 org.gnome.Sdk//51
 ```
 
-**3. [Build the .deb of your tauri-app](https://v2.tauri.app/reference/config/#bundleconfig)**
+**3. [Build the .deb of your tauri-app](/reference/config/#bundleconfig)**
 
 **4. [Create an AppStream MetaInfo file](https://www.freedesktop.org/software/appstream/metainfocreator/#/guiapp)**
 
@@ -253,7 +268,7 @@ flatpak install flathub org.gnome.Platform//46 org.gnome.Sdk//46
 id: <identifier>
 
 runtime: org.gnome.Platform
-runtime-version: '47'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 
 command: <main_binary_name>
@@ -309,17 +324,20 @@ modules:
       - install -Dm644 flatpak.metainfo.xml /app/share/metainfo/<identifier>.metainfo.xml
 ```
 
-The Gnome 46 runtime includes all dependencies of the standard Tauri app with their correct versions.
+The Gnome 51 runtime includes all dependencies of the standard Tauri app with their correct versions.
 
 :::note[Using tray-icon without changing the Flatpak manifest]
 If you prefer not opening access from your app to $XDG_RUNTIME_DIR (where tray-icon is saved on linux), you can change the path tauri saves the tray image:
 
 ```rust
+# use tauri::{tray::TrayIconBuilder, Manager};
+# fn setup(app: &mut tauri::App) {
 TrayIconBuilder::new()
   .icon(app.default_window_icon().unwrap().clone())
   .temp_dir_path(app.path().app_cache_dir().unwrap()) // will save to the cache folder ($XDG_CACHE_HOME) where the app already has permission
-  .build()
+  .build(app)
   .unwrap();
+# }
 ```
 
 :::
@@ -329,7 +347,10 @@ TrayIconBuilder::new()
 ```shell
 
 # Install the flatpak
-flatpak-builder --force-clean --user --disable-cache --repo flatpak-repo flatpak flatpak-builder.yaml
+flatpak run org.flatpak.Builder --force-clean --user --disable-cache --repo flatpak-repo flatpak flatpak-builder.yaml
+
+# Optional: check your manifest for Flathub readiness
+flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest flatpak-builder.yaml
 
 # Run it
 flatpak run <your flatpak id> # or via your desktop environment

@@ -4,9 +4,11 @@
   "semanticCommitType": "chore",
   "labels": ["dependencies"],
   "postUpdateOptions": ["pnpmDedupe"],
+  "schedule": ["before 6am on monday"],
   "git-submodules": {
     "enabled": true,
-    "schedule": ["every weekend"]
+    "schedule": ["every weekend"],
+    "groupName": "submodules"
   },
   "packageRules": [
     {
@@ -15,10 +17,22 @@
       "minimumReleaseAge": "3 days"
     },
     {
+      "description": "Submodule digests come from git refs, which carry no release timestamp.",
+      "matchManagers": ["git-submodules"],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "Disable node/pnpm version updates",
       "matchPackageNames": ["node", "pnpm"],
       "matchDepTypes": ["engines", "packageManager"],
       "enabled": false
+    },
+    {
+      "description": "Batch non-major npm updates into a single weekly PR.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["!@tauri-apps/**"],
+      "groupName": "non-major npm packages"
     },
     {
       "matchPackageNames": ["/.*astro.*/i", "/.*starlight.*/i"],
@@ -37,6 +51,23 @@
       "description": "typedoc needs the TypeScript JS compiler API, which typescript >= 7 (native compiler) no longer ships. The typescript instance in the typedoc package context must stay on the last JS-based line; the repo root's typescript follows the latest release.",
       "matchFileNames": ["packages/js-api-generator/**"],
       "matchPackageNames": ["typescript"],
+      "enabled": false
+    },
+    {
+      "description": "schemars must match the version tauri-plugin uses: `global_scope_schema` takes its type.",
+      "matchPackageNames": ["schemars"],
+      "allowedVersions": "<0.9"
+    },
+    {
+      "description": "Batch the doc-snippets crates into a single weekly PR.",
+      "matchManagers": ["cargo"],
+      "matchFileNames": ["packages/doc-snippets/**"],
+      "groupName": "doc-snippets crates"
+    },
+    {
+      "description": "Disable wasm-bindgen updates",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["wasm-bindgen", "wasm-bindgen-futures"],
       "enabled": false
     }
   ]

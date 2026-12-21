@@ -102,7 +102,7 @@ let tray = TrayIconBuilder::new()
 默认情况下，单击左键或右键单击都会显示菜单。
 
 为了防止左键单击时弹出菜单，请在 Rust 中调用 [`menu_on_left_click(false)`][TrayIconBuilder::menu_on_left_click] 函数
-或在 JavaScript 中将 [`menuOnLeftClick`] 选项设置为 `false` 。
+或在 JavaScript 中将 [`showMenuOnLeftClick`] 选项设置为 `false` 。
 :::
 
 {/* TODO: link to the menu plugin documentation page */}
@@ -125,7 +125,7 @@ const menu = await Menu.new({
 
 const options = {
   menu,
-  menuOnLeftClick: true,
+  showMenuOnLeftClick: true,
 };
 
 const tray = await TrayIcon.new(options);
@@ -312,7 +312,7 @@ TrayIconBuilder::new()
 [`TrayIconOptions`]: /reference/javascript/api/namespacetray/#trayiconoptions
 [`TrayIconBuilder`]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html
 [TrayIconBuilder::menu_on_left_click]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html#method.menu_on_left_click
-[`menuOnLeftClick`]: /reference/javascript/api/namespacetray/#properties-1
+[`showMenuOnLeftClick`]: /reference/javascript/api/namespacetray/#properties-1
 [`TrayIconBuilder::on_menu_event`]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html#method.on_menu_event
 [js TrayIconEvent]: /reference/javascript/api/namespacetray/#trayiconevent
 [rust TrayIconEvent]: https://docs.rs/tauri/2.0.0/tauri/tray/enum.TrayIconEvent.html

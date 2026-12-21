@@ -7,6 +7,10 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 You may need to include additional files in your application bundle that aren't part of your frontend (your `frontendDist`) directly or which are too big to be inlined into the binary. We call these files `resources`.
 
+:::note
+Resources are not the same as the assets of your frontend. The frontend assets are the files that [`frontendDist`](/reference/config/#frontenddist) points to. When you build your app, Tauri embeds them in the app binary and serves them to the web view, and they can be read from Rust with [`AppHandle::asset_resolver()`](https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.asset_resolver). Resources are the separate files listed in `bundle > resources`, which are bundled with the app and read from the file system at runtime as described below.
+:::
+
 ## Configuration
 
 To bundle the files of your choice, add the `resources` property to the `bundle` object in your `tauri.conf.json` file.
@@ -150,6 +154,7 @@ On the Rust side, you need an instance of the [`PathResolver`] which you can get
 then call [`PathResolver::resolve`]:
 
 ```rust
+# use tauri::{path::BaseDirectory, Manager};
 tauri::Builder::default()
   .setup(|app| {
     let resource_path = app.path().resolve("lang/de.json", BaseDirectory::Resource)?;
@@ -160,9 +165,10 @@ tauri::Builder::default()
 To use it in a command:
 
 ```rust
+# use tauri::{path::BaseDirectory, Manager};
 #[tauri::command]
 fn hello(handle: tauri::AppHandle) {
-  let resource_path = handle.path().resolve("lang/de.json", BaseDirectory::Resource)?;
+  let resource_path = handle.path().resolve("lang/de.json", BaseDirectory::Resource).unwrap();
 }
 ```
 
@@ -194,8 +200,12 @@ these APIs use the same rules as you write `tauri.conf.json > bundle > resources
 ```
 
 ```rust
+# use tauri::{path::BaseDirectory, Manager};
+# fn example(app: &tauri::App) -> tauri::Result<()> {
 let json_path = app.path().resolve("folder/json_file.json", BaseDirectory::Resource)?;
 let toml_path = app.path().resolve("../relative/folder/toml_file.toml", BaseDirectory::Resource)?;
+# Ok(())
+# }
 ```
 
 ### Android
@@ -205,6 +215,9 @@ we use a special URI prefix `asset://localhost/` here that can be used with the 
 with that, you can read the files through [`FsExt::fs`] like this:
 
 ```rust
+# use tauri::{path::BaseDirectory, Manager};
+# use tauri_plugin_fs::FsExt;
+# let app: tauri::AppHandle = todo!();
 let resource_path = app.path().resolve("lang/de.json", BaseDirectory::Resource).unwrap();
 let json = app.fs().read_to_string(&resource_path);
 ```
@@ -246,6 +259,7 @@ In this example we want to bundle additional i18n json files like this:
 On the Rust side, you need an instance of the [`PathResolver`] which you can get from [`App`] and [`AppHandle`]:
 
 ```rust
+# use tauri::{path::BaseDirectory, Manager};
 tauri::Builder::default()
   .setup(|app| {
     // The path specified must follow the same syntax as defined in
@@ -256,7 +270,7 @@ tauri::Builder::default()
     // Or when dealing with Android, use the file system plugin instead
     // let json = app.fs().read_to_string(&resource_path);
 
-    let lang_de: serde_json::Value = serde_json::from_str(json).unwrap();
+    let lang_de: serde_json::Value = serde_json::from_str(&json).unwrap();
 
     // This will print 'Guten Tag!' to the terminal
     println!("{}", lang_de.get("hello").unwrap());
@@ -266,17 +280,18 @@ tauri::Builder::default()
 ```
 
 ```rust
+# use tauri::{path::BaseDirectory, Manager};
 #[tauri::command]
 fn hello(handle: tauri::AppHandle) -> String {
-    let resource_path = handle.path().resolve("lang/de.json", BaseDirectory::Resource)?;
+    let resource_path = handle.path().resolve("lang/de.json", BaseDirectory::Resource).unwrap();
 
     let json = std::fs::read_to_string(&resource_path).unwrap();
     // Or when dealing with Android, use the file system plugin instead
     // let json = handle.fs().read_to_string(&resource_path);
 
-    let lang_de: serde_json::Value = serde_json::from_str(json).unwrap();
+    let lang_de: serde_json::Value = serde_json::from_str(&json).unwrap();
 
-    lang_de.get("hello").unwrap()
+    lang_de.get("hello").unwrap().as_str().unwrap().to_string()
 }
 ```
 
@@ -380,7 +395,7 @@ To use it with the [`opener` plugin]:
 [`resource_dir`]: https://docs.rs/tauri/latest/tauri/path/struct.PathResolver.html#method.resource_dir
 [`pathresolver`]: https://docs.rs/tauri/latest/tauri/path/struct.PathResolver.html
 [`PathResolver::resolve`]: https://docs.rs/tauri/latest/tauri/path/struct.PathResolver.html#method.resolve
-[`resolveResource`]: https://tauri.app/reference/javascript/api/namespacepath/#resolveresource
+[`resolveResource`]: /reference/javascript/api/namespacepath/#resolveresource
 [`app`]: https://docs.rs/tauri/latest/tauri/struct.App.html
 [`apphandle`]: https://docs.rs/tauri/latest/tauri/struct.AppHandle.html
 [`fs` plugin]: /plugin/file-system/

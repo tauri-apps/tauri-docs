@@ -9,7 +9,7 @@ i18nReady: true
 import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 
 Vite is a build tool that aims to provide a faster and leaner development experience for modern web projects.
-This guide is accurate as of Vite 5.4.8.
+This guide is accurate as of Vite 8.
 
 ## Checklist
 
@@ -137,7 +137,7 @@ This guide is accurate as of Vite 5.4.8.
         },
       },
       // Env variables starting with the item of `envPrefix` will be exposed in tauri's source code through `import.meta.env`.
-      envPrefix: ['VITE_', 'TAURI_ENV_*'],
+      envPrefix: ['VITE_', 'TAURI_ENV_'],
       build: {
         // Tauri uses Chromium on Windows and WebKit on macOS and Linux
         target:
@@ -145,7 +145,7 @@ This guide is accurate as of Vite 5.4.8.
             ? 'chrome105'
             : 'safari13',
         // don't minify for debug builds
-        minify: !process.env.TAURI_ENV_DEBUG ? 'esbuild' : false,
+        minify: !process.env.TAURI_ENV_DEBUG,
         // produce sourcemaps for debug builds
         sourcemap: !!process.env.TAURI_ENV_DEBUG,
       },
@@ -153,3 +153,14 @@ This guide is accurate as of Vite 5.4.8.
     ```
 
 </Steps>
+
+## Static Assets
+
+Vite only emits assets it can see at build time, such as files referenced from `index.html` or imported
+from JavaScript, TypeScript or CSS. A path assembled at runtime (for example
+`img.src = './assets/photo.png'`) is not emitted, so it works with the dev server but is missing
+from `dist`, and therefore from the packaged app.
+
+How to include an asset that is only known at runtime depends on the project; Vite documents the
+options in [Static Asset Handling](https://vite.dev/guide/assets). Tauri bundles the contents of
+`dist` as-is, so any file Vite emits or copies there is available to the app.

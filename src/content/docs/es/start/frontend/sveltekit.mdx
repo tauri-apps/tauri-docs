@@ -9,11 +9,12 @@ tableOfContents:
 import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 import CommandTabs from '@components/CommandTabs.astro';
 
-SvelteKit es un meta framework para Svelte. Aprende más sobre SvelteKit en https://svelte.dev/. Esta guía es válida para SvelteKit 2.5.7 y Svelte 4.2.15.
+SvelteKit es un meta framework para Svelte. Aprende más sobre SvelteKit en https://svelte.dev/. Esta guía es válida para SvelteKit 3.4.1 y Svelte 5.59.2.
 
 ## Checklist
 
-- Usa [SSG](https://svelte.dev/docs/kit/adapter-static) y/o [SPA](https://svelte.dev/docs/kit/single-page-apps) a través de `static-adapter`. Tauri no soporta oficialmente soluciones basadas en el servidor.
+- Usa [SSG](https://svelte.dev/docs/kit/adapter-static) y [SPA](https://svelte.dev/docs/kit/single-page-apps) a través de `static-adapter`. Tauri no soporta oficialmente soluciones basadas en el servidor.
+- Si usas SSG **con prerenderizado**, ten en cuenta que las funciones `load` no tendrán acceso a las APIs de Tauri durante el proceso de compilación de tu app. Se recomienda usar el modo SPA (sin prerenderizado), ya que las funciones `load` solo se ejecutarán en el webview con acceso a las APIs de Tauri.
 - Usa `build/` en lugar de `frontendDist` en `tauri.conf.json`.
 
 ## Ejemplo de Configuración
@@ -102,36 +103,33 @@ SvelteKit es un meta framework para Svelte. Aprende más sobre SvelteKit en http
 
 1.  ##### Actualiza la configuración de SvelteKit:
 
-    ```js title="svelte.config.js" {1}
+    ```ts title="vite.config.ts" {1,8-10}
     import adapter from '@sveltejs/adapter-static';
-    import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+    import { sveltekit } from '@sveltejs/kit/vite';
+    import { defineConfig } from 'vite';
 
-    /** @type {import('@sveltejs/kit').Config} */
-    const config = {
-      // Consulta https://svelte.dev/docs/kit/integrations#preprocessors
-      // para más información sobre preprocesadores
-      preprocess: vitePreprocess(),
-
-      kit: {
-        adapter: adapter(),
-      },
-    };
-
-    export default config;
+    export default defineConfig({
+      plugins: [
+        sveltekit({
+          adapter: adapter({
+            fallback: 'index.html',
+          }),
+        }),
+      ],
+    });
     ```
 
 1.  ##### Desactiva el SSR
 
-    Por último, necesitamos desactivar el SRR y habilitar el prerenderizado añadiendo un archivo raíz `+layout.ts` (o `+layout.js` si no estás usando TypeScript) con el siguiente contenido:
+    Por último, necesitamos desactivar el SSR añadiendo un archivo raíz `+layout.ts` (o `+layout.js` si no estás usando TypeScript) con el siguiente contenido:
 
     ```ts
     // src/routes/+layout.ts
-    export const prerender = true;
     export const ssr = false;
     ```
 
     Ten en cuenta que `static-adapter` no requiere desactivar el SSR para toda la aplicación, pero permite usar APIs que dependen del objeto global window (como la API de Tauri) sin necesidad de realizar [comprobaciones del lado del cliente](https://svelte.dev/docs/kit/faq#how-do-i-use-x-with-sveltekit-how-do-i-use-a-client-side-only-library-that-depends-on-document-or-window).
 
-    Además, si prefieres el modo de Aplicación de Página Única (SPA) en lugar de SSG, puedes cambiar las configuraciones del adaptador y el archivo `+layout.ts` según la [documentación del adaptador](https://svelte.dev/docs/kit/single-page-apps).
+    Además, si prefieres la Generación de Sitios Estáticos (SSG) en lugar del modo de Aplicación de Página Única (SPA), puedes cambiar las configuraciones del adaptador y el archivo `+layout.ts` según la [documentación del adaptador](https://svelte.dev/docs/kit/adapter-static).
 
 </Steps>

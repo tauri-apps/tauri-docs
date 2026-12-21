@@ -11,7 +11,6 @@ import serviceWorker from 'astrojs-service-worker';
 import astroD2 from 'astro-d2';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import lunaria from '@lunariajs/starlight';
 import { readFileSync } from 'fs';
 import nsisGrammar from './src/langs/nsis.tmLanguage.json';
 import pbxprojGrammar from './src/langs/pbxproj.tmLanguage.json';
@@ -79,6 +78,11 @@ const authors = {
     title: 'Tauri Development',
     picture: '/authors/tony.jpeg',
   },
+  fabianlars: {
+    name: 'Fabian-Lars',
+    title: 'Tauri Board Director',
+    picture: '/authors/fabianlars.jpeg',
+  },
 };
 
 const site = 'https://v2.tauri.app';
@@ -100,8 +104,9 @@ export default defineConfig({
             {
               label: {
                 en: 'Guides',
-                'zh-CN': '指引',
+                'zh-CN': '指南',
                 es: 'Guías',
+                'pt-BR': 'Guias',
               },
               id: 'guides',
               link: '/start/',
@@ -112,6 +117,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '快速开始',
                     es: 'Guía rápida',
+                    'pt-BR': 'Início rápido',
                   },
                   collapsed: true,
                   items: [
@@ -148,6 +154,7 @@ export default defineConfig({
                       translations: {
                         'zh-CN': '前端配置',
                         es: 'Configuración del frontend',
+                        'pt-BR': 'Configuração do frontend',
                       },
                       collapsed: true,
                       items: [
@@ -161,6 +168,7 @@ export default defineConfig({
                       translations: {
                         'zh-CN': '升级和迁移',
                         es: 'Actualizar y migrar',
+                        'pt-BR': 'Atualizar e migrar',
                       },
                       collapsed: true,
                       items: [{ autogenerate: { directory: 'start/migrate' } }],
@@ -172,6 +180,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '核心概念',
                     es: 'Conceptos básicos',
+                    'pt-BR': 'Conceitos básicos',
                   },
                   collapsed: true,
                   items: [{ autogenerate: { directory: 'concept', collapsed: true } }],
@@ -181,6 +190,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '安全',
                     es: 'Seguridad',
+                    'pt-BR': 'Segurança',
                   },
                   collapsed: true,
                   items: [{ autogenerate: { directory: 'security', collapsed: true } }],
@@ -190,6 +200,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '开发',
                     es: 'Desarrollo',
+                    'pt-BR': 'Desenvolvimento',
                   },
                   collapsed: true,
                   items: [
@@ -204,6 +215,9 @@ export default defineConfig({
                     'develop/icons',
                     {
                       label: 'Debug',
+                      translations: {
+                        'zh-CN': '调试',
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -213,6 +227,9 @@ export default defineConfig({
                     },
                     {
                       label: 'Plugins',
+                      translations: {
+                        'zh-CN': '插件',
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -222,6 +239,9 @@ export default defineConfig({
                     },
                     {
                       label: 'Tests',
+                      translations: {
+                        'zh-CN': '测试',
+                      },
                       collapsed: true,
                       items: [
                         {
@@ -236,6 +256,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '分发',
                     es: 'Distribuir',
+                    'pt-BR': 'Distribuir',
                   },
                   collapsed: true,
                   items: [
@@ -249,6 +270,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '学习',
                     es: 'Aprende',
+                    'pt-BR': 'Aprenda',
                   },
                   collapsed: true,
                   items: [
@@ -262,6 +284,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '插件',
                     es: 'Plugins',
+                    'pt-BR': 'Plugins',
                   },
                   collapsed: true,
                   items: [
@@ -275,6 +298,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '关于',
                     es: 'Acerca de',
+                    'pt-BR': 'Sobre',
                   },
                   collapsed: true,
                   items: [
@@ -286,7 +310,12 @@ export default defineConfig({
               ],
             },
             {
-              label: { en: 'References', 'zh-CN': '参考', es: 'Referencias' },
+              label: {
+                en: 'References',
+                'zh-CN': '参考',
+                es: 'Referencias',
+                'pt-BR': 'Referências',
+              },
               id: 'references',
               link: '/reference/cli',
               icon: 'document',
@@ -296,6 +325,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '命令行接口（CLI）',
                     es: 'Interfaz de línea de comandos',
+                    'pt-BR': 'Interface de linha de comando',
                   },
                   link: '/reference/cli/',
                 },
@@ -304,6 +334,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '安全',
                     es: 'Seguridad',
+                    'pt-BR': 'Segurança',
                   },
                   collapsed: true,
                   items: [
@@ -317,6 +348,7 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '配置',
                     es: 'Configuración',
+                    'pt-BR': 'Configuração',
                   },
                   link: '/reference/config/',
                 },
@@ -325,14 +357,16 @@ export default defineConfig({
                   translations: {
                     'zh-CN': '环境变量',
                     es: 'Variables de entorno',
+                    'pt-BR': 'Variáveis de ambiente',
                   },
                   link: '/reference/environment-variables/',
                 },
                 {
                   label: 'Webview Versions',
                   translations: {
-                    'zh-CN': 'Webview 版本',
+                    'zh-CN': 'WebView 版本',
                     es: 'Versiones de Webview',
+                    'pt-BR': 'Versões do Webview',
                   },
                   link: '/reference/webview-versions/',
                 },
@@ -356,7 +390,7 @@ export default defineConfig({
               id: 'blog',
               link: '/blog/',
               icon: 'pen',
-              // Empty item to instruct it that is is local files, not an external link
+              // Empty item to instruct it that is local files, not an external link
               //  this is actually filled in through the topics dir for `blog` below
               items: [],
             },
@@ -373,6 +407,7 @@ export default defineConfig({
           errorOnFallbackPages: false,
           errorOnRelativeLinks: false,
           exclude: [
+            '/blog/',
             '/plugin/*/#default-permission',
             '/plugin/*/#permission-table',
             '/release/**',
@@ -380,14 +415,6 @@ export default defineConfig({
           ],
         }),
         starlightLlmsTxt(llmsTxtConfig),
-        ...(process.env.CONTEXT === 'deploy-preview'
-          ? []
-          : [
-              lunaria({
-                configPath: './lunaria.config.json',
-                route: '/contribute/translate-status',
-              }),
-            ]),
       ],
       title: 'Tauri',
       description: 'The cross-platform app building toolkit',
@@ -472,6 +499,9 @@ export default defineConfig({
       },
       locales,
       lastUpdated: true,
+      markdown: {
+        processedDirs: ['./src/content/releases/'],
+      },
     }),
     {
       // page.astro lives in src/routes/, not src/pages/: only a route when injected
@@ -611,6 +641,11 @@ export default defineConfig({
     ...i18nRedirect('/v1/reference/webview-versions', '/reference/webview-versions'),
 
     ...i18nRedirect('/develop/window-customization', '/learn/window-customization/'),
+
+    // pages removed from the English docs whose translations lived on
+    ...i18nRedirect('/reference/acl', '/security/capabilities/'),
+    ...i18nRedirect('/develop/debug/application', '/develop/debug/'),
+    ...i18nRedirect('/develop/tests/webdriver/example', '/develop/tests/webdriver/'),
 
     // Decommissioned locales -> refer to /public/_redirects file
     // '/ko/[...slug]': '/[...slug]',

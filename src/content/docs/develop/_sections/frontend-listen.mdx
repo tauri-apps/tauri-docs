@@ -56,16 +56,20 @@ This does not apply to a Single Page Application (SPA) router though.
 ##### Don't call `unlisten()` before the listener resolves
 
 The `listen` function returns a Promise that resolves to the `unlisten` handle.
-If you call `unlisten` synchronously before the Promise resolves, the handler
-will be removed immediately and you won't receive any events:
+If you don't await it, `unlisten` holds the Promise instead of the function,
+so calling `unlisten()` throws a `TypeError` and the listener is never removed:
 
-```js
+```js ignore
 // Wrong: unlisten is called before the listener is registered
 const unlisten = listen('sync-complete', (event) => {
   console.log('sync finished');
 });
 unlisten(); // unlisten is a Promise here, not a function -- the listener is not cleaned up
+```
 
+```js
+import { listen } from '@tauri-apps/api/event';
+// ---cut---
 // Correct: await the Promise to get the unlisten handle
 const unlisten = await listen('sync-complete', (event) => {
   console.log('sync finished');
@@ -82,7 +86,10 @@ make sure the event handler does not depend on DOM elements that haven't been
 rendered yet, or defer the listener registration to an effect/hook that runs
 after mount.
 
-```js
+```jsx
+import { useEffect, useRef } from 'react';
+import { listen } from '@tauri-apps/api/event';
+
 // Wrong: DOM ref may not be available yet
 function MyComponent() {
   const ref = useRef(null);
@@ -91,7 +98,12 @@ function MyComponent() {
   });
   return <div ref={ref} />;
 }
+```
 
+```jsx
+import { useEffect, useRef } from 'react';
+import { listen } from '@tauri-apps/api/event';
+// ---cut---
 // Correct: use useEffect which runs after the component mounts
 function MyComponent() {
   const ref = useRef(null);
@@ -227,6 +239,10 @@ Global and webview-specific events are also delivered to listeners registered in
 
   ```rust title="src-tauri/src/lib.rs"
   use tauri::Listener;
+  # #[derive(serde::Deserialize)]
+  # struct DownloadStarted {
+  #   url: String,
+  # }
 
   #[cfg_attr(mobile, tauri::mobile_entry_point)]
   pub fn run() {
@@ -255,7 +271,7 @@ Global and webview-specific events are also delivered to listeners registered in
       .setup(|app| {
         let webview = app.get_webview_window("main").unwrap();
         webview.listen("logged-in", |event| {
-          let session_token = event.data;
+          let session_token = event.payload();
           // save token..
         });
         Ok(())
@@ -265,19 +281,35 @@ Global and webview-specific events are also delivered to listeners registered in
   }
   ```
 
+Events emitted from Rust with the [`Emitter`] functions are delivered to these listeners as well,
+so you can also use events to communicate between different parts of your Rust code:
+
+```rust
+# use tauri::{Emitter, Listener};
+# let app: &mut tauri::App = todo!();
+app.listen("job-finished", |event| {
+  println!("job finished with {}", event.payload());
+});
+
+// somewhere else in your Rust code, e.g. a background task
+app.emit("job-finished", 42).unwrap();
+```
+
 The `listen` function keeps the event listener registered for the entire lifetime of the application.
 To stop listening on an event you can use the `unlisten` function:
 
 ```rust
+# use tauri::Listener;
+# let app: &mut tauri::App = todo!();
 // unlisten outside of the event handler scope:
 let event_id = app.listen("download-started", |event| {});
 app.unlisten(event_id);
 
 // unlisten when some event criteria is matched
 let handle = app.handle().clone();
-app.listen("status-changed", |event| {
-  if event.data == "ready" {
-    handle.unlisten(event.id);
+app.listen("status-changed", move |event| {
+  if event.payload() == "\"ready\"" {
+    handle.unlisten(event.id());
   }
 });
 ```
@@ -285,6 +317,8 @@ app.listen("status-changed", |event| {
 Additionally Tauri provides a utility function for listening to an event exactly once:
 
 ```rust
+# use tauri::Listener;
+# let app: &mut tauri::App = todo!();
 app.once("ready", |event| {
   println!("app is ready");
 });
@@ -293,3 +327,4 @@ app.once("ready", |event| {
 In this case the event listener is immediately unregistered after its first trigger.
 
 [Calling Rust from the Frontend]: /develop/calling-rust/
+[`Emitter`]: https://docs.rs/tauri/2/tauri/trait.Emitter.html
