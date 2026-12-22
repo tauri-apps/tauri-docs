@@ -53,7 +53,7 @@ export function TranslationNeedsReview() {
 
         renderLiElements(prs) {
           let lines = prs.map((pr) => {
-            const title = pr.title.replace(/\`/g, '');
+            const title = pr.title.replace(/\`/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
             return '<li>' + this.renderLink(pr.html_url, title) + '</li>';
           });
           return lines?.join('') || '';
