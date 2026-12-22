@@ -13,3 +13,9 @@ from = "/v1/*"
 to = "https://v1.tauri.app/v1/:splat"
 
 # More redirects in /public/_redirects and astro.config.mjs
+
+[[headers]]
+for = "/_astro/*"
+
+[headers.values]
+Cache-Control = "public, max-age=7776000, immutable"
