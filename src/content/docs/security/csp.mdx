@@ -38,7 +38,8 @@ example of Tauri, but every application developer needs to tailor this to their 
 
 :::caution
 Tauri adds nonces and hashes to `style-src` and `script-src`.
-`<style>` elements in your HTML get a nonce, and inline `<script>` elements and your bundled JavaScript files get hashes.
+`<style>` elements and `<script>` elements that load from an `http(s)` URL get a nonce.
+Inline `<script>` elements and your bundled JavaScript files get hashes.
 When a directive lists a nonce or a hash, browsers [ignore `'unsafe-inline'`](https://w3c.github.io/webappsec-csp/#allow-all-inline) in it,
 so the `'unsafe-inline'` in the example above no longer has any effect, and neither would one in `script-src`.
 Styles and scripts that your app or its libraries add at run time, such as new `<style>` or inline `<script>` elements, are then blocked.
