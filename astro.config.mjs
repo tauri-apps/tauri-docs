@@ -455,6 +455,7 @@ export default defineConfig({
           tag: 'script',
           attrs: {
             src: '/navigate.js',
+            type: 'module',
           },
         },
         {
