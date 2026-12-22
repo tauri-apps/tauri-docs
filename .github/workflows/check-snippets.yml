@@ -76,6 +76,15 @@ jobs:
       - run: git submodule update --init packages/tauri packages/plugins-workspace
         if: steps.scope.outputs.blocks != '0'
 
+      # a checkout gives every file a new timestamp, which makes cargo rebuild the submodule crates.
+      # With fixed timestamps cargo can't see changes, so the cache key has the submodule commits.
+      - name: Fix the submodule timestamps
+        id: submodules
+        if: steps.scope.outputs.blocks != '0'
+        run: |
+          find packages/tauri packages/plugins-workspace -exec touch -h -d 2020-01-01 {} +
+          echo "key=$(git rev-parse HEAD:packages/tauri HEAD:packages/plugins-workspace | paste -sd-)" >> "$GITHUB_OUTPUT"
+
       # the package mirror of the runners is slow at times, so the downloaded packages are cached
       - name: Find the runner image
         id: image
@@ -114,10 +123,13 @@ jobs:
         if: steps.scope.outputs.blocks != '0'
         with:
           workspaces: packages/doc-snippets
+          key: ${{ steps.submodules.outputs.key }}
           # a cache saved by a pull request is only visible to that pull request
           save-if: ${{ github.ref == 'refs/heads/v2' }}
 
       - name: Compile Rust blocks
         if: steps.scope.outputs.blocks != '0'
+        env:
+          CARGO_PROFILE_DEV_DEBUG: false
         # the list of pages is empty when every page is checked
         run: xargs -0 -a "$RUNNER_TEMP/pages" node packages/doc-snippets/check-rust.mjs
