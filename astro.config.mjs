@@ -452,12 +452,6 @@ export default defineConfig({
           attrs: { property: 'twitter:image', content: site + '/og.png?v=1' },
         },
         {
-          tag: 'script',
-          attrs: {
-            src: '/navigate.js',
-          },
-        },
-        {
           tag: 'link',
           attrs: {
             rel: 'manifest',
