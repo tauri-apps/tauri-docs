@@ -35,9 +35,7 @@ async function chapterNavigation() {
   });
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  chapterNavigation();
-});
+chapterNavigation();
 
 window.onload = function () {
   document.body.setAttribute('tabindex', '-1');

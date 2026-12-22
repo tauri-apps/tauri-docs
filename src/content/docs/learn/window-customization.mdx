@@ -40,7 +40,7 @@ For macOS, using a custom titlebar will also lose some features provided by the 
 Set `decorations` to `false` in your `tauri.conf.json`:
 
 ```json title="tauri.conf.json" {4}
-"tauri": {
+"app": {
 	"windows": [
 		{
 			"decorations": false
@@ -254,7 +254,7 @@ We are going to create the main window and change its background color from the 
 Remove the main window from the `tauri.conf.json` file:
 
     ```json title="tauri.conf.json" del={3-7}
-    "tauri": {
+    "app": {
     	"windows": [
     		{
     			"title": "Transparent Titlebar Window",
