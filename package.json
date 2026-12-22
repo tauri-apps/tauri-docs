@@ -28,12 +28,12 @@
     "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "^0.4.1",
+    "@astrojs/markdown-satteri": "^0.5.0",
     "@astrojs/rss": "^4.0.19",
-    "@astrojs/starlight": "0.43.2",
+    "@astrojs/starlight": "0.43.3",
     "@lunariajs/core": "^0.3.0",
     "@types/mdast": "^4.0.4",
-    "astro": "7.4.14",
+    "astro": "7.5.2",
     "astro-d2": "^0.15.0",
     "astrojs-service-worker": "^2.0.3",
     "mdast-util-definitions": "^6.0.0",
