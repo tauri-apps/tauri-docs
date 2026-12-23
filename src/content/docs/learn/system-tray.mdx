@@ -365,7 +365,7 @@ TrayIconBuilder::with_id("main-tray")
 
 // later, anywhere you have access to the app or an `AppHandle`
 if let Some(tray) = app.tray_by_id("main-tray") {
-  tray.set_icon(Some(tauri::include_image!("./icons/tray-busy.png")))?;
+  tray.set_icon(Some(tauri::include_image!("./icons/icon.png")))?;
   tray.set_tooltip(Some("3 unread messages"))?; // not supported on Linux
   tray.set_title(Some("3"))?; // not supported on Windows
 }
