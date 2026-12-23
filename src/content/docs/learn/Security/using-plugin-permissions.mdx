@@ -175,17 +175,17 @@ permissions are used.
           "main"
         ],
         "permissions": [
-          "path:default",
-          "event:default",
-          "window:default",
-          "app:default",
-          "image:default",
-          "resources:default",
-          "menu:default",
-          "tray:default",
+          "core:path:default",
+          "core:event:default",
+          "core:window:default",
+          "core:app:default",
+          "core:image:default",
+          "core:resources:default",
+          "core:menu:default",
+          "core:tray:default",
           "shell:allow-open",
           "fs:default",
-          "fs:allow-write-text-file",
+          "fs:allow-write-text-file"
         ]
       }
       ```
@@ -207,20 +207,20 @@ permissions are used.
           "main"
         ],
         "permissions": [
-          "path:default",
-          "event:default",
-          "window:default",
-          "app:default",
-          "image:default",
-          "resources:default",
-          "menu:default",
-          "tray:default",
+          "core:path:default",
+          "core:event:default",
+          "core:window:default",
+          "core:app:default",
+          "core:image:default",
+          "core:resources:default",
+          "core:menu:default",
+          "core:tray:default",
           "shell:allow-open",
           "fs:allow-write-text-file",
           {
             "identifier": "fs:allow-write-text-file",
             "allow": [{ "path": "$HOME/test.txt" }]
-          },
+          }
         ]
       }
       ```

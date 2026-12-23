@@ -522,7 +522,22 @@ class ExamplePlugin: Plugin {
 </Tabs>
 
 Tauri automatically implements two commands for the plugin: `checkPermissions` and `requestPermissions`.
-Those commands can be directly called from JavaScript or Rust:
+Those commands can be directly called from JavaScript or Rust.
+
+Calls from JavaScript go through the [permission system](/security/permissions/) like any other plugin command,
+so the plugin has to declare them and the app has to allow them:
+
+1. Add `check_permissions` and `request_permissions` to the `COMMANDS` list in the plugin's `build.rs`.
+   This generates the `allow-check-permissions` and `allow-request-permissions` permissions.
+2. Include those permissions in the plugin's default permission set (`permissions/default.toml`),
+   or grant them in the app's [capabilities](/security/capabilities/), for example `<plugin-name>:allow-check-permissions`.
+3. Invoke the commands as `plugin:<plugin-name>|check_permissions` and `plugin:<plugin-name>|request_permissions`.
+   When the plugin has no Rust command with that name, Tauri forwards the call to the native plugin
+   and converts the command name to camel case (`checkPermissions` and `requestPermissions`).
+
+```rust title="build.rs"
+const COMMANDS: &[&str] = &["ping", "check_permissions", "request_permissions"];
+```
 
 <Tabs syncKey="lang">
 <TabItem label="JavaScript">
@@ -536,7 +551,7 @@ interface Permissions {
 
 // check permission state
 const permission = await invoke<Permissions>(
-  'plugin:<plugin-name>|checkPermissions'
+  'plugin:<plugin-name>|check_permissions'
 );
 
 if (permission.postNotification === 'prompt-with-rationale') {
@@ -546,7 +561,7 @@ if (permission.postNotification === 'prompt-with-rationale') {
 // request permission
 if (permission.postNotification.startsWith('prompt')) {
   const state = await invoke<Permissions>(
-    'plugin:<plugin-name>|requestPermissions',
+    'plugin:<plugin-name>|request_permissions',
     { permissions: ['postNotification'] }
   );
 }
