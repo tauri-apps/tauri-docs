@@ -281,6 +281,20 @@ Global and webview-specific events are also delivered to listeners registered in
   }
   ```
 
+Events emitted from Rust with the [`Emitter`] functions are delivered to these listeners as well,
+so you can also use events to communicate between different parts of your Rust code:
+
+```rust
+# use tauri::{Emitter, Listener};
+# let app: &mut tauri::App = todo!();
+app.listen("job-finished", |event| {
+  println!("job finished with {}", event.payload());
+});
+
+// somewhere else in your Rust code, e.g. a background task
+app.emit("job-finished", 42).unwrap();
+```
+
 The `listen` function keeps the event listener registered for the entire lifetime of the application.
 To stop listening on an event you can use the `unlisten` function:
 
@@ -313,3 +327,4 @@ app.once("ready", |event| {
 In this case the event listener is immediately unregistered after its first trigger.
 
 [Calling Rust from the Frontend]: /develop/calling-rust/
+[`Emitter`]: https://docs.rs/tauri/2/tauri/trait.Emitter.html

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { slug } from 'github-slugger';
 
 interface Command {
@@ -31,10 +31,18 @@ function getSubcommands(commandOutput: string): Command[] {
   return subcommands;
 }
 
+function help(command: string): string {
+  const args = [...(command ? command.split(' ') : []), '--help'];
+  return execFileSync(
+    process.execPath,
+    // args go inside the script: as node arguments, `inspect` would start node's debugger
+    ['-e', `require('@tauri-apps/cli').run(${JSON.stringify(args)}, 'tauri')`],
+    { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot } }
+  ).toString();
+}
+
 function generateCommandDoc(command: string, level: number, subcommandList: Command[]): string {
-  const output = execSync(`pnpm tauri ${command} --help`)
-    .toString()
-    .replace('pnpm run build', 'tauri');
+  const output = help(command);
   const subcommands = getSubcommands(output);
 
   subcommandList.push(
@@ -68,7 +76,7 @@ ${subcommandsDoc}
 `;
 }
 
-const output = execSync('pnpm tauri --help').toString();
+const output = help('');
 const subcommands = getSubcommands(output);
 
 const commandList: Command[] = [];

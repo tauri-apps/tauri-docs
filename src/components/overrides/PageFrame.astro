@@ -2,10 +2,16 @@
 import Default from '@astrojs/starlight/components/PageFrame.astro';
 import Sidebar from 'virtual:starlight/components/Sidebar';
 
+// Load after Starlight declares its cascade layers
+import 'virtual:astro-expressive-code/styles.css';
+
 const route = Astro.locals.starlightRoute;
 const isSplash = !route.hasSidebar;
 route.hasSidebar = true;
 ---
+
+<script src="virtual:astro-expressive-code/scripts.js"></script>
+<script src="../../scripts/navigate.js"></script>
 
 <Default>
   <slot name="header" slot="header" />

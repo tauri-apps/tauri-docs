@@ -23,18 +23,43 @@ from hosts you trust, and preferably own.
 At compile time, Tauri appends its nonces and hashes to the relevant CSP attributes automatically
 to bundled code and assets, so you only need to worry about what is unique to your application.
 
-This is an example CSP configuration taken from the [`api`](https://github.com/tauri-apps/tauri/blob/dev/examples/api/src-tauri/tauri.conf.json#L22)
+:::caution
+
+Avoid allowing `data:` and `blob:` scheme URLs in `script-src` like `script-src data: blob: ...`,
+this will allow attackers to bypass the protection from the nonces and hashes we inject.
+For example, these will execute when the CSP looks something like `script-src data: blob: 'nonce-rAnd0m';`:
+
+```html
+<script src="data:text/javascript,alert(document.cookie)"></script>
+<script src="blob:https://app.localhost/abc-123"></script>
+```
+
+:::
+
+This is an example CSP configuration taken from the [`api`](https://github.com/tauri-apps/tauri/blob/cb5c75809fd0000f562358a666f522aa08a7cfc3/examples/api/src-tauri/tauri.conf.json#L23-L30)
 example of Tauri, but every application developer needs to tailor this to their own application needs.
 
 ```json title="tauri/examples/api/src-tauri/tauri.conf.json"
-  "csp": {
-        "default-src": "'self' customprotocol: asset:",
-        "connect-src": "ipc: http://ipc.localhost",
-        "font-src": ["https://fonts.gstatic.com"],
-        "img-src": "'self' asset: http://asset.localhost blob: data:",
-        "style-src": "'unsafe-inline' 'self' https://fonts.googleapis.com"
-      },
+"csp": {
+  "default-src": "'self' customprotocol: asset:",
+  "connect-src": "ipc: http://ipc.localhost",
+  "font-src": ["https://fonts.gstatic.com"],
+  "img-src": "'self' asset: http://asset.localhost blob: data:",
+  "style-src": "'unsafe-inline' 'self' https://fonts.googleapis.com"
+}
 ```
+
+:::caution
+Tauri adds nonces and hashes to `style-src` and `script-src`.
+When a directive lists a nonce or a hash, browsers [ignore `'unsafe-inline'`](https://w3c.github.io/webappsec-csp/#allow-all-inline) in it,
+so the `'unsafe-inline'` in the example above no longer has any effect, and neither would one in `script-src`.
+Styles and scripts that your app or its libraries add at run time, such as new `<style>` or inline `<script>` elements, are then blocked.
+This often shows up only in the built app ([tauri#3427](https://github.com/tauri-apps/tauri/issues/3427)).
+
+If you need `'unsafe-inline'`, set [`dangerousDisableAssetCspModification`](/reference/config/#dangerousdisableassetcspmodification)
+to the directives Tauri should leave as you wrote them: `["style-src"]`, `["script-src"]`, or both.
+Tauri still adds its nonces and hashes to any directive you leave out.
+:::
 
 :::tip
 When using Rust to develop your frontend, or if your frontend otherwise uses WebAssembly, remember
