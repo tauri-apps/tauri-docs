@@ -1,0 +1,86 @@
+---
+title: Tauri 1.2.0 發布公告
+date: 2022-11-08
+authors: [lucasfernog]
+excerpt: Tauri 團隊很高興宣布 1.2.0 版本發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+![Tauri 1.2 Launch Hero Image](./tauri_1_2_images/header.png)
+
+Tauri 團隊很高興宣布 1.2.0 版本發布。它包含一項安全性修正，因此我們鼓勵新使用者與現有使用者更新至其中一個已修正的版本。其他變更已在內部稽核，未發現任何安全性問題。
+
+請確保將 NPM 與 Cargo 相依套件都更新至 1.2.0 版本。你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn upgrade @tauri-apps/cli @tauri-apps/api --latest"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+  cargo="cargo update"
+/>
+
+## 1.2.0 的內容
+
+### 安全性修補程式
+
+此版本包含針對 [MessyComposer](https://github.com/MessyComposer) 回報的安全性弱點的修補程式。
+由於透過檔案對話方塊與拖放功能所選取之路徑中的特殊字元跳脫處理不正確，因此有可能部分繞過 `fs` 範圍定義。
+無法遍歷至任意路徑，因為此問題僅限於已允許路徑的相鄰檔案與子資料夾。
+成功的繞過需要使用者在檔案選取器對話方塊期間選取預先存在的惡意檔案或目錄，以及由對手控制的邏輯來存取這些檔案。這表示此問題本身無法被濫用，並且需要進一步有意或無意的權限。
+此修補程式也已提供於 1.0.7 與 1.1.2。詳情請參閱[安全性公告](https://github.com/tauri-apps/tauri/security/advisories/GHSA-q9wv-22m9-vhqh)。
+
+### Rust 版本更新
+
+此版本包含最低支援 Rust 版本的提升。Tauri 現在需要至少 Rust 1.59 才能編譯。由於數個相依套件更新要求這項變更，因此這是必要的。
+
+### Linux 上的自訂通訊協定標頭
+
+Linux webview 繫結已更新，現在當在 webkit2gtk 2.36 版或更新版本上執行時，它支援自訂通訊協定標頭。這修正了在正式環境中手動擷取建置資產時的 CORS 問題。
+
+### macOS 上增強的標題列設定
+
+我們終於合併了最受期待的 pull request 之一，引入了標題列樣式設定。你的應用程式現在可以定義透明或覆疊（overlay）標題列、隱藏視窗標題文字，並定義視窗接受第一個滑鼠事件，以便它在收到點擊事件後能夠立即獲得焦點以進行拖曳。
+
+![](https://i.imgur.com/si99QwD.png)
+_具有覆疊標題列樣式的視窗_
+
+![](https://i.imgur.com/uFZzVaM.png)
+_具有透明標題列樣式的視窗（使用視窗背景色彩）_
+
+# 其他變更
+
+此版本有許多較小的變更與錯誤修正。你可以在以下章節中看到發布說明的摘要。完整的變更記錄可以在[發布頁面](https://tauri.app/zh-tw/releases)找到。
+
+## 新增功能
+
+- 允許在建立視窗時設定使用者代理程式（user agent）（[#5317](https://github.com/tauri-apps/tauri/pull/5317)）
+- 重新實作建立未取得焦點視窗的選項（[#5338](https://github.com/tauri-apps/tauri/pull/5338)）
+- 新增 acceptFirstMouse 視窗選項（macOS）（[#5374](https://github.com/tauri-apps/tauri/pull/5374)）
+- 新增 tabbingIdentifier 視窗選項（macOS）（[#5399](https://github.com/tauri-apps/tauri/pull/5399)）
+- 增強應用程式專屬目錄 API（[#5272](https://www.github.com/tauri-apps/tauri/pull/5272)）
+- 在 app 模組上新增 show 與 hide 方法（macOS）（[#3689](https://www.github.com/tauri-apps/tauri/pull/3689)）
+- 公開 MacOS 系統匣的 set_title（[#5182](https://github.com/tauri-apps/tauri/pull/5182)）
+- 前端靜態檔案的 hotreload 支援（[#5256](https://github.com/tauri-apps/tauri/pull/5256)）
+- 新增套件發布者（bundle publisher）的設定選項（[#5283](https://github.com/tauri-apps/tauri/pull/5283)）
+
+## 增強功能
+
+- 驗證套件名稱（[#5262](https://github.com/tauri-apps/tauri/pull/5262)）
+- 在 WebView drop 時 drop WebContext（[#5240](https://github.com/tauri-apps/tauri/pull/5240)）
+- 透過 asset: 通訊協定串流檔案時設定正確的 mimetype（[#5210](https://github.com/tauri-apps/tauri/pull/5210)）
+
+## 修正
+
+- 修正自訂通訊協定中的 HTML 範本標籤（[#5247](https://github.com/tauri-apps/tauri/pull/5247)）
+- 修正 macOS 上讀取資源檔案時的範圍檢查（[#5218](https://github.com/tauri-apps/tauri/pull/5218)）
+- 修正 fs/exists 上不正確的傳回型別（[#5252](https://github.com/tauri-apps/tauri/pull/5252)）
+- 使用位置與大小欄位的正確類別初始化 Monitor 執行個體，而非一般物件（[#5313](https://github.com/tauri-apps/tauri/pull/5314)）
+- 修正 dialog.save 傳回型別（[#5373](https://www.github.com/tauri-apps/tauri/pull/5373)）
+- 對日文使用正確的代碼 ja-JP，而非 jp-JP（[#5346](https://github.com/tauri-apps/tauri/pull/5346)）
+- 清除 WiX light.exe 與 candle.exe 指令上的環境變數，以避免「Windows Installer Service could not be accessed」錯誤。以 TAURI 為前綴的變數會被傳播。（[#4819](https://github.com/tauri-apps/tauri/pull/4819)）
+- 修正 SystemTray::with_menu_on_left_click 中的迴歸（[#5235](https://github.com/tauri-apps/tauri/pull/5235)）
+- 修正在 tauri@1.1 中引入、導致應用程式在 Windows 上結束時無法移除系統匣圖示的迴歸（[#5245](https://www.github.com/tauri-apps/tauri/pull/5245)）
+- 修正 tauri://window-created 事件接聽程式中對 WebviewWindow.getByLabel 函式的存取（[#5458](https://github.com/tauri-apps/tauri/pull/5458)）
+- 修正在 on_menu_event closure 中修改選單時的死結。（[#5257](https://www.github.com/tauri-apps/tauri/pull/5257)）
+- 修正 `__TAURI_PATTERN__` 物件凍結（[#5307](https://github.com/tauri-apps/tauri/pull/5407)）

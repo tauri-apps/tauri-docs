@@ -1,0 +1,399 @@
+---
+title: Flathub
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import { Tabs, TabItem, Card } from '@astrojs/starlight/components';
+
+<Tabs>
+  <TabItem label="開源">
+
+**1. 取得你需要的工具**
+
+```sh
+git submodule add https://github.com/flatpak/flatpak-builder-tools.git
+cd flatpak-builder-tools/node/flatpak_node_generator
+pipx install . # Change this to your preferred installation method
+```
+
+**2. 產生你的來源**
+
+<Tabs>
+  <TabItem label="Yarn">
+
+```sh
+# Generate your Node Sources
+flatpak-node-generator --no-requests-cache -o node-sources.json yarn /path/to/your/lock/file/yarn.lock
+
+# Generate your cargo sources
+python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.json src-tauri/Cargo.lock
+```
+
+  </TabItem>
+  <TabItem label="NPM">
+
+```sh
+# Generate your Node Sources
+flatpak-node-generator --no-requests-cache -o node-sources.json npm /path/to/your/lock/file/package-lock.json
+
+# Generate your cargo sources
+python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py -o cargo-sources.json src-tauri/Cargo.lock
+```
+
+  </TabItem>
+</Tabs>
+
+**3. 建立你的 metainfo**
+
+請務必替換相關欄位。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+    <id>org.your.id</id>
+    <launchable type="desktop-id">org.your.id.desktop</launchable>
+    <name>Your Apps Name</name>
+    <developer id="io.github.roseblume.rosemusic">
+        <name>Your Name</name>
+    </developer>
+    <content_rating type="oars-1.1">
+    </content_rating>
+    <keywords>
+        <keyword>Keyword1</keyword>
+        <keyword>Keyword2</keyword>
+    </keywords>
+    <branding>
+        <color type="primary" scheme_preference="light">#00ffff</color>
+        <color type="primary" scheme_preference="dark">#0c9aff</color>
+    </branding>
+    <recommends>
+        <display_length compare="ge">360</display_length>
+    </recommends>
+    <summary>Your Summary</summary>
+
+    <metadata_license>MIT</metadata_license>
+    <project_license>MIT</project_license>
+    <url type="homepage">https://github.com/Your-Username/Your-Repo</url>
+
+    <supports>
+        <control>pointing</control>
+        <control>keyboard</control>
+        <control>touch</control>
+    </supports>
+
+    <description>
+        <p>
+            Your Description
+        </p>
+    </description>
+    <screenshots>
+        <screenshot type="default">
+            <image>https://site.com/your-image.png</image>
+            <caption>Your Caption</caption>
+        </screenshot>
+    </screenshots>
+    <releases>
+        <release version="1.0.0" date="2024-11-02" >
+            <description>
+            <ul>
+                <li>Updated UI</li>
+                <li>Added Electronic Genre</li>
+            </ul>
+            </description>
+        </release>
+    </releases>
+    <update_contact>your-email@place.com</update_contact>
+
+</component>
+```
+
+建議將你的 metadata 納入 debian bundle，雖然這不是必須的。這可以透過如下調整你的 bundle 設定來做到。
+
+```json
+"linux": {
+      "deb": {
+        "files": {
+          "/usr/share/metainfo/org.your.id.metainfo.xml": "relative/path/from/your/tauri.conf.json/to/your/org.your.id.metainfo.xml"
+        }
+      }
+    }
+```
+
+**4. 建立你的 manifest**
+
+```yaml
+id: org.your.id
+
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+
+command: tauri-app
+finish-args:
+  - --socket=wayland # Permission needed to show the window
+  - --socket=fallback-x11 # Permission needed to show the window on legacy windowing systems
+  - --device=dri # OpenGL, not necessary for all projects
+  - --share=ipc
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node20
+  - org.freedesktop.Sdk.Extension.rust-stable
+build-options:
+  append-path: /usr/lib/sdk/node20/bin:/usr/lib/sdk/rust-stable/bin
+
+modules:
+  - name: your-command
+    buildsystem: simple
+    env:
+      HOME: /run/build/your-module
+      CARGO_HOME: /run/build/your-module/src-tauri
+      XDG_CACHE_HOME: /run/build/your-module/flatpak-node/cache
+      yarn_config_offline: 'true'
+      yarn_config_cache: /run/build/your-module/flatpak-node/yarn-cache
+    sources:
+      - type: git
+        url: https://github.com/Your-Github-Username/Your-Git-Repo.git
+        tag: v1.2.2
+      - cargo-sources.json
+      - node-sources.json
+    build-commands:
+      - echo -e 'yarn-offline-mirror "/run/build/your-module/flatpak-node/yarn-mirror"\nyarn-offline-mirror-pruning true' > /run/build/your-module/.yarnrc
+      - mkdir -p src-tauri/.cargo && echo -e '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "/run/build/your-module/cargo/vendor"' > src-tauri/.cargo/config.toml
+      - yarn install --offline --immutable --immutable-cache --inline-builds
+      - yarn run tauri build -- -b deb
+      - ar -x src-tauri/target/release/bundle/deb/*.deb
+      - tar -xf src-tauri/target/release/bundle/deb/your-app/data.tar.gz
+      - install -Dm755 src-tauri/target/release/bundle/deb/your-app/data/usr/bin/your-command /app/bin/your-command
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/applications/your-app.desktop /app/share/applications/org.your.id.desktop
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/128x128/apps/your-app.png /app/share/icons/hicolor/128x128/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/32x32/apps/your-app.png /app/share/icons/hicolor/32x32/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/256x256@2/apps/your-app.png /app/share/icons/hicolor/512x512/apps/your-app.png
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/icons/hicolor/scalable/apps/your-app.svg /app/share/icons/hicolor/scalable/apps/your-app.svg
+
+      - install -Dm644 src-tauri/target/release/bundle/deb/your-app/data/usr/share/metainfo/org.your.id /app/share/metainfo/org.your.id
+```
+
+## 提交至 Flathub
+
+**_1. Fork [Flathub 儲存庫](https://github.com/flathub/flathub/fork)_**
+
+**_2. 複製（Clone）該 Fork_**
+
+```shell
+git clone --branch=new-pr git@github.com:your_github_username/flathub.git
+```
+
+**_3. 進入儲存庫_**
+
+```shell
+cd flathub
+```
+
+**_4. 建立新分支_**
+
+```shell
+git checkout -b your_app_name
+```
+
+**_5. 在 GitHub 上針對 `new-pr` 分支開啟 pull request_**
+
+**_6. 你的應用程式現在會進入審查流程，你可能會被要求對專案進行變更。_**
+
+  </TabItem>
+  <TabItem label="閉源">
+關於 Flatpak 如何運作的詳細資訊，你可以閱讀 [Building your first Flatpak](https://docs.flatpak.org/en/latest/first-build.html)
+
+本指南假設你想透過 [Flathub](https://flathub.org/) 發布你的 Flatpak，這是 Flatpak 發布最常用的平台。如果你打算使用其他平台，請改為查閱它們的文件。
+
+## 先決條件
+
+若要在 Flatpak 執行階段內測試你的應用程式，你可以先在本機建置 Flatpak，再將應用程式上傳至 Flathub。如果你想快速分享開發版本，這也很有幫助。
+
+**1. 安裝 `flatpak` 與 `org.flatpak.Builder`**
+
+若要在本機建置 Flatpak，你需要從你的發行版套件管理器安裝 `flatpak`：
+
+<Tabs syncKey="distro">
+  <TabItem label="Debian">
+
+```sh
+sudo apt install flatpak
+```
+
+  </TabItem>
+  <TabItem label="Arch">
+
+```sh
+sudo pacman -S --needed flatpak
+```
+
+  </TabItem>
+  <TabItem label="Fedora">
+
+```sh
+sudo dnf install flatpak
+```
+
+  </TabItem>
+  <TabItem label="Gentoo">
+
+```sh
+sudo emerge --ask sys-apps/flatpak
+```
+
+  </TabItem>
+</Tabs>
+
+接著，從 Flathub 安裝以 Flatpak 封裝的 `flatpak-builder`，而不要用你的發行版原生的 `flatpak-builder` 套件（它能避免發行版封裝問題，並包含用於 Flathub 就緒檢查的 `flatpak-builder-lint`）：
+
+```shell
+flatpak install flathub org.flatpak.Builder
+```
+
+**2. 安裝 Flatpak 執行階段**
+
+```shell
+flatpak install flathub org.gnome.Platform//51 org.gnome.Sdk//51
+```
+
+**3. [建置你的 tauri-app 的 .deb](/zh-tw/reference/config/#bundleconfig)**
+
+**4. [建立 AppStream MetaInfo 檔案](https://www.freedesktop.org/software/appstream/metainfocreator/#/guiapp)**
+
+**5. 建立 flatpak manifest**
+
+```yaml
+# flatpak-builder.yaml
+id: <identifier>
+
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+
+command: <main_binary_name>
+finish-args:
+  - --socket=wayland # Permission needed to show the window
+  - --socket=fallback-x11 # Permission needed to show the window
+  - --device=dri # OpenGL, not necessary for all projects
+  - --share=ipc
+  - --talk-name=org.kde.StatusNotifierWatcher # Optional: needed only if your app uses the tray icon
+  - --filesystem=xdg-run/tray-icon:create # Optional: needed only if your app uses the tray icon - see an alternative way below
+  # - --env=WEBKIT_DISABLE_COMPOSITING_MODE=1 # Optional: may solve some issues with black webviews on Wayland
+
+modules:
+  - name: binary
+    buildsystem: simple
+
+    sources:
+      # A reference to the previously generated flatpak metainfo file
+      - type: file
+        path: flatpak.metainfo.xml
+      # If you use GitHub releases, you can target an existing remote file
+      - type: file
+        url: https://github.com/your_username/your_repository/releases/download/v1.0.1/yourapp_1.0.1_amd64.deb
+        sha256: 08305b5521e2cf0622e084f2b8f7f31f8a989fc7f407a7050fa3649facd61469 # This is required if you are using a remote source
+        only-arches: [x86_64] # This source is only used on x86_64 Computers
+      # You can also use a local file for testing
+      # - type: file
+      #   path: yourapp_1.0.1_amd64.deb
+    build-commands:
+      - set -e
+
+      # Extract the deb package
+      - mkdir deb-extract
+      - ar -x *.deb --output deb-extract
+      - tar -C deb-extract -xf deb-extract/data.tar.gz
+
+      # Copy binary
+      - 'install -Dm755 deb-extract/usr/bin/<executable_name> /app/bin/<executable_name>'
+
+      # If you bundle files with additional resources, you should copy them:
+      - mkdir -p /app/lib/<product_name>
+      - cp -r deb-extract/usr/lib/<product_name>/. /app/lib/<product_name>
+      - find /app/lib/<product_name> -type f -exec chmod 644 {} \;
+
+      # Copy desktop file + ensure the right icon is set
+      - sed -i 's/^Icon=.*/Icon=<identifier>/' deb-extract/usr/share/applications/<product_name>.desktop
+      - install -Dm644 deb-extract/usr/share/applications/<product_name>.desktop /app/share/applications/<identifier>.desktop
+
+      # Copy icons
+      - install -Dm644 deb-extract/usr/share/icons/hicolor/128x128/apps/<main_binary_name>.png /app/share/icons/hicolor/128x128/apps/<identifier>.png
+      - install -Dm644 deb-extract/usr/share/icons/hicolor/32x32/apps/<main_binary_name>.png /app/share/icons/hicolor/32x32/apps/<identifier>.png
+      - install -Dm644 deb-extract/usr/share/icons/hicolor/256x256@2/apps/<main_binary_name>.png /app/share/icons/hicolor/256x256@2/apps/<identifier>.png
+      - install -Dm644 flatpak.metainfo.xml /app/share/metainfo/<identifier>.metainfo.xml
+```
+
+GNOME 51 執行階段包含標準 Tauri 應用程式的所有相依套件及其正確版本。
+
+:::note[不變更 Flatpak manifest 而使用 tray-icon]
+如果你不想讓你的應用程式存取 $XDG_RUNTIME_DIR（tray-icon 在 Linux 上儲存的位置），你可以變更 Tauri 儲存系統匣圖片的路徑：
+
+```rust
+# use tauri::{tray::TrayIconBuilder, Manager};
+# fn setup(app: &mut tauri::App) {
+TrayIconBuilder::new()
+  .icon(app.default_window_icon().unwrap().clone())
+  .temp_dir_path(app.path().app_cache_dir().unwrap()) // will save to the cache folder ($XDG_CACHE_HOME) where the app already has permission
+  .build(app)
+  .unwrap();
+# }
+```
+
+:::
+
+**5. 安裝並測試應用程式**
+
+```shell
+
+# Install the flatpak
+flatpak run org.flatpak.Builder --force-clean --user --disable-cache --repo flatpak-repo flatpak flatpak-builder.yaml
+
+# Optional: check your manifest for Flathub readiness
+flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest flatpak-builder.yaml
+
+# Run it
+flatpak run <your flatpak id> # or via your desktop environment
+
+# Update it
+flatpak -y --user update <your flatpak id>
+```
+
+## 加入額外函式庫
+
+如果你的最終二進位檔需要比預設 Tauri 應用程式更多的函式庫，你需要在 flatpak manifest 中加入它們。有兩種方法可以做到。為了快速的本機開發，直接納入你本機系統上已建置好的函式庫檔案（`.so`）可能可行。然而，不建議在 flatpak 的最終建置中這樣做，因為你的本機函式庫檔案不是為 flatpak 執行階段環境建置的。這可能引入各種難以發現的 bug。因此，建議在 flatpak 內部以建置步驟從原始碼建置你的程式所相依的函式庫。
+
+## 提交至 Flathub
+
+**_1. Fork [Flathub 儲存庫](https://github.com/flathub/flathub/fork)_**
+
+**_2. 複製（Clone）該 Fork_**
+
+```shell
+git clone --branch=new-pr git@github.com:your_github_username/flathub.git
+```
+
+**_3. 進入儲存庫_**
+
+```shell
+cd flathub
+```
+
+**_4. 建立新分支_**
+
+```shell
+git checkout -b your_app_name
+```
+
+**_5. 將你的應用程式 manifest 加入該分支。提交你的變更，然後推送它們。_**
+
+**_6. 在 GitHub 上針對 `new-pr` 分支開啟 pull request_**
+
+**_7. 你的應用程式現在會進入審查流程，你可能會被要求對專案進行變更。_**
+
+當你的 pull request 被核准後，你會收到編輯你的應用程式儲存庫的邀請。從此之後，你可以持續更新你的應用程式。
+
+你可以在 [flatpak 文件](https://docs.flatpak.org/en/latest/dependencies.html#bundling) 中閱讀更多關於這方面的內容
+
+  </TabItem>
+</Tabs>

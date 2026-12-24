@@ -1,0 +1,172 @@
+---
+title: Android 程式碼簽署
+sidebar:
+  label: Android
+  order: 15
+i18nReady: true
+---
+
+import { Image } from 'astro:assets';
+import { Code, Tabs, TabItem } from '@astrojs/starlight/components';
+import BuildGradleFiletree from '@assets/distribute/sign/build-gradle-kts-filetree.png';
+
+要在 Play 商店上發布，您需要使用數位憑證簽署您的應用程式。
+
+Android App Bundle 與 APK 在上傳發布之前必須先簽署。
+
+Google 也為在 Play 商店發布的 Android App Bundle 提供額外的簽署機制。
+如需更多資訊，請參閱[官方 Play App Signing 文件]。
+
+## 建立 keystore 與上傳金鑰
+
+Android 簽署需要一個 Java Keystore 檔案，可以使用官方 `keytool` CLI 產生：
+
+<Tabs syncKey="OS">
+  <TabItem label="macOS/Linux">
+  
+```
+keytool -genkey -v -keystore ~/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+  </TabItem>
+
+  <TabItem label="Windows">
+  
+```
+keytool -genkey -v -keystore $env:USERPROFILE\upload-keystore.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+  </TabItem>
+</Tabs>
+
+此命令會將 `upload-keystore.jks` 檔案儲存在您的家目錄中。
+如果您想將它儲存在其他位置，請變更您傳遞給 `-keystore` 參數的引數。
+
+:::tip
+
+- `keytool` 命令可能不在您的 PATH 中。
+  您可能會在隨 Android Studio 安裝的 JDK 中找到它：
+
+<Tabs syncKey="OS">
+
+<TabItem label="Linux">
+  <Code code="/opt/android-studio/jbr/bin/keytool ...args" lang="sh" />
+  **Android Studio 目錄路徑取決於您的 Linux 發行版**
+</TabItem>
+
+<TabItem label="macOS">
+  <Code
+    code="/Applications/Android\ Studio.app/Contents/jbr/Contents/Home/bin/keytool ...args"
+    lang="sh"
+  />
+</TabItem>
+
+<TabItem label="Windows">
+  <Code
+    code="C:\\Program Files\\Android\\Android Studio\\jbr\\bin\\keytool.exe ...args"
+    lang="sh"
+  />
+</TabItem>
+
+</Tabs>
+
+:::
+
+:::caution[安全性警告]
+
+請將 `keystore` 檔案保密；不要將它提交到公開的版本控制中！
+
+:::
+
+如需更多資訊，請參閱[官方文件](https://developer.android.com/studio/publish/app-signing#generate-key)。
+
+## 設定簽署金鑰
+
+建立一個名為 `[project]/src-tauri/gen/android/keystore.properties` 的檔案，其中包含對您 keystore 的參照：
+
+```
+password=<password defined when keytool was executed>
+keyAlias=upload
+storeFile=<location of the key store file, such as /Users/<user name>/upload-keystore.jks or C:\\Users\\<user name>\\upload-keystore.jks>
+```
+
+:::caution[安全性警告]
+請將 `keystore.properties` 檔案保密；不要將它提交到公開的版本控制中。
+:::
+
+您通常會在 CI/CD 平台上產生此檔案。以下片段包含 GitHub Actions 的工作步驟範例：
+
+```yml
+- name: setup Android signing
+  run: |
+    cd src-tauri/gen/android
+    echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" > keystore.properties
+    echo "password=${{ secrets.ANDROID_KEY_PASSWORD }}" >> keystore.properties
+    base64 -d <<< "${{ secrets.ANDROID_KEY_BASE64 }}" > $RUNNER_TEMP/keystore.jks
+    echo "storeFile=$RUNNER_TEMP/keystore.jks" >> keystore.properties
+```
+
+在此範例中，keystore 使用 `base64 -i /path/to/keystore.jks` 匯出為 base64，並設定為 `ANDROID_KEY_BASE64` 密鑰。
+
+### 設定 Gradle 使用簽署金鑰
+
+透過編輯 `[project]/src-tauri/gen/android/app/build.gradle.kts` 檔案，設定 Gradle 在以 release 模式建置應用程式時使用您的上傳金鑰。
+
+:::tip
+
+典型的 Android 專案中有多個不同的 `build.gradle.kts` 檔案。如果沒有 `buildTypes` 區塊，表示您看的是錯誤的檔案。您需要的檔案位於相對於前一步 keystore 檔案的 `app/` 目錄中。
+
+<details>
+  <summary>
+    按一下這裡查看顯示其在典型檔案樹中位置的螢幕截圖。
+  </summary>
+  <Image
+    src={BuildGradleFiletree}
+    alt="build.gradle.kts 在檔案樹中的位置"
+  />
+</details>
+
+:::
+
+1.  在檔案開頭新增所需的 import：
+
+    ```kotlin
+    import java.io.FileInputStream
+    ```
+
+2.  在 `buildTypes` 區塊之前新增 `release` 簽署設定：
+
+    ```kotlin {3-12}
+    signingConfigs {
+        create("release") {
+            val keystorePropertiesFile = rootProject.file("keystore.properties")
+            val keystoreProperties = Properties()
+            if (keystorePropertiesFile.exists()) {
+                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+            }
+
+            keyAlias = keystoreProperties["keyAlias"] as String
+            keyPassword = keystoreProperties["password"] as String
+            storeFile = file(keystoreProperties["storeFile"] as String)
+            storePassword = keystoreProperties["password"] as String
+        }
+    }
+
+    buildTypes {
+        ...
+    }
+    ```
+
+3.  在 `buildTypes` 區塊的 `release` 設定中使用新的 `release` 簽署設定：
+
+    ```kotlin {3}
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+    ```
+
+您的應用程式的 release 建置現在將自動簽署。
+
+[官方 Play App Signing 文件]: https://support.google.com/googleplay/android-developer/answer/9842756?hl=en&visit_id=638549803861403647-3347771264&rd=1

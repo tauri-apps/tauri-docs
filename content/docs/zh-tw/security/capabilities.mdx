@@ -1,0 +1,244 @@
+---
+title: Capabilities
+sidebar:
+  order: 4
+i18nReady: true
+---
+
+Tauri 為應用程式與外掛程式開發者提供了一套 capabilities 系統，
+用來細緻地啟用並限制核心功能對在系統 WebView 中執行的應用程式前端的暴露程度。
+
+Capabilities 定義哪些[權限](/zh-tw/security/permissions/)
+會被授予或拒絕給哪些視窗或 webview。
+
+Capabilities 可以影響多個視窗與 webview，而這些視窗與 webview 也可以被多個 capabilities 引用。
+
+:::tip[安全性提示]
+
+屬於多個 capability 的視窗與 WebView，
+實際上會合併所有相關 capabilities 的安全邊界與權限。
+
+:::
+
+Capability 檔案可以是 JSON 或 TOML 檔案，
+位於 `src-tauri/capabilities` 目錄中。
+
+建議使用個別檔案，並只在 `tauri.conf.json` 中以識別碼引用它們，
+但也可以直接在 `capabilities` 欄位中定義。
+
+`capabilities` 目錄中的所有 capabilities 預設都會自動啟用。
+一旦在 `tauri.conf.json` 中明確啟用 capabilities，
+應用程式建置時只會使用這些。
+
+完整的設定結構參考，請參閱
+[參考](/zh-tw/reference/config/)章節。
+
+以下範例 JSON 定義了一個 capability，允許主視窗
+使用核心外掛程式的預設功能與 `window.setTitle` API。
+
+```json title="src-tauri/capabilities/default.json"
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:path:default",
+    "core:event:default",
+    "core:window:default",
+    "core:app:default",
+    "core:resources:default",
+    "core:menu:default",
+    "core:tray:default",
+    "core:window:allow-set-title"
+  ]
+}
+```
+
+這些片段是
+[Tauri 設定](/zh-tw/develop/configuration-files/#tauri-設定)檔案的一部分。
+
+這可能是最常見的設定方式，
+其中個別的 capabilities 內嵌於設定中，只以識別碼引用權限。
+
+這需要 `capabilities` 目錄中有定義完善的
+capability 檔案。
+
+```json title=src-tauri/tauri.conf.json
+{
+  "app": {
+    "security": {
+      "capabilities": ["my-capability", "main-capability"]
+    }
+  }
+}
+```
+
+內嵌的 capabilities 可以與預先定義的 capabilities 混合使用。
+
+```json title=src-tauri/tauri.conf.json
+{
+  "app": {
+    "security": {
+      "capabilities": [
+        {
+          "identifier": "my-capability",
+          "description": "My application capability used for all windows",
+          "windows": ["*"],
+          "permissions": ["fs:default", "allow-home-read-extended"]
+        },
+        "my-second-capability"
+      ]
+    }
+  }
+}
+```
+
+預設情況下，你在應用程式中註冊的所有指令
+（使用
+[`tauri::Builder::invoke_handler`](https://docs.rs/tauri/2.0.0/tauri/struct.Builder.html#method.invoke_handler)
+函式）
+都允許被應用程式的所有視窗與 webview 使用。
+若要改變這一點，請考慮使用
+[`AppManifest::commands`](https://docs.rs/tauri-build/2.0.0/tauri_build/struct.AppManifest.html#method.commands)。
+
+```rust title=src-tauri/build.rs
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(&["your_command"])),
+    )
+    .unwrap();
+}
+```
+
+## 目標平台
+
+Capabilities 可以透過定義 `platforms` 陣列來限定平台。
+預設情況下，capability 會套用到所有目標，
+但你可以選擇 `linux`、`macOS`、`windows`、`iOS` 和 `android` 目標的子集。
+
+例如，一個用於桌面作業系統的 capability。
+請注意，它啟用了僅在桌面上可用的外掛程式權限：
+
+```json title="src-tauri/capabilities/desktop.json"
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop-capability",
+  "windows": ["main"],
+  "platforms": ["linux", "macOS", "windows"],
+  "permissions": ["global-shortcut:allow-register"]
+}
+```
+
+另一個行動裝置的範例。
+請注意，它啟用了僅在行動裝置上可用的外掛程式權限：
+
+```json title="src-tauri/capabilities/mobile.json"
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile-capability",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    "nfc:allow-scan",
+    "biometric:allow-authenticate",
+    "barcode-scanner:allow-scan"
+  ]
+}
+```
+
+## 遠端 API 存取
+
+預設情況下，API 只能由隨 Tauri 應用程式封裝的程式碼存取。
+若要允許遠端來源存取特定的 Tauri 指令，可以在
+capability 設定檔案中定義。
+
+這個範例允許從 `tauri.app` 的所有子網域
+掃描 NFC 標籤並使用條碼掃描器。
+
+```json title="src-tauri/capabilities/remote-tags.json"
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "remote-tag-capability",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://*.tauri.app"]
+  },
+  "platforms": ["iOS", "android"],
+  "permissions": ["nfc:allow-scan", "barcode-scanner:allow-scan"]
+}
+```
+
+:::caution
+
+在 Linux 和 Android 上，Tauri 無法區分來自嵌入的 `<iframe>` 的請求與視窗本身的請求。
+
+請非常謹慎地考慮使用此功能，並在參考章節中深入瞭解
+針對你的目標作業系統的具體安全影響。
+
+:::
+
+## 安全邊界
+
+_它能防範什麼？_
+
+根據權限與 capabilities，它能夠：
+
+- 降低前端遭到入侵的影響
+- 防止或減少（意外）暴露本機系統介面與資料
+- 防止或減少從前端到後端／系統的可能權限提升
+
+_它**不能**防範什麼？_
+
+- 惡意或不安全的 Rust 程式碼
+- 過於寬鬆的範圍與設定
+- 指令實作中不正確的範圍檢查
+- 來自 Rust 程式碼的刻意繞過
+- 基本上任何寫在應用程式 Rust 核心中的東西
+- 系統 WebView 中的 0-day 或未修補的 1-day 漏洞
+- 供應鏈攻擊或其他遭到入侵的開發者系統
+
+:::tip[安全性提示]
+
+安全邊界取決於視窗標籤（**而非標題**）。
+我們建議只將建立視窗的功能
+暴露給權限較高的視窗。
+
+:::
+
+## Schema 檔案
+
+Tauri 透過 `tauri-build` 產生包含你的應用程式可用之所有權限的 JSON schema，
+讓你的 IDE 能提供自動完成。
+若要使用 schema，請將設定檔案（.json 或 .toml）中的 `$schema` 屬性設定為
+位於 `gen/schemas` 目錄中的平台專屬 schema 之一。通常
+你會將它設定為 `../gen/schemas/desktop-schema.json` 或
+`../gen/schemas/mobile-schema.json`，不過你也可以為
+特定目標平台定義 capability。
+
+## 設定檔案
+
+Tauri 應用程式目錄結構的簡化範例：
+
+```sh
+tauri-app
+├── index.html
+├── package.json
+├── src/
+├── src-tauri/
+│   ├── Cargo.toml
+│   ├── capabilities/
+│   │  └── <identifier>.json/toml
+│   ├── src/
+│   ├── tauri.conf.json
+```
+
+所有內容都可以內嵌到 `tauri.conf.json` 中，但即使是
+稍微進階一點的設定也會讓這個檔案變得臃腫，而
+這種方法的目標是盡可能將權限抽象化，
+並使其易於理解。
+
+## 核心權限
+
+所有核心權限的清單可以在[核心權限](/zh-tw/reference/acl/core-permissions/)頁面找到。

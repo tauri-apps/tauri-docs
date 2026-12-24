@@ -1,0 +1,771 @@
+---
+title: 檔案系統
+description: 存取檔案系統。
+plugin: fs
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+存取檔案系統。
+
+:::note[在 Rust 端使用 std::fs 或 tokio::fs]
+如果你想透過 Rust 操作檔案／目錄，請使用傳統的 Rust 函式庫（std::fs、tokio::fs 等）。
+
+:::
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 fs 外掛即可開始使用。
+
+<Tabs>
+	<TabItem label="自動" >
+
+    	使用你專案的套件管理器加入相依套件：
+
+    	{ ' ' }
+
+    	<CommandTabs
+            npm="npm run tauri add fs"
+            yarn="yarn run tauri add fs"
+            pnpm="pnpm tauri add fs"
+            deno="deno task tauri add fs"
+            bun="bun tauri add fs"
+            cargo="cargo tauri add fs"
+    	/>
+
+    </TabItem>
+    <TabItem label = "手動">
+    	<Steps>
+
+        1. 在 `src-tauri` 資料夾中執行以下指令，將外掛加入專案在 `Cargo.toml` 中的相依套件：
+
+            ```sh frame=none
+            cargo add tauri-plugin-fs
+            ```
+
+        2.	修改 `lib.rs` 以初始化外掛：
+
+            ```rust title="src-tauri/src/lib.rs" ins={4}
+            #[cfg_attr(mobile, tauri::mobile_entry_point)]
+            pub fn run() {
+              tauri::Builder::default()
+                .plugin(tauri_plugin_fs::init())
+                .run(tauri::generate_context!())
+                .expect("error while running tauri application");
+            }
+            ```
+
+        3.	使用你偏好的 JavaScript 套件管理器安裝 JavaScript Guest 繫結：
+
+            <CommandTabs
+                npm = "npm install @tauri-apps/plugin-fs"
+                yarn = "yarn add @tauri-apps/plugin-fs"
+                pnpm = "pnpm add @tauri-apps/plugin-fs"
+                deno = "deno add npm:@tauri-apps/plugin-fs"
+                bun = "bun add @tauri-apps/plugin-fs"
+            />
+
+    	</Steps>
+    </TabItem>
+
+</Tabs>
+
+## 組態設定
+
+### Android
+
+當你使用 audio、cache、documents、downloads、picture、public 或 video 目錄時，你的應用程式必須能存取外部儲存空間。
+
+將以下權限加入 `gen/android/app/src/main/AndroidManifest.xml` 檔案中的 `manifest` 標籤：
+
+```xml
+<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+```
+
+### iOS
+
+Apple 要求應用程式開發者指定 API 使用的核准理由，以加強使用者隱私。
+
+你必須在 `src-tauri/gen/apple` 資料夾中建立一個 `PrivacyInfo.xcprivacy` 檔案，其中包含所需的 [NSPrivacyAccessedAPICategoryFileTimestamp] 鍵與 [C617.1] 建議理由。
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+      <dict>
+        <key>NSPrivacyAccessedAPIType</key>
+        <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+        <key>NSPrivacyAccessedAPITypeReasons</key>
+        <array>
+          <string>C617.1</string>
+        </array>
+      </dict>
+    </array>
+  </dict>
+</plist>
+```
+
+## 使用方式
+
+fs 外掛可在 JavaScript 與 Rust 中使用。
+:::caution[不同的 API]
+雖然此外掛在前端有檔案操作 API，但在後端它只提供變更某些資源（檔案、目錄等）權限的方法。
+
+在 Rust 端，你可以使用傳統的檔案操作函式庫，例如 [std::fs](https://doc.rust-lang.org/std/fs/struct.File.html)、[tokio::fs](https://docs.rs/tokio/latest/tokio/fs/index.html) 或其他函式庫。
+
+:::
+
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript" >
+
+```javascript
+import { exists, BaseDirectory } from '@tauri-apps/plugin-fs';
+// when using `"withGlobalTauri": true`, you may use
+// const { exists, BaseDirectory } = window.__TAURI__.fs;
+
+// Check if the `$APPDATA/avatar.png` file exists
+await exists('avatar.png', { baseDir: BaseDirectory.AppData });
+```
+
+  </TabItem>
+  <TabItem label = "Rust" >
+
+```rust title="src-tauri/src/lib.rs"
+use tauri_plugin_fs::FsExt;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+  tauri::Builder::default()
+      .plugin(tauri_plugin_fs::init())
+      .setup(|app| {
+          // allowed the given directory
+          let scope = app.fs_scope();
+        	scope.allow_directory("/path/to/directory", false);
+          dbg!(scope.allowed_patterns());
+
+          Ok(())
+       })
+       .run(tauri::generate_context!())
+       .expect("error while running tauri application");
+}
+```
+
+  </TabItem>
+</Tabs>
+
+## 安全性
+
+此模組可防止路徑遍歷，不允許使用上層目錄存取符號（即不允許 "/usr/path/to/../file" 或 "../path/to/file" 這類路徑）。
+透過此 API 存取的路徑，必須相對於其中一個[基本目錄][base directory]，或使用[路徑 API][path API] 建立。
+
+如需更多資訊，請參閱 [@tauri-apps/plugin-fs - 安全性][@tauri-apps/plugin-fs - Security]。
+
+## 路徑
+
+檔案系統外掛提供兩種操作路徑的方式：[基本目錄][base directory]與[路徑 API][path API]。
+
+- 基本目錄
+
+  每個 API 都有一個 options 引數，可讓你定義一個 [baseDir][base directory]，作為該操作的工作目錄。
+
+  ```js
+  import { readFile, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const contents = await readFile('avatars/tauri.png', {
+    baseDir: BaseDirectory.Home,
+  });
+  ```
+
+  在上面的範例中，由於我們使用 **Home** 基本目錄，因此會讀取 ~/avatars/tauri.png 檔案。
+
+- 路徑 API
+
+  或者，你可以使用路徑 API 來執行路徑操作。
+
+  ```js
+  import { readFile } from '@tauri-apps/plugin-fs';
+  import * as path from '@tauri-apps/api/path';
+  const home = await path.homeDir();
+  const contents = await readFile(await path.join(home, 'avatars/tauri.png'));
+  ```
+
+## 檔案
+
+### 建立
+
+建立一個檔案並回傳其控制代碼。如果檔案已存在，則會將其截斷。
+
+```js
+import { create, BaseDirectory } from '@tauri-apps/plugin-fs';
+const file = await create('foo/bar.txt', { baseDir: BaseDirectory.AppData });
+await file.write(new TextEncoder().encode('Hello world'));
+await file.close();
+```
+
+:::note
+當你完成檔案操作時，請務必呼叫 `file.close()`。
+:::
+
+### 寫入
+
+為了效能考量，此外掛為寫入文字檔案與二進位檔案提供不同的 API。
+
+- 文字檔案
+
+  ```js
+  import { writeTextFile, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const contents = JSON.stringify({ notifications: true });
+  await writeTextFile('config.json', contents, {
+    baseDir: BaseDirectory.AppConfig,
+  });
+  ```
+
+- 二進位檔案
+
+  ```js
+  import { writeFile, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const contents = new Uint8Array(); // fill a byte array
+  await writeFile('config', contents, {
+    baseDir: BaseDirectory.AppConfig,
+  });
+  ```
+
+### 開啟
+
+開啟一個檔案並回傳其控制代碼。
+透過此 API，你可以更精細地控制檔案的開啟方式（唯讀模式、唯寫模式、附加而非覆寫、僅在檔案不存在時建立等）。
+
+:::note
+當你完成檔案操作時，請務必呼叫 `file.close()`。
+:::
+
+- 唯讀
+
+  這是預設模式。
+
+  ```js
+  import { open, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const file = await open('foo/bar.txt', {
+    read: true,
+    baseDir: BaseDirectory.AppData,
+  });
+
+  const stat = await file.stat();
+  const buf = new Uint8Array(stat.size);
+  await file.read(buf);
+  const textContents = new TextDecoder().decode(buf);
+  await file.close();
+  ```
+
+- 唯寫
+
+  ```js
+  import { open, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const file = await open('foo/bar.txt', {
+    write: true,
+    baseDir: BaseDirectory.AppData,
+  });
+  await file.write(new TextEncoder().encode('Hello world'));
+  await file.close();
+  ```
+
+  預設情況下，任何 `file.write()` 呼叫都會截斷檔案。
+  請參閱以下範例，瞭解如何改為附加到現有內容之後。
+
+- 附加
+
+  ```js
+  import { open, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const file = await open('foo/bar.txt', {
+    append: true,
+    baseDir: BaseDirectory.AppData,
+  });
+  await file.write(new TextEncoder().encode('world'));
+  await file.close();
+  ```
+
+  請注意，`{ append: true }` 與 `{ write: true, append: true }` 具有相同效果。
+
+- 截斷
+
+  當設定 `truncate` 選項且檔案已存在時，檔案會被截斷為長度 0。
+
+  ```js
+  import { open, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const file = await open('foo/bar.txt', {
+    write: true,
+    truncate: true,
+    baseDir: BaseDirectory.AppData,
+  });
+  await file.write(new TextEncoder().encode('world'));
+  await file.close();
+  ```
+
+  此選項要求 `write` 為 `true`。
+
+  如果你想使用多次 `file.write()` 呼叫來重寫現有檔案，可以將此選項與 `append` 選項一起使用。
+
+- create
+
+  預設情況下，`open` API 只會開啟現有檔案。若要在檔案不存在時建立它、存在時開啟它，請將 `create` 設定為 `true`：
+
+  ```js
+  import { open, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const file = await open('foo/bar.txt', {
+    write: true,
+    create: true,
+    baseDir: BaseDirectory.AppData,
+  });
+  await file.write(new TextEncoder().encode('world'));
+  await file.close();
+  ```
+
+  為了建立檔案，`write` 或 `append` 也必須設定為 `true`。
+
+  若要在檔案已存在時失敗，請參閱 `createNew`。
+
+- createNew
+
+  `createNew` 的運作方式與 `create` 類似，但如果檔案已存在，則會失敗。
+
+  ```js
+  import { open, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const file = await open('foo/bar.txt', {
+    write: true,
+    createNew: true,
+    baseDir: BaseDirectory.AppData,
+  });
+  await file.write(new TextEncoder().encode('world'));
+  await file.close();
+  ```
+
+  為了建立檔案，`write` 也必須設定為 `true`。
+
+### 讀取
+
+為了效能考量，此外掛為讀取文字檔案與二進位檔案提供不同的 API。
+
+- 文字檔案
+
+  ```js
+  import { readTextFile, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const configToml = await readTextFile('config.toml', {
+    baseDir: BaseDirectory.AppConfig,
+  });
+  ```
+
+  如果檔案很大，你可以使用 `readTextFileLines` API 以串流方式讀取其各行：
+
+  ```typescript
+  import { readTextFileLines, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const lines = await readTextFileLines('app.logs', {
+    baseDir: BaseDirectory.AppLog,
+  });
+  for await (const line of lines) {
+    console.log(line);
+  }
+  ```
+
+- 二進位檔案
+
+  ```js
+  import { readFile, BaseDirectory } from '@tauri-apps/plugin-fs';
+  const icon = await readFile('icon.png', {
+    baseDir: BaseDirectory.Resource,
+  });
+  ```
+
+### 移除
+
+呼叫 `remove()` 以刪除檔案。如果檔案不存在，則會回傳錯誤。
+
+```js
+import { remove, BaseDirectory } from '@tauri-apps/plugin-fs';
+await remove('user.db', { baseDir: BaseDirectory.AppLocalData });
+```
+
+### 複製
+
+`copyFile` 函式接受來源與目的地路徑。
+請注意，你必須分別設定每個基本目錄。
+
+```js
+import { copyFile, BaseDirectory } from '@tauri-apps/plugin-fs';
+await copyFile('user.db', 'user.db.bk', {
+  fromPathBaseDir: BaseDirectory.AppLocalData,
+  toPathBaseDir: BaseDirectory.Temp,
+});
+```
+
+在上面的範例中，\<app-local-data\>/user.db 檔案會被複製到 $TMPDIR/user.db.bk。
+
+### 是否存在
+
+使用 `exists()` 函式檢查檔案是否存在：
+
+```js
+import { exists, BaseDirectory } from '@tauri-apps/plugin-fs';
+const tokenExists = await exists('token', {
+  baseDir: BaseDirectory.AppLocalData,
+});
+```
+
+### 中繼資料
+
+檔案中繼資料可透過 `stat` 與 `lstat` 函式取得。
+`stat` 會跟隨符號連結（如果它所指向的實際檔案不被範圍允許，則會回傳錯誤），
+而 `lstat` 不會跟隨符號連結，而是回傳符號連結本身的資訊。
+
+```js
+import { stat, BaseDirectory } from '@tauri-apps/plugin-fs';
+const metadata = await stat('app.db', {
+  baseDir: BaseDirectory.AppLocalData,
+});
+```
+
+### 重新命名
+
+`rename` 函式接受來源與目的地路徑。
+請注意，你必須分別設定每個基本目錄。
+
+```js
+import { rename, BaseDirectory } from '@tauri-apps/plugin-fs';
+await rename('user.db.bk', 'user.db', {
+  oldPathBaseDir: BaseDirectory.AppLocalData,
+  newPathBaseDir: BaseDirectory.Temp,
+});
+```
+
+在上面的範例中，\<app-local-data\>/user.db.bk 檔案會被重新命名為 $TMPDIR/user.db。
+
+### 截斷
+
+將指定檔案截斷或延伸，以達到指定的檔案長度（預設為 0）。
+
+- 截斷為長度 0
+
+```typescript
+import { truncate, BaseDirectory } from '@tauri-apps/plugin-fs';
+await truncate('my_file.txt', 0, { baseDir: BaseDirectory.AppLocalData });
+```
+
+- 截斷為特定長度
+
+```typescript
+import {
+  truncate,
+  readTextFile,
+  writeTextFile,
+  BaseDirectory,
+} from '@tauri-apps/plugin-fs';
+
+const filePath = 'file.txt';
+await writeTextFile(filePath, 'Hello World', {
+  baseDir: BaseDirectory.AppLocalData,
+});
+await truncate(filePath, 7, {
+  baseDir: BaseDirectory.AppLocalData,
+});
+const data = await readTextFile(filePath, {
+  baseDir: BaseDirectory.AppLocalData,
+});
+console.log(data); // "Hello W"
+```
+
+## 目錄
+
+### 建立
+
+若要建立目錄，請呼叫 `mkdir` 函式：
+
+```js
+import { mkdir, BaseDirectory } from '@tauri-apps/plugin-fs';
+await mkdir('images', {
+  baseDir: BaseDirectory.AppLocalData,
+});
+```
+
+### 讀取
+
+`readDir` 函式會遞迴列出目錄中的項目：
+
+```typescript
+import { readDir, BaseDirectory } from '@tauri-apps/plugin-fs';
+const entries = await readDir('users', { baseDir: BaseDirectory.AppLocalData });
+```
+
+### 移除
+
+呼叫 `remove()` 以刪除目錄。如果目錄不存在，則會回傳錯誤。
+
+```js
+import { remove, BaseDirectory } from '@tauri-apps/plugin-fs';
+await remove('images', { baseDir: BaseDirectory.AppLocalData });
+```
+
+如果目錄不是空的，則必須將 `recursive` 選項設定為 `true`：
+
+```js
+import { remove, BaseDirectory } from '@tauri-apps/plugin-fs';
+await remove('images', {
+  baseDir: BaseDirectory.AppLocalData,
+  recursive: true,
+});
+```
+
+### 是否存在
+
+使用 `exists()` 函式檢查目錄是否存在：
+
+```js
+import { exists, BaseDirectory } from '@tauri-apps/plugin-fs';
+const tokenExists = await exists('images', {
+  baseDir: BaseDirectory.AppLocalData,
+});
+```
+
+### 中繼資料
+
+目錄中繼資料可透過 `stat` 與 `lstat` 函式取得。
+`stat` 會跟隨符號連結（如果它所指向的實際檔案不被範圍允許，則會回傳錯誤），
+而 `lstat` 不會跟隨符號連結，而是回傳符號連結本身的資訊。
+
+```js
+import { stat, BaseDirectory } from '@tauri-apps/plugin-fs';
+const metadata = await stat('databases', {
+  baseDir: BaseDirectory.AppLocalData,
+});
+```
+
+## 監看變更
+
+若要監看目錄或檔案的變更，請使用 `watch` 或 `watchImmediate` 函式。
+
+- watch
+
+  `watch` 具有去抖動（debounced）機制，因此只會在一段延遲後才發出事件：
+
+  ```js
+  import { watch, BaseDirectory } from '@tauri-apps/plugin-fs';
+  await watch(
+    'app.log',
+    (event) => {
+      console.log('app.log event', event);
+    },
+    {
+      baseDir: BaseDirectory.AppLog,
+      delayMs: 500,
+    }
+  );
+  ```
+
+- watchImmediate
+
+  `watchImmediate` 會立即通知監聽者事件：
+
+  ```js
+  import { watchImmediate, BaseDirectory } from '@tauri-apps/plugin-fs';
+  await watchImmediate(
+    'logs',
+    (event) => {
+      console.log('logs directory event', event);
+    },
+    {
+      baseDir: BaseDirectory.AppLog,
+      recursive: true,
+    }
+  );
+  ```
+
+預設情況下，對目錄的監看操作不是遞迴的。
+將 `recursive` 選項設定為 `true`，即可遞迴監看所有子目錄的變更。
+
+:::note
+監看函式需要 `watch` 功能旗標：
+
+```toml title="src-tauri/Cargo.toml"
+[dependencies]
+tauri-plugin-fs = { version = "2.0.0", features = ["watch"] }
+```
+
+:::
+
+## 權限
+
+預設情況下，所有可能危險的外掛指令與範圍都會被封鎖且無法存取。你必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+如需更多資訊，請參閱 [capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+:::caution[僅有權限並不會授予範圍]
+單獨啟用 `fs:allow-exists` 這類權限，**並不會**允許存取任何路徑。大多數 `fs` 指令還需要一個**範圍（scope）**，明確列出該指令可存取的路徑。沒有 `allow` 範圍時，即使權限已啟用，呼叫仍會在執行時以 `forbidden path` 錯誤失敗。
+
+```json title="不足 — 權限沒有範圍，因此不允許任何路徑"
+{
+  "permissions": ["fs:default", "fs:allow-exists"]
+}
+```
+
+```json title="可行 — 識別碼形式加入了明確的 allow 範圍"
+{
+  "permissions": [
+    "fs:default",
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [{ "path": "$HOME" }, { "path": "$HOME/**/*" }]
+    }
+  ]
+}
+```
+
+你可在 `allow` 與 `deny` 中使用的完整路徑變數清單，請參閱下方[範圍](#範圍)。
+:::
+
+```json title="src-tauri/capabilities/default.json" ins={7-11}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "fs:default",
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [{ "path": "$APPDATA/*" }]
+    }
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />
+
+### 範圍
+
+此外掛的權限包含範圍，可定義哪些路徑被允許或被明確拒絕。
+如需更多關於範圍的資訊，請參閱[指令範圍][Command Scopes]。
+
+每個 `allow` 或 `deny` 範圍都必須包含一個陣列，列出所有應被允許或拒絕的路徑。
+範圍項目採用 `{ path: string }` 格式。
+
+:::note
+`deny` 優先於 `allow`，因此如果某個路徑被某個範圍拒絕，即使它被另一個範圍允許，也會在執行時被封鎖。
+:::
+
+範圍項目可以使用 `$<path>` 變數來參照常見的系統路徑，例如家目錄、
+應用程式資源目錄與設定目錄。下表列出所有你可以參照的常見路徑：
+
+| 路徑                                                                        | 變數          |
+| --------------------------------------------------------------------------- | ------------- |
+| [appConfigDir](/zh-tw/reference/javascript/api/namespacepath/#appconfigdir)       | $APPCONFIG    |
+| [appDataDir](/zh-tw/reference/javascript/api/namespacepath/#appdatadir)           | $APPDATA      |
+| [appLocalDataDir](/zh-tw/reference/javascript/api/namespacepath/#applocaldatadir) | $APPLOCALDATA |
+| [appcacheDir](/zh-tw/reference/javascript/api/namespacepath/#appcachedir)         | $APPCACHE     |
+| [applogDir](/zh-tw/reference/javascript/api/namespacepath/#applogdir)             | $APPLOG       |
+| [audioDir](/zh-tw/reference/javascript/api/namespacepath/#audiodir)               | $AUDIO        |
+| [cacheDir](/zh-tw/reference/javascript/api/namespacepath/#cachedir)               | $CACHE        |
+| [configDir](/zh-tw/reference/javascript/api/namespacepath/#configdir)             | $CONFIG       |
+| [dataDir](/zh-tw/reference/javascript/api/namespacepath/#datadir)                 | $DATA         |
+| [localDataDir](/zh-tw/reference/javascript/api/namespacepath/#localdatadir)       | $LOCALDATA    |
+| [desktopDir](/zh-tw/reference/javascript/api/namespacepath/#desktopdir)           | $DESKTOP      |
+| [documentDir](/zh-tw/reference/javascript/api/namespacepath/#documentdir)         | $DOCUMENT     |
+| [downloadDir](/zh-tw/reference/javascript/api/namespacepath/#downloaddir)         | $DOWNLOAD     |
+| [executableDir](/zh-tw/reference/javascript/api/namespacepath/#executabledir)     | $EXE          |
+| [fontDir](/zh-tw/reference/javascript/api/namespacepath/#fontdir)                 | $FONT         |
+| [homeDir](/zh-tw/reference/javascript/api/namespacepath/#homedir)                 | $HOME         |
+| [pictureDir](/zh-tw/reference/javascript/api/namespacepath/#picturedir)           | $PICTURE      |
+| [publicDir](/zh-tw/reference/javascript/api/namespacepath/#publicdir)             | $PUBLIC       |
+| [runtimeDir](/zh-tw/reference/javascript/api/namespacepath/#runtimedir)           | $RUNTIME      |
+| [templateDir](/zh-tw/reference/javascript/api/namespacepath/#templatedir)         | $TEMPLATE     |
+| [videoDir](/zh-tw/reference/javascript/api/namespacepath/#videodir)               | $VIDEO        |
+| [resourceDir](/zh-tw/reference/javascript/api/namespacepath/#resourcedir)         | $RESOURCE     |
+| [tempDir](/zh-tw/reference/javascript/api/namespacepath/#tempdir)                 | $TEMP         |
+
+#### 範例
+
+- 全域範圍
+
+若要將範圍套用到任何 `fs` 指令，請使用 `fs:scope` 權限：
+
+```json title="src-tauri/capabilities/default.json" {7-10}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    {
+      "identifier": "fs:scope",
+      "allow": [{ "path": "$APPDATA" }, { "path": "$APPDATA/**/*" }]
+    }
+  ]
+}
+```
+
+若要將範圍套用到特定的 `fs` 指令，
+請使用權限的物件形式 `{ "identifier": string, "allow"?: [], "deny"?: [] }`：
+
+```json title="src-tauri/capabilities/default.json" {7-18}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    {
+      "identifier": "fs:allow-rename",
+      "allow": [{ "path": "$HOME/**/*" }]
+    },
+    {
+      "identifier": "fs:allow-rename",
+      "deny": [{ "path": "$HOME/.config/**/*" }]
+    },
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [{ "path": "$APPDATA/*" }]
+    }
+  ]
+}
+```
+
+在上面的範例中，你可以使用 [`exists`](#是否存在) API 存取任何 `$APPDATA` 子路徑（不包括子目錄），
+以及 [`rename`](#重新命名)
+
+:::tip
+如果你想在 Unix 系統上存取點檔案（例如 `.gitignore`）或點資料夾（例如 `.ssh`），
+則需要指定完整路徑 `/home/user/.ssh/example`，或點資料夾路徑元件之後的 glob
+`/home/user/.ssh/*`。
+
+如果這不符合你的使用情境，你可以設定外掛，將任何元件都視為有效的路徑字面值。
+
+```json title="src-tauri/tauri.conf.json"
+ "plugins": {
+    "fs": {
+      "requireLiteralLeadingDot": false
+    }
+  }
+```
+
+當你使用[物件形式](/zh-tw/security/asset-protocol/)（而非僅陣列形式）時，**`app.security.assetProtocol.scope`** 也有相同的選項。關於涉及點目錄的實際案例，請參閱 [tauri#13788](https://github.com/tauri-apps/tauri/issues/13788)。
+
+:::
+
+[NSPrivacyAccessedAPICategoryFileTimestamp]: https://developer.apple.com/documentation/bundleresources/privacy_manifest_files/describing_use_of_required_reason_api#4278393
+[C617.1]: https://developer.apple.com/documentation/bundleresources/privacy_manifest_files/describing_use_of_required_reason_api#4278393
+[base directory]: /zh-tw/reference/javascript/api/namespacepath/#basedirectory
+[path API]: /zh-tw/reference/javascript/api/namespacepath/
+[@tauri-apps/plugin-fs - Security]: /zh-tw/reference/javascript/fs/#security
+[Command Scopes]: /zh-tw/security/scope/

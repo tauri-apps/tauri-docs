@@ -1,0 +1,148 @@
+---
+title: Tauri 1.3.0 發布公告
+date: 2023-05-03
+authors: [lucasfernog, tweidinger]
+excerpt: Tauri 團隊很高興宣布 1.3.0 版本發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+![Tauri 1.3 Launch Hero Image](./tauri_1_3_images/header.png)
+
+Tauri 團隊很高興宣布 1.3 版本發布。此版本包含安全性改善、新功能與重要的錯誤修正。
+
+## 升級
+
+請確保將 NPM 與 Cargo 相依套件都更新至 1.3.0 版本。你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn upgrade @tauri-apps/cli @tauri-apps/api --latest"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+  cargo="cargo update"
+/>
+
+## 1.3.0 的內容
+
+### NSIS
+
+Tauri CLI 現在可以使用 NSIS 建立 Windows 應用程式安裝程式。這個新的打包目標在 macOS 與 Linux 上也以實驗性功能提供，因此你可以交叉編譯你的 Windows 安裝程式。關於後者的文件將很快發布。
+
+### Tauri 1.3 稽核
+
+內部稽核由 [@tweidinger](https://github.com/tweidinger) 與 [@chippers](https://github.com/chippers) 執行，他們參與了 Tauri 專案中大多數的安全性主題。稽核是在 [CrabNebula](https://crabnebula.dev/?utm_campaign=tauri-1-3&utm_source=tauri) 的付薪工作時間內進行的，我們很感謝能夠將部分工作時間用於為這個開放原始碼專案做出貢獻，並使其成為一個更安全的環境 :heart:。
+
+我們手動稽核了超過 45 個 [PR](https://github.com/tauri-apps/tauri/pull/5815)。有些 PR（例如 [#5544](https://github.com/tauri-apps/tauri/pull/5544)）促使我們深入研究非常舊的 RFC（[RFC6068] 與 [RFC3966]）、[NSIS documentation]（例如 [#6039](https://github.com/tauri-apps/tauri/pull/6039)）以及許多其他外部資源。我們將問題、筆記與發現記錄在 markdown 檔案中，並與負責的開發者分享這些筆記，以確保適當的修正。
+
+從安全性角度來看的變更與稽核發現摘要於以下各子章節中。
+
+[RFC6068]: https://www.rfc-editor.org/rfc/rfc6068#page-12
+[RFC3966]: https://www.rfc-editor.org/rfc/rfc3966#section-11
+[NSIS documentation]: https://nsis.sourceforge.io/Docs/
+
+### 外部 API 存取 [#5918](https://github.com/tauri-apps/tauri/pull/5918)
+
+這是我們調查過的 PR 中影響最大、最耗時的。這個 PR 引入了一種精簡的方式，讓應用程式允許外部網域存取 Tauri IPC 層[^1]，而使用它會大幅影響 Tauri 應用程式的安全性模型。安全性影響[^2]取決於此功能的暴露程度[^3]、已啟用的 Tauri 指令，以及對手的能力[^4]。
+
+我們認為這項新功能就像駕駛一輛沒有啟用任何安全功能的非常快的賽車，並敦促開發者_非常非常仔細地_考慮他們是否真的需要這種暴露。
+
+在這項新增功能合併之前，一個半公開的弱點曾被應用程式開發者（濫）用來達成相同的功能。為了讓整個社群意識到這個風險，我們發布了一份[安全性公告](https://github.com/tauri-apps/tauri/security/advisories/GHSA-4wm2-cwcf-wwvp)來提前提醒。如果應用程式允許使用者導覽至任意網域，或有開放重新導向弱點[^5]，就會受到影響。如果你實作了這樣的功能，你應該盡快更新至 1.3 版本。
+
+最初的 PR 變更允許萬用字元（`https://*`）與 glob 模式，我們認為這些很有幫助，但不應該暴露給所有 Tauri 開發者。我們得出結論，過度暴露的風險——就像允許清單中啟用所有 Tauri API 端點的開關一樣——並不能證明這種寬鬆的暴露是合理的。最終的實作允許設定指定的_（子）網域_[^6]（例如：`example.com`）以取得對 Tauri IPC 的遠端存取。
+
+少數需要萬用字元甚至進一步暴露的邊緣使用情境，可以透過自訂 Rust 程式碼實作，該程式碼能夠動態修改 IPC 存取。我們現在以與 `fs` 或 `http` 範圍類似的方式公開這個遠端 IPC 範圍。
+
+假設 `https://trusted.example` 上有一個**完全受信任**的網路服務，現在可以設定安全性範圍，允許特定視窗甚至外掛存取自訂實作的指令，並可選擇性地存取內建的 Tauri API：
+
+```json
+"security": {
+  "dangerousRemoteUrlIpcAccess": [
+    {
+      "windows": ["main", "settings"],
+      "domain": "trusted.example",
+      "plugins": ["trusted-plugin"],
+      "enableTauriAPI": false
+    },
+  ],
+}
+```
+
+在任何情況下都**不得**為此使用共用網域。我們不限制對路徑或特定檔案的存取。你只能使用**受信任**的_（子）網域_[^6]來界定範圍。另一個非常危險的陷阱是，開發者必須確保網域所有權在應用程式的整個生命週期內不會變更。網域接管可能導致使用者裝置遭到入侵。
+
+[^1]: _行程間通訊（Inter-Process Communication）_，在此情況下是指 Tauri 核心與在 webview 內執行的前端程式碼之間的通訊。
+
+[^2]: _安全性影響_：這種威脅組合在理論上最大的影響是什麼？這高度取決於 Tauri API 端點的正確範圍界定，以及自訂實作的 Tauri 指令的強化。
+
+[^3]: _暴露程度_：描述此功能暴露給使用者或對手的範圍項目。可以將暴露限制為僅特定網域、視窗，或僅自訂實作的指令。
+
+[^4]: _對手能力_：對手擁有什麼樣的權限？可以從誘騙使用者輸入惡意輸入，到透過跨網站指令碼在前端執行程式碼（在我們的情況下，這是前端程式碼的最高權限）。常見的能力在 [OWASP 文件](https://owasp.org/www-community/attacks/)中有描述。
+
+[^5]: _如果應用程式解析使用者輸入來做出 URL 重新導向決策，而該決策未經適當驗證，則該應用程式可能被利用。_ [Wikipedia 來源](https://en.wikipedia.org/wiki/Open_redirect)
+
+[^6]: 請參閱 [Reqwest 參考文件](https://docs.rs/reqwest/latest/reqwest/struct.Url.html#method.domain)
+
+### 瀏覽器引數 [#5799](https://github.com/tauri-apps/tauri/pull/5799)
+
+由於某些 webview 功能未啟用也無法存取，一項社群貢獻引入了將額外引數加入 webview 行程的可能性，該行程是在新視窗中建立的。
+
+這項功能在 `window` 端點暴露給前端。我們發現這種暴露非常危險，因為大多數 webview 都有非常有影響力的功能與旗標，可以透過行程引數允許。
+
+以下所有威脅模型假設都基於 Tauri 視窗建立在 `tauri.conf` 的 `allowlist` 中被允許，因此暴露給前端。這個 PR 僅影響 Windows，因此對其他支援的作業系統沒有影響。
+
+有能力建立視窗並將命令列引數傳給 webview 的對手，可以提升其權限，以逃離 Tauri 與 webview 的嚴格沙箱。
+
+這些旗標允許啟用數項危險的 webview 功能，從載入目前預設設定檔資料夾以外的設定檔（竊取裝置上的瀏覽器工作階段），到停用 webview 的安全性措施（例如：憑證驗證、沙箱、webdriver/headless 模式、裝置管理端點……）。
+
+我們在 [https://peter.sh/experiments/chromium-command-line-switches/](https://peter.sh/experiments/chromium-command-line-switches/) 找到了一份老而彌堅且至今仍獨一無二的文件參考，它幫助我們理解 Windows 上可能的風險，因為 Webview2 使用相同的旗標。
+
+這項功能隨後被改為僅在 Rust 端暴露。Tauri 應用程式開發者可以使用它來實作自訂指令，以使用情境特定的引數呼叫 webview 視窗。
+
+### 可能的 ZipSlip [#4674](https://github.com/tauri-apps/tauri/pull/4674)
+
+我們發現，用來擷取遠端打包工具檔案（例如 Webview2 安裝程式）的元件，是使用 [`extract_zip`](https://github.com/tauri-apps/tauri/blob/d1179c78e2ce04067461461868f66d2020802f4b/tooling/bundler/src/bundle/windows/util.rs#L116) 函式手動擷取單一檔案，該函式使用 [`ZipFile::name()`](https://docs.rs/zip/0.6/zip/read/struct.ZipFile.html#method.name)，而不是文件建議的 [`ZipFile::enclosed_name()`](https://docs.rs/zip/0.6/zip/read/struct.ZipFile.html#method.enclosed_name)。名稱像 `../../../../foo.sh` 這樣的檔案，可能被擷取到檔案系統上預期目錄之外。這種弱點稱為 [ZipSlip]。
+
+由於該函式僅用於已驗證且受信任的檔案，這裡的影響幾乎為零。儘管如此，我們還是變更了實作，以促進正確的擷取方法。
+
+[ZipSlip]: https://security.snyk.io/research/zip-slip-vulnerability
+
+### 打包工具強化 [#6039](https://github.com/tauri-apps/tauri/pull/6039)
+
+打包工具沒有跳脫傳給 [`handlebars::Handlebars::render()`](https://github.com/tauri-apps/tauri/blob/35b587c830140609004732d713b8055f38d643d8/tooling/bundler/src/bundle/windows/nsis.rs#L346) 的內容，這可能導致打包階段期間不必要的程式碼執行。這也是一個低影響問題，但已迅速修正。
+
+### 其他變更
+
+#### 新增功能
+
+- 建立視窗時的 `additional_browser_args` 選項 [#5799](https://github.com/tauri-apps/tauri/pull/5799)
+- 新增 `is_minimized()` 視窗方法。[#5618](https://github.com/tauri-apps/tauri/pull/5618)
+- 在視窗上新增 `title` getter。[#5515](https://github.com/tauri-apps/tauri/pull/5515)
+- 內容保護 API [#5513](https://github.com/tauri-apps/tauri/pull/5513)
+- 新增 `Builder::device_event_filter` 與 `App::set_device_event_filter` 方法。[#5562](https://github.com/tauri-apps/tauri/pull/5562)
+- 新增 `WindowsAttributes::app_manifest`，以在 Windows 上指定應用程式資訊清單。[#5730](https://github.com/tauri-apps/tauri/pull/5730)
+- 新增對 Cargo 工作區繼承的支援。[#5775](https://github.com/tauri-apps/tauri/pull/5775) [#6144](https://github.com/tauri-apps/tauri/pull/6144)
+- 新增視窗的 `url()` getter。[#5914](https://github.com/tauri-apps/tauri/pull/5914)
+- 新增 `Window::on_navigation`。[#5686](https://github.com/tauri-apps/tauri/pull/5686)
+- 允許設定對話方塊按鈕的文字。[#4383](https://github.com/tauri-apps/tauri/pull/4383)
+- 為 Windows 與 macOS 實作 `SystemTray::with_tooltip` 與 `SystemTrayHandle::set_tooltip`。[#5938](https://github.com/tauri-apps/tauri/pull/5938)
+- 為 `tauri.bundle.macOS.frameworks` 新增 dylib 支援。[#5732](https://github.com/tauri-apps/tauri/pull/5732)
+
+#### 增強功能
+
+- 在 Windows 上，`msi` 安裝程式的 `Launch App` 核取方塊預設會被勾選。[#5871](https://github.com/tauri-apps/tauri/pull/5871)
+- 為 `icon` 指令新增 `--png` 選項，以產生自訂圖示大小。[#5246](https://github.com/tauri-apps/tauri/pull/5246)
+- 在 Windows 上，根據視窗主題變更 webview 主題，以獲得更準確的 `prefers-color-scheme` 支援。[#5874](https://github.com/tauri-apps/tauri/pull/5874)
+- 從 Cargo.toml 範本中移除預設功能。[#6074](https://github.com/tauri-apps/tauri/pull/6074)
+- 為 `WindowBuilder` 結構新增一個方法，以從 tauri.conf.json 設定重新建立視窗。[#6073](https://github.com/tauri-apps/tauri/pull/6073)
+- 改善找不到 `rustc` 時的錯誤訊息。[#6021](https://github.com/tauri-apps/tauri/pull/6021)
+- 新增對 `.msi` 打包目標的預發布識別碼與建置編號的支援。每種只能使用一個，且必須僅為數字。版本仍必須與 semver 相容（https://semver.org/）。[#6096](https://github.com/tauri-apps/tauri/pull/6096)
+- 為 `signer generate` 指令新增 `--ci` 旗標，並尊重 `CI` 環境變數。在這種情況下，預設密碼將為空字串，且 CLI 不會提示輸入值。[#6097](https://github.com/tauri-apps/tauri/pull/6097)
+- 當 `TAURI_KEY_PASSWORD` 環境變數為空，且提供了 `--ci` 引數或設定了 `CI` 環境變數時，跳過建置指令上的密碼提示。[d4f89af18d69fd95a4d8a1ede8442547c6a6d0ee](https://github.com/tauri-apps/tauri/commit/d4f89af18d69fd95a4d8a1ede8442547c6a6d0ee)
+
+#### 修正
+
+- 修正在沒有 `Cargo.lock` 檔案的新建立專案上解析 crates 版本時，`tauri info` 發生 panic 的問題。[#5873](https://github.com/tauri-apps/tauri/pull/5873)
+- 修正建置 `productName` 中含有 unicode 字元的應用程式。[#5872](https://github.com/tauri-apps/tauri/pull/5872)
+- 在所有視窗之間同步 `__TAURI_METADATA__.__windows`。[#5615](https://github.com/tauri-apps/tauri/pull/5615)
+- 修正連按兩下自訂標題列頂部調整大小區域時的大小調整故障。[#5966](https://github.com/tauri-apps/tauri/pull/5966)
+- 在 Linux 上停用游標滑鼠事件。[#6025](https://github.com/tauri-apps/tauri/pull/6025)
+- 修正在 `invoke` 中使用時 js `Map` 的序列化。[#6099](https://github.com/tauri-apps/tauri/pull/6099)

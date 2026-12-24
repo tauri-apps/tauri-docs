@@ -1,0 +1,113 @@
+---
+title: 應用程式大小
+sidebar:
+  order: 0
+i18nReady: true
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+雖然 Tauri 預設提供非常小的二進位檔，但再推進極限也無妨，因此這裡有一些達到最佳結果的提示與技巧。
+
+## Cargo 設定
+
+你可以對專案做的、最簡單且與前端無關的大小改進之一，就是為它加入 Cargo profile。
+
+視你使用 stable 或 nightly Rust 工具鏈而定，你可用的選項略有不同。建議你堅持使用 stable 工具鏈，除非你是進階使用者。
+
+<Tabs>
+<TabItem label="Stable">
+
+```toml
+# src-tauri/Cargo.toml
+[profile.dev]
+incremental = true # Compile your binary in smaller steps.
+
+[profile.release]
+codegen-units = 1 # Allows LLVM to perform better optimization.
+lto = true # Enables link-time-optimizations.
+opt-level = "s" # Prioritizes small binary size. Use `3` if you prefer speed.
+panic = "abort" # Higher performance by disabling panic handlers.
+strip = true # Ensures debug symbols are removed.
+```
+
+</TabItem>
+
+<TabItem label="Nightly">
+
+```toml
+# src-tauri/Cargo.toml
+[profile.dev]
+incremental = true # Compile your binary in smaller steps.
+rustflags = ["-Zthreads=8"] # Better compile performance.
+
+[profile.release]
+codegen-units = 1 # Allows LLVM to perform better optimization.
+lto = true # Enables link-time-optimizations.
+opt-level = "s" # Prioritizes small binary size. Use `3` if you prefer speed.
+panic = "abort" # Higher performance by disabling panic handlers.
+strip = true # Ensures debug symbols are removed.
+trim-paths = "all" # Removes potentially privileged information from your binaries.
+rustflags = ["-Cdebuginfo=0", "-Zthreads=8"] # Better compile performance.
+```
+
+</TabItem>
+</Tabs>
+
+### 參考
+
+:::note
+這不是所有可用選項的完整參考，只是我們想特別提醒注意的那些。
+:::
+
+- [incremental:](https://doc.rust-lang.org/cargo/reference/profiles.html#incremental) 以較小的步驟編譯你的二進位檔。
+- [codegen-units:](https://doc.rust-lang.org/cargo/reference/profiles.html#codegen-units) 以犧牲編譯時期最佳化為代價，加快編譯時間。
+- [lto:](https://doc.rust-lang.org/cargo/reference/profiles.html#lto) 啟用連結時期最佳化。
+- [opt-level:](https://doc.rust-lang.org/cargo/reference/profiles.html#opt-level) 決定編譯器的重點。使用 `3` 最佳化效能，`z` 最佳化大小，`s` 則介於兩者之間。
+- [panic:](https://doc.rust-lang.org/cargo/reference/profiles.html#panic) 透過移除 panic unwinding 來縮小大小。
+- [strip:](https://doc.rust-lang.org/cargo/reference/profiles.html#strip) 從二進位檔中剝除符號或 debuginfo。
+- [rpath:](https://doc.rust-lang.org/cargo/reference/profiles.html#rpath) 透過將資訊硬編碼到二進位檔中，協助尋找二進位檔所需的動態程式庫。
+- [trim-paths:](https://rust-lang.github.io/rfcs/3127-trim-paths.html) 從二進位檔中移除可能具特權的資訊。
+- [rustflags:](https://doc.rust-lang.org/nightly/cargo/reference/unstable.html#profile-rustflags-option) 依 profile 設定 Rust 編譯器旗標。
+  - `-Cdebuginfo=0`：建置中是否應包含 debuginfo 符號。
+  - `-Zthreads=8`：增加編譯期間使用的執行緒數量。
+
+## 移除未使用的指令
+
+在 Pull Request [`feat: add a new option to remove unused commands`](https://github.com/tauri-apps/tauri/pull/12890) 中，我們在 tauri 設定檔案中加入了一個新選項
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "removeUnusedCommands": true
+  }
+}
+```
+
+以移除你的 capability 檔案（ACL）中從未允許的指令，這樣你就不必為你不使用的東西付出代價
+
+:::tip
+為了最大化這項功能的效益，只在 ACL 中包含你使用的指令，而不是使用 `default`
+:::
+
+:::note
+這項功能需要 `tauri@2.4`、`tauri-build@2.1`、`tauri-plugin@2.1` 與 `tauri-cli@2.4`
+:::
+
+:::note
+這不會考量執行階段動態加入的 ACL，因此使用時請務必檢查
+:::
+
+<details>
+<summary>它在底層如何運作？</summary>
+
+`tauri-cli` 會透過環境變數與 `tauri-build` 以及 `tauri`、`tauri-plugin` 的建置指令碼通訊，
+並讓它們從 ACL 產生允許指令的清單，
+然後 `generate_handler` 巨集會據此移除未使用的指令
+
+一個內部細節是，這個環境變數目前是 `REMOVE_UNUSED_COMMANDS`，
+它被設為專案目錄，通常是 `src-tauri` 目錄，這用於建置指令碼尋找 capability 檔案，
+雖然不鼓勵這樣做，但如果你無法或不想使用 `tauri-cli` 來讓它運作，你仍然可以自行設定這個環境變數
+（**請注意，由於這是實作細節，我們不保證它的穩定性**）
+
+</details>

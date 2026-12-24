@@ -1,0 +1,162 @@
+---
+title: AUR
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+# 發布到 Arch User Repository
+
+## 設定
+
+首先前往 `https://aur.archlinux.org` 建立帳號。請務必新增適當的 ssh 金鑰。接著，使用此命令複製一個空的 git 儲存庫。
+
+```sh
+git clone https://aur.archlinux.org/your-repo-name
+```
+
+完成上述步驟後，建立一個名為 `PKGBUILD` 的檔案。檔案建立後，您可以進行下一步。
+
+### 撰寫 PKGBUILD 檔案
+
+```ini title="PKGBUILD"
+pkgname=<pkgname>
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Description of your app"
+arch=('x86_64' 'aarch64')
+url="https://github.com/<user>/<project>"
+license=('MIT')
+depends=('cairo' 'desktop-file-utils' 'gdk-pixbuf2' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libsoup' 'pango' 'webkit2gtk-4.1')
+options=('!strip' '!emptydirs')
+install=${pkgname}.install
+source_x86_64=("${url}/releases/download/v${pkgver}/appname_${pkgver}_amd64.deb")
+source_aarch64=("${url}/releases/download/v${pkgver}/appname_${pkgver}_arm64.deb")
+```
+
+- 在檔案頂部，定義您的套件名稱並將它指派給變數 `pkgname`。
+- 設定您的 `pkgver` 變數。通常最好在 source 變數中使用此變數，以提高可維護性。
+- `pkgdesc` 變數會顯示在您的 AUR 儲存庫頁面上，告訴訪客您的應用程式功能。
+- `arch` 變數控制哪些架構可以安裝您的套件。
+- `url` 變數雖然不是必需的，但有助於讓您的套件看起來更專業。
+- `install` 變數指定 .install 指令碼的名稱，該指令碼會在套件安裝、移除或升級時執行。
+- `depends` 變數包含讓您的應用程式執行所需的項目清單。對於任何 Tauri 應用程式，您必須包含上方顯示的所有相依項目。
+- `source` 變數是必需的，它定義上游套件的位置。您可以透過在變數名稱結尾加上架構，讓 `source` 針對特定架構。
+
+### 產生 `.SRCINFO`
+
+為了將您的儲存庫推送到 AUR，您必須產生 `.SRCINFO` 檔案。這可以使用此命令完成。
+
+```sh
+makepkg --printsrcinfo > .SRCINFO
+```
+
+### 測試
+
+測試應用程式非常簡單。您只需在與 `PKGBUILD` 檔案相同的目錄中執行 `makepkg`，看看它是否能運作
+
+### 發布
+
+最後，在測試階段結束後，您可以使用這些命令將應用程式發布到 AUR（Arch User Repository）。
+
+```sh
+git add .
+
+git commit -m "Initial Commit"
+
+git push
+```
+
+如果一切順利，您的儲存庫現在應該會出現在 AUR 網站上。
+
+## 範例
+
+### 從 Debian 套件擷取
+
+```ini title="PKGBUILD"
+# Maintainer:
+# Contributor:
+pkgname=<pkgname>
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Description of your app"
+arch=('x86_64' 'aarch64')
+url="https://github.com/<user>/<project>"
+license=('MIT')
+depends=('cairo' 'desktop-file-utils' 'gdk-pixbuf2' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libsoup' 'pango' 'webkit2gtk-4.1')
+options=('!strip' '!debug')
+install=${pkgname}.install
+source_x86_64=("${url}/releases/download/v${pkgver}/appname_${pkgver}_amd64.deb")
+source_aarch64=("${url}/releases/download/v${pkgver}/appname_${pkgver}_arm64.deb")
+sha256sums_x86_64=('ca85f11732765bed78f93f55397b4b4cbb76685088553dad612c5062e3ec651f')
+sha256sums_aarch64=('ed2dc3169d34d91188fb55d39867713856dd02a2360ffe0661cb2e19bd701c3c')
+package() {
+	# Extract package data
+	tar -xvf data.tar.gz -C "${pkgdir}"
+
+}
+```
+
+```ini title="my-tauri-app.install"
+post_install() {
+	gtk-update-icon-cache -q -t -f usr/share/icons/hicolor
+	update-desktop-database -q
+}
+
+post_upgrade() {
+	post_install
+}
+
+post_remove() {
+	gtk-update-icon-cache -q -t -f usr/share/icons/hicolor
+	update-desktop-database -q
+}
+
+```
+
+### 從原始碼建置
+
+```ini title="PKGBUILD"
+# Maintainer:
+pkgname=<pkgname>-git
+pkgver=<pkgver>
+pkgrel=1
+pkgdesc="Description of your app"
+arch=('x86_64' 'aarch64')
+url="https://github.com/<user>/<project>"
+license=('MIT')
+depends=('cairo' 'desktop-file-utils' 'gdk-pixbuf2' 'glib2' 'gtk3' 'hicolor-icon-theme' 'libsoup' 'pango' 'webkit2gtk-4.1')
+makedepends=('git' 'openssl' 'appmenu-gtk-module' 'libappindicator-gtk3' 'librsvg' 'cargo' 'pnpm' 'nodejs')
+provides=('<pkgname>')
+conflicts=('<binname>' '<pkgname>')
+source=("git+${url}.git")
+sha256sums=('SKIP')
+
+pkgver() {
+	cd <project>
+	( set -o pipefail
+	  git describe --long --abbrev=7 2>/dev/null | sed 's/\([^-]*-g\)/r\1/;s/-/./g' ||
+	  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+	)
+}
+
+prepare() {
+	cd <project>
+	pnpm install
+}
+
+build() {
+	cd <project>
+	pnpm tauri build -b deb
+}
+
+package() {
+	cp -a <project>/src-tauri/target/release/bundle/deb/<project>_${pkgver}_*/data/* "${pkgdir}"
+}
+```
+
+[`async_runtime::spawn`]: https://docs.rs/tauri/2.0.0/tauri/async_runtime/fn.spawn.html
+[`serde::serialize`]: https://docs.serde.rs/serde/trait.Serialize.html
+[`serde::deserialize`]: https://docs.serde.rs/serde/trait.Deserialize.html
+[`thiserror`]: https://github.com/dtolnay/thiserror
+[`result`]: https://doc.rust-lang.org/std/result/index.html

@@ -1,0 +1,744 @@
+---
+title: 視窗選單
+tableOfContents:
+  maxHeadingLevel: 4
+i18nReady: true
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+
+原生應用程式選單可以附加到視窗或系統匣。在桌面平台上可用。
+
+:::tip
+
+從 Tauri 2.12 開始，JavaScript 選單 API 現在支援 [Explicit Resource Management](https://github.com/tc39/proposal-explicit-resource-management)。
+這讓你能使用 `await using` 語法，在變數超出作用域時自動關閉選單資源。
+由於此功能相當新，且在較舊的瀏覽器上不可用，
+你可能想使用 polyfill，更多資訊請見 [`Resource`]。
+
+我們將在本指南的範例中使用它們。
+
+:::
+
+## 建立基礎層級選單
+
+建立基礎層級的原生視窗選單，並將它附加到視窗。你可以建立各種選單項目，包括基本項目、勾選項目與分隔線：
+
+<Tabs>
+<TabItem label="JavaScript">
+
+使用 [`Menu.new`] 靜態函式建立視窗選單：
+
+```javascript
+import { Menu } from '@tauri-apps/api/menu';
+
+await using menu = await Menu.new({
+  items: [
+    {
+      id: 'quit',
+      text: 'Quit',
+      action: () => {
+        console.log('quit pressed');
+      },
+    },
+    {
+      id: 'check_item',
+      text: 'Check Item',
+      checked: true,
+    },
+    {
+      item: 'Separator',
+    },
+    {
+      id: 'disabled_item',
+      text: 'Disabled Item',
+      enabled: false,
+    },
+    {
+      id: 'status',
+      text: 'Status: Processing...',
+    },
+  ],
+});
+
+// If a window was not created with an explicit menu or had one set explicitly,
+// this menu will be assigned to it.
+//
+// NOTE: will be empty macOS. On macOS, all top-level entries must be SubMenus.
+await menu.setAsAppMenu();
+
+// Update individual menu item text
+await using statusItem = await menu.get('status');
+if (statusItem) {
+  await statusItem.setText('Status: Ready');
+}
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::menu::MenuBuilder;
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            // NOTE: will be empty on macOS. On macOS, all top-level entries must be Submenus.
+            let menu = MenuBuilder::new(app)
+                .text("open", "Open")
+                .text("close", "Close")
+                .check("check_item", "Check Item")
+                .separator()
+                .text("disabled_item", "Disabled Item")
+                .text("status", "Status: Processing...")
+                .build()?;
+
+            app.set_menu(menu.clone())?;
+
+            // Update individual menu item text
+            menu
+                .get("status")
+                .unwrap()
+                .as_menuitem_unchecked()
+                .set_text("Status: Ready")?;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+</TabItem>
+</Tabs>
+
+## 監聽自訂選單項目上的事件
+
+每個自訂選單項目在被點按時都會觸發事件。使用 `on_menu_event` API 來處理它們。
+
+<Tabs>
+<TabItem label="JavaScript">
+
+```javascript
+import { Menu } from '@tauri-apps/api/menu';
+
+await using menu = await Menu.new({
+  items: [
+    {
+      id: 'Open',
+      text: 'open',
+      action: () => {
+        console.log('open pressed');
+      },
+    },
+    {
+      id: 'Close',
+      text: 'close',
+      action: () => {
+        console.log('close pressed');
+      },
+    },
+  ],
+});
+
+await menu.setAsAppMenu();
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::menu::MenuBuilder;
+
+fn main() {
+  tauri::Builder::default()
+        .setup(|app| {
+            let menu = MenuBuilder::new(app)
+                .text("open", "Open")
+                .text("close", "Close")
+                .build()?;
+
+            app.set_menu(menu)?;
+
+            app.on_menu_event(move |app_handle: &tauri::AppHandle, event| {
+
+                println!("menu event: {:?}", event.id());
+
+                match event.id().0.as_str() {
+                    "open" => {
+                        println!("open event");
+                    }
+                    "close" => {
+                        println!("close event");
+                    }
+                    _ => {
+                        println!("unexpected menu event");
+                    }
+                }
+            });
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+</TabItem>
+</Tabs>
+
+## 建立多層級選單
+
+多層級選單讓你能將選單項目分組到「檔案」、「編輯」等類別下。這些會在 Windows 或 Linux 上作為應用程式視窗的一部分出現，或在 MacOS 上出現在選單列中。
+
+import submenus from '@assets/learn/window-menu/submenus.jpg';
+import empty from '@assets/learn/window-menu/empty.jpg';
+
+<Image src={submenus} alt="macOS 選單列中的此選單" />
+
+:::note
+
+在 MacOS 上，應用程式選單中的所有項目都必須分組在子選單下。頂層項目將被忽略：
+
+<Image src={empty} alt="空的 macOS 選單列" />
+
+此外，第一個子選單將_永遠_成為應用程式的關於選單，無論其 `text` 標籤為何。你應將子選單作為第一個項目（例如「關於」子選單）來填補此空間。在下面的範例中，「關於」顯示為「tauri-menus」。
+:::
+
+:::caution
+在 macOS 上，如果你不設定選單，Tauri 會加入包含復原、剪下、複製、貼上、全選與結束等基本項目的預設選單。設定你自己的選單會取代它，因此這些項目將消失，其鍵盤快速鍵（Cmd+Z、Cmd+C、Cmd+V、Cmd+Q 等）也將在你的應用程式中停止運作。如果你需要它們，請將[預先定義](#建立預先定義的選單)項目加回你的選單，或從 [`Menu.default`] 或 [`Menu::default`] 開始，並附加你自己的子選單。
+:::
+
+:::note
+子選單的圖示支援自 Tauri 2.8.0 起可用。
+:::
+
+<Tabs>
+<TabItem label="JavaScript">
+
+```javascript
+import { Menu, NativeIcon, Submenu } from '@tauri-apps/api/menu';
+
+// Will become the application submenu on MacOS
+await using aboutSubmenu = await Submenu.new({
+  text: 'About',
+  items: [
+    {
+      id: 'quit',
+      text: 'Quit',
+      action: () => {
+        console.log('Quit pressed');
+      },
+    },
+  ],
+});
+
+await using fileSubmenu = await Submenu.new({
+  text: 'File',
+  icon: NativeIcon.Folder, // Optional: Add an icon to the submenu
+  items: [
+    {
+      id: 'new',
+      text: 'New',
+      action: () => {
+        console.log('New clicked');
+      },
+    },
+    {
+      id: 'open',
+      text: 'Open',
+      action: () => {
+        console.log('Open clicked');
+      },
+    },
+    {
+      id: 'save_as',
+      text: 'Save As...',
+      action: () => {
+        console.log('Save As clicked');
+      },
+    },
+  ],
+});
+
+// Predefined items keep the standard editing shortcuts working on macOS.
+// Note: macOS injects additional "Writing Tools" elements into "Edit" menus
+// (or, failing that, any menu with the "Copy" command).
+await using editSubmenu = await Submenu.new({
+  text: 'Edit',
+  items: [
+    { item: 'Undo' },
+    { item: 'Redo' },
+    { item: 'Separator' },
+    { item: 'Cut' },
+    { item: 'Copy' },
+    { item: 'Paste' },
+    { item: 'SelectAll' },
+  ],
+});
+
+await using menu = await Menu.new({
+  items: [aboutSubmenu, fileSubmenu, editSubmenu],
+});
+
+await menu.setAsAppMenu();
+
+// You can also update the submenu icon dynamically
+await fileSubmenu.setIcon('icons/menu_update.png');
+// Or set a native icon (only one type applies per platform)
+await fileSubmenu.setIcon(NativeIcon.Folder);
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::{
+    image::Image,
+    menu::{CheckMenuItemBuilder, IconMenuItemBuilder, MenuBuilder, SubmenuBuilder},
+};
+# // the docs build has no icons next to this file
+# macro_rules! include_bytes { ($path:literal) => { &[] }; }
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            // Will become the application submenu on macOS
+            let about_menu = SubmenuBuilder::new(app, "About")
+                .text("quit", "Quit")
+                .build()?;
+
+            let menu_image = Image::from_bytes(include_bytes!("../icons/menu.png")).unwrap();
+            let file_menu = SubmenuBuilder::new(app, "File")
+                .submenu_icon(menu_image) // Optional: Add an icon to the submenu
+                .text("open", "Open")
+                .text("quit", "Quit")
+                .build()?;
+
+            let lang_str = "en";
+            let check_sub_item_1 = CheckMenuItemBuilder::new("English")
+                .id("en")
+                .checked(lang_str == "en")
+                .build(app)?;
+
+            let check_sub_item_2 = CheckMenuItemBuilder::new("Chinese")
+                .id("zh")
+                .checked(lang_str == "zh")
+                .enabled(false)
+                .build(app)?;
+
+            // Load icon from path
+            let icon_image = Image::from_bytes(include_bytes!("../icons/icon.png")).unwrap();
+
+            let icon_item = IconMenuItemBuilder::new("icon")
+                .icon(icon_image)
+                .build(app)?;
+
+            let other_item = SubmenuBuilder::new(app, "language")
+                .item(&check_sub_item_1)
+                .item(&check_sub_item_2)
+                .item(&icon_item)
+                .build()?;
+
+            let menu = MenuBuilder::new(app)
+                .items(&[&about_menu, &file_menu, &other_item])
+                .build()?;
+
+            app.set_menu(menu)?;
+
+            let menu_image_update =
+                Image::from_bytes(include_bytes!("../icons/menu_update.png")).unwrap();
+            // You can also update the submenu icon dynamically
+            file_menu.set_icon(Some(menu_image_update))?;
+            // Or set a native icon (only one type applies per platform)
+            file_menu.set_native_icon(Some(tauri::menu::NativeIcon::Folder))?;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!());
+}
+```
+
+請注意，你需要啟用 `image-ico` 或 `image-png` feature 才能使用此 API：
+
+```toml title="src-tauri/Cargo.toml"
+[dependencies]
+tauri = { version = "...", features = ["...", "image-png"] }
+```
+
+</TabItem>
+</Tabs>
+
+## 建立預先定義的選單
+
+若要使用具有作業系統或 Tauri 預先定義行為的內建（原生）選單項目：
+
+<Tabs>
+<TabItem label="JavaScript">
+
+```javascript
+import { Menu, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
+
+// macOS injects additional "Writing Tools" menu items into your "Edit" menu,
+// or, if that's missing, whichever menu has this copy item:
+await using copy = await PredefinedMenuItem.new({
+  text: 'copy-text',
+  item: 'Copy',
+});
+
+await using separator = await PredefinedMenuItem.new({
+  text: 'separator-text',
+  item: 'Separator',
+});
+
+await using undo = await PredefinedMenuItem.new({
+  text: 'undo-text',
+  item: 'Undo',
+});
+
+await using redo = await PredefinedMenuItem.new({
+  text: 'redo-text',
+  item: 'Redo',
+});
+
+await using cut = await PredefinedMenuItem.new({
+  text: 'cut-text',
+  item: 'Cut',
+});
+
+await using paste = await PredefinedMenuItem.new({
+  text: 'paste-text',
+  item: 'Paste',
+});
+
+await using select_all = await PredefinedMenuItem.new({
+  text: 'select_all-text',
+  item: 'SelectAll',
+});
+
+// Becomes the application submenu on MacOS
+await using about = await Submenu.new({ text: 'About', items: [] });
+
+await using predefined = await Submenu.new({
+  text: 'Predefined',
+  items: [copy, separator, undo, redo, cut, paste, select_all],
+});
+
+await using menu = await Menu.new({
+  items: [about, predefined],
+});
+
+await menu.setAsAppMenu();
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use tauri::menu::{MenuBuilder, PredefinedMenuItem, SubmenuBuilder};
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            // Becomes the application submenu on macOS
+            let about_menu = SubmenuBuilder::new(app, "About").build()?;
+
+            let predefined_menu = SubmenuBuilder::new(app, "Predefined")
+                .copy()
+                .separator()
+                .undo()
+                .redo()
+                .cut()
+                .paste()
+                .select_all()
+                .item(&PredefinedMenuItem::copy(app, Some("custom text"))?)
+                .build()?;
+
+            let menu = MenuBuilder::new(app)
+                .items(&[&about_menu, &predefined_menu])
+                .build()?;
+            app.set_menu(menu)?;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+有關更多預設功能，請參閱文件 [`PredefinedMenuItem`]。
+
+:::tip
+選單 builder 有專屬方法來加入每個預先定義的選單項目，因此你可以呼叫 `.copy()`，而不是 `.item(&PredefinedMenuItem::copy(app, None)?)`。
+:::
+
+</TabItem>
+</Tabs>
+
+結果：
+
+import predefined from '@assets/learn/window-menu/predefined.jpg';
+
+<Image src={predefined} alt="macOS 選單列中的此選單" />
+
+## 變更選單狀態
+
+如果你想變更選單的狀態，例如文字、圖示或勾選狀態，你可以再次 `set_menu`：
+
+<Tabs>
+<TabItem label="JavaScript">
+
+```javascript
+import {
+  Menu,
+  CheckMenuItem,
+  IconMenuItem,
+  MenuItem,
+  Submenu,
+} from '@tauri-apps/api/menu';
+import { Image } from '@tauri-apps/api/image';
+
+let currentLanguage = 'en';
+
+// No `await using`: these items are used inside their `action` callbacks, so must not be freed at end of scope.
+//
+// You must `.close()` them manually later.
+const check_sub_item_en = await CheckMenuItem.new({
+  id: 'en',
+  text: 'English',
+  checked: currentLanguage === 'en',
+  action: () => {
+    currentLanguage = 'en';
+    check_sub_item_en.setChecked(currentLanguage === 'en');
+    check_sub_item_zh.setChecked(currentLanguage === 'zh');
+    console.log('English pressed');
+  },
+});
+
+const check_sub_item_zh = await CheckMenuItem.new({
+  id: 'zh',
+  text: 'Chinese',
+  checked: currentLanguage === 'zh',
+  action: () => {
+    currentLanguage = 'zh';
+    check_sub_item_en.setChecked(currentLanguage === 'en');
+    check_sub_item_zh.setChecked(currentLanguage === 'zh');
+    check_sub_item_zh.setAccelerator('Ctrl+L');
+    console.log('Chinese pressed');
+  },
+});
+
+// Load icon from path
+await using icon = await Image.fromPath('../src/icon.png');
+const icon2 = await Image.fromPath('../src/icon-2.png');
+
+const icon_item = await IconMenuItem.new({
+  id: 'icon_item',
+  text: 'Icon Item',
+  icon: icon,
+  action: () => {
+    icon_item.setIcon(icon2);
+    console.log('icon pressed');
+  },
+});
+
+const text_item = await MenuItem.new({
+  id: 'text_item',
+  text: 'Text Item',
+  action: () => {
+    text_item.setText('Text Item Changed');
+    console.log('text pressed');
+  },
+});
+
+// Becomes the application submenu on MacOS
+await using about = await Submenu.new({ text: 'About', items: [] });
+
+await using change_menu = await Submenu.new({
+  id: 'change_menu',
+  text: 'change_menu',
+  items: [text_item, check_sub_item_en, check_sub_item_zh, icon_item],
+});
+
+await using menu = await Menu.new({
+  items: [about, change_menu],
+});
+
+await menu.setAsAppMenu();
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+// change-menu-status
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use tauri::{
+    image::Image,
+    menu::{CheckMenuItemBuilder, IconMenuItem, MenuBuilder, MenuItem, SubmenuBuilder},
+};
+# // the docs build has no icons next to this file
+# macro_rules! include_bytes { ($path:literal) => { &[] }; }
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let check_sub_item_en = CheckMenuItemBuilder::with_id("en", "EN")
+                .checked(true)
+                .build(app)?;
+
+            let check_sub_item_zh = CheckMenuItemBuilder::with_id("zh", "ZH")
+                .checked(false)
+                .build(app)?;
+
+            let text_menu = MenuItem::with_id(
+                app,
+                "change_text",
+                &"Change menu".to_string(),
+                true,
+                Some("Ctrl+Z"),
+            )
+            .unwrap();
+
+            let icon_menu = IconMenuItem::with_id(
+                app,
+                "change_icon",
+                &"Change icon menu",
+                true,
+                Some(Image::from_bytes(include_bytes!("../icons/icon.png")).unwrap()),
+                Some("Ctrl+F"),
+            )
+            .unwrap();
+
+            // Becomes the application submenu on macOS
+            let about_menu = SubmenuBuilder::new(app, "About").build()?;
+
+            let menu_item = SubmenuBuilder::new(app, "Change menu")
+                .item(&text_menu)
+                .item(&icon_menu)
+                .items(&[&check_sub_item_en, &check_sub_item_zh])
+                .build()?;
+            let menu = MenuBuilder::new(app).items(&[&about_menu, &menu_item]).build()?;
+            app.set_menu(menu)?;
+            app.on_menu_event(move |_app_handle: &tauri::AppHandle, event| {
+                match event.id().0.as_str() {
+                    "change_text" => {
+                        text_menu
+                            .set_text("changed menu text")
+                            .expect("Change text error");
+
+                        text_menu
+                            .set_text("changed menu text")
+                            .expect("Change text error");
+                    }
+                    "change_icon" => {
+                        icon_menu
+                            .set_text("changed menu-icon text")
+                            .expect("Change text error");
+                        icon_menu
+                            .set_icon(Some(
+                                Image::from_bytes(include_bytes!("../icons/icon-2.png")).unwrap(),
+                            ))
+                            .expect("Change icon error");
+                    }
+
+                    "en" | "zh" => {
+                        check_sub_item_en
+                            .set_checked(event.id().0.as_str() == "en")
+                            .expect("Change check error");
+                        check_sub_item_zh
+                            .set_checked(event.id().0.as_str() == "zh")
+                            .expect("Change check error");
+                        check_sub_item_zh.set_accelerator(Some("Ctrl+L"))
+                        .expect("Change accelerator error");
+                    }
+                    _ => {
+                        println!("unexpected menu event");
+                    }
+                }
+            });
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+```
+
+</TabItem>
+</Tabs>
+
+選單看起來像這樣：
+
+import change_menu from '@assets/learn/window-menu/change_menu.jpg';
+
+<Image src={change_menu} alt="macOS 選單列中的此選單" />
+
+## 防止 JavaScript 選單洩漏
+
+使用 JavaScript 選單 API 時，有一些你應注意的陷阱，
+主要是因為 JavaScript 沒有辦法在物件被垃圾回收移除時執行清理程式碼：
+
+- 除非呼叫 `close`，或在綁定變數超出作用域後由 `await using` 關閉，否則選單不會自動清理。
+- 你應關閉你取得的選單項目，例如從 `Menu.get` 取得的，`await using` 語法讓這更容易，例如：`await using status = menu.get('status')`
+  小心可能傳回 `Menu` 的 API，例如 `Menu.setAsAppMenu`，你需要在用完它們或不打算使用它們時將其關閉。
+- 每當你不再需要在 JavaScript 中存取選單資源時，你就應將其關閉。
+
+例如：
+
+<Tabs>
+
+<TabItem label="手動關閉">
+
+```typescript
+import { Menu, PredefinedMenuItem } from '@tauri-apps/api/menu';
+
+const copy = await PredefinedMenuItem.new({ item: 'Copy' });
+const menu = await Menu.new({ items: [copy] });
+// `copy` is now managed by the `menu` and the JavaScript resource reference can be closed
+await copy.close();
+
+const prev = await menu.setAsAppMenu();
+// `menu` is now set as the app menu, we can close the JavaScript resource reference
+await menu.close();
+// We don't plan to use the previously set menu, close it here.
+await prev?.close();
+```
+
+</TabItem>
+
+<TabItem label="await using">
+
+```typescript
+import { Menu, PredefinedMenuItem } from '@tauri-apps/api/menu';
+
+await using copy = await PredefinedMenuItem.new({ item: 'Copy' });
+await using menu = await Menu.new({ items: [copy] });
+await using prev = await menu.setAsAppMenu();
+```
+
+</TabItem>
+
+</Tabs>
+
+:::tip
+
+這樣想：JavaScript 中的所有選單都是對實際選單新增的參照，
+你需要釋放所有參照才能釋放選單。
+
+:::
+
+[`Resource`]: /zh-tw/reference/javascript/api/namespacecore/#resource
+[`PredefinedMenuItem`]: https://docs.rs/tauri/latest/tauri/menu/struct.PredefinedMenuItem.html
+[`Menu.new`]: /zh-tw/reference/javascript/api/namespacemenu/#new-2
+[`Menu.default`]: /zh-tw/reference/javascript/api/namespacemenu/#default
+[`Menu::default`]: https://docs.rs/tauri/latest/tauri/menu/struct.Menu.html#method.default

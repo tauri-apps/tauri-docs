@@ -1,0 +1,275 @@
+---
+title: Tauri 2.0 發布候選版
+date: 2024-08-01
+authors: [tweidinger]
+excerpt: 'Tauri 2.0 正朝著穩定版邁進，現已進入發布候選階段。進一步了解破壞性變更，以及我們對穩定版的計畫。'
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+我們非常自豪，終於能宣布 Tauri 新主要版本的第一個發布候選版。
+
+在經歷了超過半年的 beta 版本、以及在此之前超過一年的 alpha 版本之後，我們終於來到認為 Tauri 2 已經穩定、不再預期會有破壞性變更的階段。
+
+我們希望利用一段相對較短的發布候選期，專注於文件，以及由我們出色的社群與工作小組成員回報的重要錯誤修正。
+
+本文末尾有一份簡化版的 [TL;DR](#太長了沒時間讀)。
+
+## 邁向穩定版及未來之路
+
+透過這個發布候選版，我們希望傳達我們對穩定版發布的期望與時程。
+
+我們曾被問過無數次「_[Wen](https://englishinprogress.net/blog/wen-instead-of-when/) Tauri 2.0？_」，而我們總是給出寬泛的答案。尤其在開源專案中，過度承諾很容易讓開發者與維護者精疲力竭，或招致失望的採用者發表憤怒的評論。
+
+這是 alpha 與 beta 階段如此漫長的原因之一，也是我們等到現在才推出發布候選版的原因，因為我們力求把事情做對、並且簡單易用。
+
+另一個原因是，我們犯了過度承諾這個主要版本的錯誤，宣稱「_行動裝置是一等公民_」，而在過去幾個月裡我們意識到，我們只能靠自己為行動裝置打下基礎，需要與社群及採用者一起迭代，才能把事情做對。
+
+這並不表示行動裝置是損壞或不受支援的。我們的官方外掛程式儲存庫中有行動裝置外掛程式，我們也看到有開發者用 Tauri 在 Android 與 iOS 上打造出很酷的應用程式。
+
+我們的合作夥伴 [CrabNebula](https://crabnebula.dev) 也向我們提供了回饋，說明他們在為客戶打造或支援行動應用程式時，開發者體驗有多容易（或多複雜）。他們甚至在工作過程中貢獻了多個行動裝置外掛程式（[NFC](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/nfc)、[Barcode Scanner](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/barcode-scanner)、[Biometric](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/biometric)、[Haptics](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/haptics)、[Geolocation](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/geolocation)）。
+
+我們認為行動裝置的開發體驗仍有改進空間，也承認我們並非所有桌面功能與外掛程式都已移植到行動裝置或可在行動裝置上使用。
+
+因此我們要說，我們不希望讓大家抱持 Tauri 2.0 將會是那個「_行動裝置是一等公民_」版本的期望，但我們要明確表示，你**現在**就可以用 Tauri 開發可投入正式環境的行動應用程式。
+
+在這個發布候選版之後，你可以期待穩定版帶來：
+
+- 更清楚且完整的文件
+- 更少阻礙實際使用的重大錯誤
+
+我們計畫在八月底發布 2.0 穩定版。以撰寫本文的時間來看，這將帶來約 4 週的發布候選週期。
+
+穩定版發布後，我們的焦點將轉向在可能之處提供功能對等，並改善行動裝置的開發流程。這將在 Tauri 的次要版本中進行。
+
+功能對等與外掛程式開發將與 Tauri 的主要版本保持一致，但大多獨立於 Tauri 核心功能，並在我們的 [plugin-workspace](https://github.com/tauri-apps/plugins-workspace) 儲存庫中進行。
+
+開發者體驗對我們來說是非常重要的議題。如果你有改進建議，或想自己改善現況，請不要猶豫，透過 PR、issue 或在我們的 discord 伺服器上友善地交流與我們聯繫。
+
+## 破壞性變更
+
+在進入「_不再有破壞性變更_」的預期階段之前，我們在一段時間前討論並規劃了一些從我們的角度來看必要的破壞性變更。
+
+這些變更影響許多開發者，因此我們希望將它們打包在一起，讓從最新 beta 版升級到發布候選版或穩定版盡可能無痛。
+
+對於應用程式開發者，我們在權限中參照核心外掛程式的方式上有破壞性變更。
+
+你應該能夠自動從最新 beta 版遷移至發布候選版。為使遷移成功，你必須確保使用的是最新（RC 而非 beta）版本的 Tauri [CLI](https://github.com/tauri-apps/tauri/releases?q=tauri-cli&expanded=false)。
+
+:::tip[自動遷移]
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@next
+    npm run tauri migrate"
+  yarn="yarn upgrade @tauri-apps/cli@next
+    yarn tauri migrate"
+  pnpm="pnpm update @tauri-apps/cli@next
+    pnpm tauri migrate"
+  cargo='cargo install tauri-cli --version "^2.0.0-rc" --locked
+    cargo tauri migrate'
+/>
+
+:::
+
+否則，請閱讀[下方](#tauri-核心外掛程式)的詳細章節，其中說明了這些變更以及如何手動遷移。
+
+對於將 Tauri 作為程式庫使用的下游消費者，或是喜歡擺弄 Tauri 內部細節的應用程式開發者，我們有一個較大的[重構](#rust-api-介面重構)，你應該查看一下。
+
+### Tauri 核心外掛程式
+
+在 Tauri 2.0 中，我們將大多數 1.x 的核心功能遷移到了獨立的外掛程式中，這使我們能夠獨立於 Tauri 核心來迭代這些功能，並降低首次貢獻者在功能方面的門檻。
+
+這次遷移也包括將某些功能保留在 Tauri 內部，作為偽外掛程式（pseudo plugins）。完全合格的外掛程式需要實作 [`Plugin Trait`](https://docs.rs/tauri/2.0.0-rc/tauri/plugin/trait.Plugin.html)，並且需要是遵循 `tauri-plugin-<plugin name>` 命名規則的獨立 crate。對於核心外掛程式而言，第二個條件無法達成，因為那會與 Tauri 產生循環相依。因此我們建立了偽外掛程式，它們總是由 Tauri 本身初始化，並且只實作外掛程式 trait。例如 `window`、`path` 或 `webview`。目前，這些在你的 Tauri 應用程式的[功能權限（capabilities）](https://v2.tauri.app/zh-tw/security/capabilities/)中以下列方式允許使用：
+
+```json
+...
+"permissions": [
+    "path:default",
+    "event:default",
+    "window:default",
+    "app:default",
+    "image:default",
+    "resources:default",
+    "menu:default",
+    "tray:default"
+]
+...
+```
+
+這有幾個問題：
+
+- 任何名稱衝突的外掛程式 crate 都會破壞我們的建置流程（例如 `tauri-plugin-window` crate）以及我們用於新增外掛程式的 cli（例如 `cargo tauri add window`）
+- 我們無法使用任何已被現有外掛程式使用的核心偽外掛程式名稱（例如，如果我們想建立 `tauri-plugin-mobile-core`，而它已被使用，我們就會遇到第一個問題）
+- 開發者在查看功能權限時，不清楚什麼是核心外掛程式、什麼是專用外掛程式
+
+我們的做法是為核心外掛程式使用一個固定的命名空間，該命名空間由 Tauri 核心記錄並強制執行。所有以 `core:` 開頭的外掛程式，或名稱為 `core` 的外掛程式，現在都被視為核心偽外掛程式，並且只有在它們位於 Tauri 程式碼庫中時才會被初始化。
+
+這將對所有啟用 Tauri 核心功能的功能權限造成破壞性變更。上面的範例將變更為如下所示：
+
+```json
+...
+"permissions": [
+    "core:path:default",
+    "core:event:default",
+    "core:window:default",
+    "core:app:default",
+    "core:image:default",
+    "core:resources:default",
+    "core:menu:default",
+    "core:tray:default"
+]
+...
+```
+
+我們還新增了一個新的特殊 `core:default` 權限集，其中將包含所有核心外掛程式的所有預設權限，因此你可以簡化功能權限設定中的權限樣板程式碼。
+
+```json
+...
+"permissions": [
+    "core:default"
+]
+...
+```
+
+我們認為核心預設權限的開放程度合理安全，可以安全地預設啟用，即使前端遭到入侵，影響也有限。
+
+若要從最新 beta 版遷移，你需要在功能權限中的所有核心權限識別碼前加上 `core:`，或改用 `core:default` 權限並移除舊的核心外掛程式識別碼。
+
+### 行動裝置開發伺服器
+
+我們對內建開發伺服器的網路開放方式引入了變更，見 [PR #10437](https://github.com/tauri-apps/tauri/pull/10437) 與 [PR #10456](https://github.com/tauri-apps/tauri/pull/10456)。
+透過 Tauri CLI 2.0.0-rc.0 版發布的這些變更，我們可以在以 Android 與 iOS 為目標時，連線到你在 localhost 上執行的開發伺服器（先前這只有在開發桌面應用程式時才有可能）。
+
+這表示你不再需要在公開網路上開放你的開發伺服器。
+
+:::note
+在實體 iOS 裝置上執行你的應用程式時，我們實際上需要將開發伺服器繫結到裝置提供的 TUN 位址。
+
+這種連線目前只有在 Xcode 已開啟並連線到你的裝置時才有可能，
+因此我們預設不使用這個介面——在我們找到自行連線到裝置的方法之前，我們必須將你的開發伺服器繫結到你的公開網路位址。
+
+若要改用 iOS 裝置的位址而非公開網路，請執行 `tauri ios dev --force-ip-prompt`
+以選取 iOS 裝置的 TUN 位址（以 **::2** 結尾）。
+
+你的前端必須監聽的 IP 位址由 `TAURI_DEV_HOST` 環境變數提供。
+
+以下是 Vite 設定遷移的範例：
+
+- 2.0.0-beta：
+
+```js
+import { defineConfig } from 'vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { internalIpV4Sync } from 'internal-ip';
+
+const mobile = !!/android|ios/.exec(process.env.TAURI_ENV_PLATFORM);
+
+export default defineConfig({
+  plugins: [svelte()],
+  clearScreen: false,
+  server: {
+    host: mobile ? '0.0.0.0' : false,
+    port: 1420,
+    strictPort: true,
+    hmr: mobile
+      ? {
+          protocol: 'ws',
+          host: internalIpV4Sync(),
+          port: 1421,
+        }
+      : undefined,
+  },
+});
+```
+
+- 2.0.0-rc：
+
+```js
+import { defineConfig } from 'vite';
+import Unocss from 'unocss/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+
+const host = process.env.TAURI_DEV_HOST;
+
+export default defineConfig({
+  plugins: [svelte()],
+  clearScreen: false,
+  server: {
+    host: host || false,
+    port: 1420,
+    strictPort: true,
+    hmr: host
+      ? {
+          protocol: 'ws',
+          host: host,
+          port: 1430,
+        }
+      : undefined,
+  },
+});
+```
+
+:::
+
+:::note
+這表示不再需要 `internal-ip` NPM 套件，你可以直接改用 TAURI_DEV_HOST 的值。
+:::
+
+### Rust API 介面重構
+
+透過多位工作小組成員的協調努力，我們部分變更了 Rust API 的開放方式。這只影響我們 Rust API 的消費者，對 Tauri 應用程式開發者不應有破壞性變更的影響。
+
+這是由最近的安全性公告 [CVE-2024-35222](https://github.com/tauri-apps/tauri/security/advisories/GHSA-57fm-592m-34r7) 所促成的，因為修復需要在一個直接公開的結構中新增額外欄位，並對某些專案與內部使用造成了破壞性變更。
+
+我們得出結論，這種過度開放將在未來阻礙我們，並造成不必要的破壞性變更，因此我們決定，從 beta 版進入 RC 版將是我們在踏上 Tauri 3.0 之路前，實作這項變更的最後機會。
+
+我們減少了公開的元件數量，這些元件是供內部使用的。此外，我們將公開的結構改為非窮盡式（non-exhaustive），或將它們轉換為開放建構器模式（builder patterns）或建構函式。在某些情況下，我們新增了一個新的 `extend` 欄位，以允許未來動態新增。最後，我們確保記錄了 Tauri 的哪些模組被視為不穩定。
+
+這將幫助我們在不破壞被視為穩定的介面的情況下，提供（安全性）修復或變更。
+
+請仔細查看 [#10158](https://github.com/tauri-apps/tauri/pull/10158) pull request 中引入並討論的變更。
+
+## 外部安全性稽核
+
+:::note[TL;DR]
+稽核已在一段時間前結束，所有問題都已修復並重新測試。報告在[這裡](https://github.com/tauri-apps/tauri/blob/dev/audits/Radically_Open_Security-v2-report.pdf)。請升級到發布候選版，以確保已修復所回報的問題。
+:::
+
+我們在這方面已經沉寂了一段時間，因為我們一直忙於修復與討論在 beta 版期間發現的問題。
+
+我們從未將 2 版 beta 發布宣傳為可投入正式環境，但我們知道有些應用程式已部署到正式環境。這使我們宣布並分發了其中一項發現的安全性修補程式（[CVE-2024-35222](https://github.com/tauri-apps/tauri/security/advisories/GHSA-57fm-592m-34r7)），該問題也由一位 Tauri 社群成員獨立發現。
+
+所有其他發現都已在多個 beta 版中修復，但我們沒有為這些問題建立公告。我們認為，完整的通知可以等到發布候選版，因為這些發現主要影響開發階段，或沒有重大嚴重性。
+
+隨著發布候選版的推出，我們將把完整報告加入我們的儲存庫。請花時間閱讀報告，並了解來自 [RadicallyOpenSecurity](https://www.radicallyopensecurity.com/) 的 [@gronke](https://github.com/gronke) 與 [@pcwizz](https://github.com/pcwizz) 所做的出色工作。
+
+整個稽核由 [NLNet](https://nlnet.nl/) 的優秀夥伴資助，我們非常感激能處於獲得全額資助的外部安全性稽核的優越位置。
+
+## 號召行動
+
+上述所有主題都有一個共同點。若沒有社群、我們的工作小組以及其他致力於改善現況的行動的持續支援，這些都不可能實現。
+
+在我們發布 Tauri 2.0 之前，我們希望確保你的聲音被聽見、你的 PR 被認可，並且文件對**你**有幫助，讓你能夠打造下一代跨平台應用程式。
+
+目前我們在 Github 上的工作小組有超過 30 人，但參與我們 [Discord](https://discord.gg/tauri) 的人更多。這些出色的人大多利用空閒時間開發 Tauri，只有極少數例外。我們目前看到許多 issue、PR 與討論未解決且開放的時間比我們希望的更久。
+
+為了改善這種情況，我們請**你**參與 Tauri 專案。我們有各種各樣的情況，能夠接受即使是最微小的貢獻。
+
+如果你熟悉 Tauri，並且在你的旅程中已經使用過它，請花時間查看 [Github Discussions](https://github.com/tauri-apps/tauri/discussions)、[Github Issues](https://github.com/tauri-apps/tauri/issues) 與我們的 [Discord Support](https://discord.gg/tauri)。也許你已經解決了你的 Tauri 新手同伴目前正在經歷的問題。
+
+如果你認為你看到的其中一些問題是通用的，應該記錄在某處，我們在官方[文件](https://v2.tauri.app/zh-tw/)中可能有最適合它的地方。
+
+若要貢獻改進或新增內容，我們歡迎在 [tauri-docs](https://github.com/tauri-apps/tauri-docs) 儲存庫中提交 PR。不過，請確保你已閱讀貢獻的[指引](https://github.com/tauri-apps/tauri-docs/blob/v2/.github/CONTRIBUTING.md)。
+
+如果你能夠理解目前的文件並將其翻譯成你的母語，我們感謝你為我們的文件提供[內容翻譯](https://v2.tauri.app/zh-tw/contribute/translate-status)。
+
+如果你關注我們的專案已有一段時間，但從未做出貢獻，我們很樂意了解是什麼阻止了你這樣做，以及我們如何能改善這一點。請在我們的 [Discord](https://discord.gg/tauri) 或 [Github Discussions](https://github.com/tauri-apps/tauri/discussions) 中與我們聯繫。
+
+## 太長了，沒時間讀
+
+- Tauri 2.0 發布候選版現已推出！
+- 需要從 beta 版進行一些遷移。查看 [`tauri migrate`](https://v2.tauri.app/zh-tw/start/migrate/from-tauri-1/#自動化遷移)。
+- 2.0 的外部安全性稽核可在[這裡](https://github.com/tauri-apps/tauri/blob/dev/audits/Radically_Open_Security-v2-report.pdf)取得
+- 所有發現都已修復，且修復已驗證
+- 文件是我們在穩定版發布前的焦點
+- Tauri 正在尋找更多貢獻者與社群參與

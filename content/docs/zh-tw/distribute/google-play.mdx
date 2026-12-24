@@ -1,0 +1,138 @@
+---
+title: Google Play
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+Google Play 是由 Google 維護的 Android 應用程式發布服務。
+
+本指南涵蓋在 Google Play 上發布你的 Android 應用程式所需的要求。
+:::note
+Tauri 底層使用 Android Studio 專案，因此建置與發布 Android 應用程式的任何官方做法也適用於你的應用程式。更多資訊請參閱[官方文件]。
+:::
+
+## 要求
+
+若要在 Play 商店發布 Android 應用程式，你必須建立 [Play Console] 開發者帳戶。
+
+此外，你必須設定[程式碼簽署]。
+
+更多資訊請參閱[發布檢查清單]。
+
+## 變更應用程式圖示
+
+執行 `tauri android init` 設定好 Android Studio 專案後，你可以使用 `tauri icon` 指令更新應用程式圖示。
+
+<CommandTabs
+  npm="npm run tauri icon /path/to/app-icon.png"
+  yarn="yarn tauri icon /path/to/app-icon.png"
+  pnpm="pnpm tauri icon /path/to/app-icon.png"
+  deno="deno task tauri icon /path/to/app-icon.png"
+  bun="bun tauri icon /path/to/app-icon.png"
+  cargo="cargo tauri icon /path/to/app-icon.png"
+/>
+
+## 設定
+
+建立 Play Console 開發者帳戶後，你需要在 Google [Play Console] 網站上註冊你的應用程式。它會引導你完成所有必要的表單與設定工作。
+
+## 建置
+
+你可以執行以下指令，建置要上傳至 Google Play 的 Android App Bundle（AAB）：
+
+<CommandTabs
+  npm="npm run tauri android build -- --aab"
+  yarn="yarn tauri android build --aab"
+  pnpm="pnpm tauri android build --aab"
+  deno="deno task tauri android build --aab"
+  bun="bun tauri android build --aab"
+  cargo="cargo tauri android build --aab"
+/>
+
+Tauri 會從 [`tauri.conf.json > version`] 中定義的值推導 version code（`versionCode = major*1000000 + minor*1000 + patch`）。如果你需要不同的 version code 方案（例如流水號），可以在 [`tauri.conf.json > bundle > android > versionCode`] 設定中設定自訂的 version code：
+
+```json title="tauri.conf.json" ins={4}
+{
+  "bundle": {
+    "android": {
+      "versionCode": 100
+    }
+  }
+}
+```
+
+### 建置 APK
+
+AAB 格式是上傳至 Google Play 的建議 bundle 檔案，但也可以產生可用於測試或在商店以外發布的 APK。若要為你的應用程式編譯 APK，你可以使用 `--apk` 參數：
+
+<CommandTabs
+  npm="npm run tauri android build -- --apk"
+  yarn="yarn tauri android build --apk"
+  pnpm="pnpm tauri android build --apk"
+  deno="deno task tauri android build --apk"
+  bun="bun tauri android build --apk"
+  cargo="cargo tauri android build --apk"
+/>
+
+### 架構選擇
+
+預設情況下，Tauri 會為所有支援的架構（aarch64、armv7、i686 與 x86_64）建置你的應用程式。若只想為部分 target 編譯，你可以使用 `--target` 參數：
+
+<CommandTabs
+  npm="npm run tauri android build -- --aab --target aarch64 --target armv7"
+  yarn="yarn tauri android build --aab --target aarch64 --target armv7"
+  pnpm="pnpm tauri android build --aab --target aarch64 --target armv7"
+  deno="deno task tauri android build --aab --target aarch64 --target armv7"
+  bun="bun tauri android build --aab --target aarch64 --target armv7"
+  cargo="cargo tauri android build --aab --target aarch64 --target armv7"
+/>
+
+### 依架構分開 bundle
+
+預設情況下，產生的 AAB 與 APK 是通用的，包含所有支援的 target。若要為每個 target 產生個別的 bundle，請使用 `--split-per-abi` 參數。
+:::note
+這只對測試或在 Google Play 以外發布有用，因為它能縮小檔案大小，但上傳較不方便。Google Play 會替你處理支援的架構。
+:::
+
+<CommandTabs
+  npm="npm run tauri android build -- --apk --split-per-abi"
+  yarn="yarn tauri android build --apk --split-per-abi"
+  pnpm="pnpm tauri android build --apk --split-per-abi"
+  deno="deno task tauri android build --apk --split-per-abi"
+  bun="bun tauri android build --apk --split-per-abi"
+  cargo="cargo tauri android build --apk --split-per-abi"
+/>
+
+### 變更最低支援的 Android 版本
+
+Tauri 應用程式最低支援的 Android 版本為 Android 7.0（代號 Nougat，SDK 24）。
+
+有一些技巧可以在支援舊系統的同時使用較新的 Android API。更多資訊請參閱 [Android 文件](https://developer.android.com/training/basics/supporting-devices/platforms#version-codes)。
+
+如果你的應用程式必須在較新的 Android 版本上執行，你可以設定 [`tauri.conf.json > bundle > android > minSdkVersion`]：
+
+```json title="tauri.conf.json" ins={4}
+{
+  "bundle": {
+    "android": {
+      "minSdkVersion": 28
+    }
+  }
+}
+```
+
+## 上傳
+
+建置你的應用程式並產生 Android App Bundle 檔案（位於 `gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`）後，你就可以在 Google Play Console 中建立新的發布版本並上傳它。
+
+第一次上傳必須在網站上手動進行，以便驗證你的應用程式簽章與 bundle 識別碼。Tauri 目前不提供自動化建立 Android 發布版本的方法，這必須借助 [Google Play Developer API](https://developers.google.com/android-publisher/api-ref/rest)，但這項工作仍在進行中。
+
+[官方文件]: https://developer.android.com/distribute
+[Play Console]: https://play.google.com/console/developers
+[程式碼簽署]: /zh-tw/distribute/sign/android/
+[發布檢查清單]: https://play.google.com/console/about/guides/releasewithconfidence/
+[`tauri.conf.json > version`]: /zh-tw/reference/config/#version
+[Google Play Developer API]: https://developers.google.com/android-publisher/api-ref/rest

@@ -1,0 +1,170 @@
+---
+title: 地理位置
+description: 取得並追蹤裝置的目前位置，包括高度、方向與速度的資訊（如果有的話）。
+plugin: geolocation
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+取得並追蹤裝置的目前位置，包括高度、方向與速度的資訊（如果有的話）。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 geolocation 外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用你專案的套件管理工具來加入相依套件：
+
+    {' '}
+
+    <CommandTabs
+      npm="npm run tauri add geolocation"
+      yarn="yarn run tauri add geolocation"
+      pnpm="pnpm tauri add geolocation"
+      deno="deno task tauri add geolocation"
+      bun="bun tauri add geolocation"
+      cargo="cargo tauri add geolocation"
+    />
+
+  </TabItem>
+  <TabItem label="手動">
+    <Steps>
+
+      1. 在 `src-tauri` 資料夾中執行下列指令，將外掛加入 `Cargo.toml` 中專案的相依套件：
+
+          ```sh frame=none
+          cargo add tauri-plugin-geolocation --target 'cfg(any(target_os = "android", target_os = "ios"))'
+          ```
+
+      2. 修改 `lib.rs` 來初始化外掛：
+
+          ```rust title="src-tauri/src/lib.rs" ins={5-6}
+          #[cfg_attr(mobile, tauri::mobile_entry_point)]
+          pub fn run() {
+              tauri::Builder::default()
+                  .setup(|app| {
+                      #[cfg(mobile)]
+                      app.handle().plugin(tauri_plugin_geolocation::init());
+                      Ok(())
+                  })
+                  .run(tauri::generate_context!())
+                  .expect("error while running tauri application");
+          }
+          ```
+
+      3. 使用你偏好的 JavaScript 套件管理工具安裝 JavaScript Guest 綁定：
+
+          <CommandTabs
+            npm="npm install @tauri-apps/plugin-geolocation"
+            yarn="yarn add @tauri-apps/plugin-geolocation"
+            pnpm="pnpm add @tauri-apps/plugin-geolocation"
+            deno="deno add npm:@tauri-apps/plugin-geolocation"
+            bun="bun add @tauri-apps/plugin-geolocation"
+          />
+
+    </Steps>
+  </TabItem>
+</Tabs>
+
+## 組態設定
+
+### iOS
+
+Apple 要求在 Info.plist 中為位置資訊指定隱私權說明，你應在其中說明你的應用程式為何需要存取位置資訊。以下是一個說明範例：
+
+```xml {6-7}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+    <dict>
+        <key>NSLocationWhenInUseUsageDescription</key>
+        <string>Required to do XY</string>
+    </dict>
+</plist>
+```
+
+### Android
+
+此外掛會自動將下列權限加入你的 `AndroidManifest.xml` 檔案：
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+```
+
+如果你的應用程式需要 GPS 功能才能運作，你應該將下列內容加入你的 `AndroidManifest.xml` 檔案：
+
+```xml
+<uses-feature android:name="android.hardware.location.gps" android:required="true" />
+```
+
+Google Play 商店會使用此屬性來決定是否應向不具備 GPS 功能的裝置顯示該應用程式。
+
+## 使用方式
+
+geolocation 外掛提供 JavaScript 版本。
+
+```javascript
+import {
+  checkPermissions,
+  requestPermissions,
+  getCurrentPosition,
+  watchPosition,
+} from '@tauri-apps/plugin-geolocation';
+
+let permissions = await checkPermissions();
+if (
+  permissions.location === 'prompt' ||
+  permissions.location === 'prompt-with-rationale'
+) {
+  permissions = await requestPermissions(['location']);
+}
+
+if (permissions.location === 'granted') {
+  const pos = await getCurrentPosition();
+  await watchPosition(
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    (pos) => {
+      console.log(pos);
+    }
+  );
+}
+```
+
+## 權限
+
+預設情況下，所有可能有危險性的外掛指令與範圍都會被封鎖，無法存取。你必須修改 `capabilities` 設定中的權限來啟用這些功能。
+
+更多資訊請參閱 [Capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/mobile.json" ins={7-11}
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile-capability",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    "core:default",
+    "geolocation:allow-check-permissions",
+    "geolocation:allow-request-permissions",
+    "geolocation:allow-get-current-position",
+    "geolocation:allow-watch-position"
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

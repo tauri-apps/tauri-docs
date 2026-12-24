@@ -1,0 +1,467 @@
+---
+title: Tauri 2.0 穩定版發布
+date: 2024-10-02
+authors: [tweidinger]
+excerpt: 'Tauri 2.0 穩定版發布了！'
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+import TableCompatibility from '@components/plugins/TableCompatibility.astro';
+import Cta from '@fragments/cta.mdx';
+import FeaturesList from '@components/list/Features.astro';
+
+我們非常自豪，終於能宣布 Tauri 新主要版本的穩定版發布。
+歡迎來到 Tauri 2.0！
+
+<div style="display:flex; flex-direction: row; justify-content: center; align-items: center">
+  <div style="padding-inline-end: 10px">
+    <svg width="48" height="48">
+      <use xlink:href="/assets/platforms.svg#wpf-android-os"></use>
+    </svg>
+  </div>
+  <div style="padding-inline-end: 10px">
+    <svg width="48" height="48">
+      <use xlink:href="/assets/platforms.svg#simple-icons-ios"></use>
+    </svg>
+  </div>
+  <div style="padding-inline-end: 10px">
+    <svg width="48" height="48">
+      <use xlink:href="/assets/platforms.svg#cib-linux"></use>
+    </svg>
+  </div>
+  <div style="padding-inline-end: 10px">
+    <svg width="48" height="48">
+      <use xlink:href="/assets/platforms.svg#wpf-mac-os"></use>
+    </svg>
+  </div>
+  <div style="padding-inline-end: 10px">
+    <svg width="48" height="48">
+      <use xlink:href="/assets/platforms.svg#bi-windows"></use>
+    </svg>
+  </div>
+</div>
+
+## Tauri 是什麼？
+
+:::note[定義]
+Tauri 是一個框架，用於為所有主要的桌面（macOS、linux、windows）與行動（iOS、Android）平台建置小巧且快速的二進位檔。
+
+開發者可以整合任何能編譯為 HTML、JavaScript 與 CSS 的前端框架來打造使用者體驗，同時在需要時運用 Rust、Swift 與 Kotlin 等語言處理後端邏輯。
+:::
+
+在 Tauri 應用程式中，前端以你最喜歡的網頁前端技術堆疊撰寫。
+它運行於作業系統的 WebView 內，並與主要以 Rust 撰寫的應用程式核心通訊。
+
+![一張圖表，顯示應用程式核心與系統 WebView 之間的 IPC 橋樑](@assets/security/tauri-trust-boundaries.svg)
+
+:::tip[不需要 Rust 技能！]
+在大多數情況下，你不需要以 Rust、Swift 或 Kotlin 撰寫程式碼。Tauri 已經提供豐富的 JavaScript API。
+:::
+
+### 我應該在什麼時候使用 Tauri？
+
+如果你符合以下**任何一項**，你就應該使用 Tauri：
+
+- [ ] 你想要一套適用於所有平台的單一 UI 程式碼庫嗎？
+- [ ] 你想要在使用者所在的平台（例如 Windows、MacOS、Linux、Android、iOS）上觸及盡可能多的使用者嗎？
+- [ ] 你是前端網頁開發者，想撰寫原生應用程式嗎？
+- [ ] 你是 Rust 開發者，想撰寫具有美觀 UI 的應用程式，並希望能選擇以 Rust 來完成嗎？
+- [ ] 你已有現成的網頁開發者團隊，想以低前期投資擴展至原生應用程式市場嗎？
+- [ ] 你已有現成的 Rustacean 團隊，想讓一切都以 Rust 撰寫嗎？
+
+## Tauri 有多受歡迎？
+
+![一張圖表，顯示 Tauri GitHub 星星數多年來的成長，從 2019 年的 0 持續成長，到 2024 年突破 80,000](@assets/blog/tauri-star-history.png)
+
+在撰寫本文時，GitHub 上的 Tauri 儲存庫已關閉 [約 4,878 個 Pull Request](https://github.com/tauri-apps/tauri/pulls?q=is%3Apr+is%3Aclosed) 與 [約 3,570 個 Issue](https://github.com/tauri-apps/tauri/issues?q=is%3Aissue+is%3Aclosed)，並有約 [1000 個討論](https://github.com/tauri-apps/tauri/discussions)。
+如需更詳細的了解，請查看 Tauri 儲存庫的 [OSSinsight 分析](https://ossinsight.io/analyze/tauri-apps/tauri)。
+
+我們的 [Discord 伺服器](https://discord.gg/tauri) 目前約有 17,700 名成員。我們看到大量的個人使用者支援、關於 Tauri 本身的問題、直接向工作小組提出的問題，或只是 Tauri 應用程式開發者之間的討論。
+
+我們非常高興能擁有如此正向且互相支持的社群，也感謝所有在 Discord 或 GitHub 上回答或幫助他人的社群成員。
+
+我們在 [awesome-tauri](https://github.com/tauri-apps/awesome-tauri?tab=readme-ov-file#applications) 維護一份精選的 Tauri 相關專案、應用程式、外掛程式、指南等清單。如果你想獲得靈感、看看其他人在建置什麼，理想情況下還能建立 PR 加入你的專案，請查看這份清單。
+
+當然，這只是一組具代表性的樣本，我們並不確切知道還有誰在以 Tauri 建置應用程式。
+
+## 我們如何走到 2.0？
+
+2022 年 6 月，我們發布了 Tauri 1.0，對桌面作業系統市場以及跨平台應用程式的建置方式產生了重大影響。
+
+2022 年底，我們發布了 2.0 的首個 alpha 版本，以取得初步回饋並測試行動裝置互動應如何定義。
+
+在首個 alpha 之後，我們花了將近兩年的時間，公開地精進並改變 Tauri 的架構。在我們自己看清整體方向之後，我們於今年 2 月發布了 beta 版。與此同時，我們與外部安全性稽核人員合作，檢視我們的決策、架構變更以及更多事項。
+
+今年 8 月，我們發布了 2.0 的候選發布版（release candidate），以消除重大錯誤並從實際生產使用中取得更多回饋。與此同時，外部稽核也已完成並公開。
+
+候選發布版的期間相當短，主要由高影響的錯誤修正與文件改進組成。我們在候選發布階段不得不做出的一些破壞性變更被集中到最後，現在已包含在穩定版中。如果你的主要關注點是從先前版本升級，請查看[遷移章節](#遷移)。
+
+總計我們花了兩年多的時間進行改進、新功能、錯誤修正、文件、重寫以及大量討論。
+
+這一切進行的同時，我們也發布了 Tauri 1.x 分支的 8 個次要版本，並在多個修補版本中向後移植安全性修正與其他重要的錯誤修正。
+
+## 誰讓這次發布成為可能？
+
+這次發布以及 Tauri 本身之所以能實現，全靠 [Lucas](https://github.com/lucasfernog) 的大量貢獻，他多年來持續不斷地提供程式碼變更 ❤️。
+
+![Lucas 的貢獻圖表，共有 2744 次提交、超過 896,000 行新增與 688,000 行刪除。](@assets/blog/lucas-commit-graph.png)
+
+顯然，Lucas 並不是唯一投入並貢獻 Tauri 的個人，但我們認為他值得特別提及，因為他多年來一直支撐、啟動並支持這個專案及其社群。
+
+我們在 2.0 中收到來自 [Amr](https://github.com/amrbashir)、[Fabian-Lars](https://github.com/FabianLars)、[Tony](https://github.com/Legend-Master)、[Chip](https://github.com/chippers)、[Jason](https://github.com/pewsheen)、[YuWei](https://github.com/wusyong)、[icb](https://github.com/i-c-b) 、[Simon](https://github.com/simonhyll)、[Oliver Lemasle](https://github.com/olivierlemasle) 以及許多其他貢獻者對 Tauri 儲存庫的重大貢獻（[來源資料](https://github.com/tauri-apps/tauri/graphs/contributors?from=9%2F24%2F2022)）。
+
+我們收到越來越多偶然路過的貢獻者（只有一個或極少數 PR）。我們很感謝這些貢獻，但要逐一列出所有人，這份清單會變得非常長。
+
+我們的組織中有很多（！）[儲存庫](https://github.com/orgs/tauri-apps/repositories)，它們支撐著 Tauri 的成功，若沒有社群與工作小組的貢獻，Tauri 不會走到今天。非常感謝所有參與的人！
+
+另一份特別的致謝，感謝 [Fabian-Lars](https://github.com/FabianLars) 與 [Simon](https://github.com/simonhyll) 在社群中的持續投入。如果你曾參與 Tauri 的 Discord 或 Github 討論，你很可能知道他們的名字或頭像。
+
+如果你曾在 Google 或 YouTube 上搜尋 Tauri，你很可能看過 [Jacob 的直播](https://www.youtube.com/c/JacobBolda)。如果還沒看過，請務必去看看並訂閱，因為他的課程不只是教育性質而已。
+
+[Tauri 董事會](https://github.com/tauri-apps/governance-and-guidance/issues/58) 在我們心中也占有特別的位置，特別要提 [Daniel Yvetot-Thompson](https://mt.linkedin.com/in/daniel-thompson-yvetot-a98301222)，感謝他投入無數的時間、汗水、鮮血與奉獻，讓 Tauri 為人所知並得以永續發展。
+
+有一件重要的事我們不應忘記，那就是我們獲得了這個開源專案一位穩定夥伴的支持。
+
+![CrabNebula 標誌](@assets/blog/crabnebula.svg)
+
+[CrabNebula](https://crabnebula.dev/) 讓上述多位人士以及其他未在此提及的人，得以不僅在私人時間、也能在工作時間投入 Tauri 生態系統。你可以在我們的部落格上找到[合作夥伴關係公告](/zh-tw/blog/partnership-crabnebula/)，過去一年我們對這次合作感到非常高興。
+
+光是 2024 年，他們就在這個專案上投入了超過 **2,870** 個工作小時，這大幅推進了進度，也讓我們今天能宣布 2.0 穩定版發布。
+
+如果你還不認識 CrabNebula，請務必查看他們的[產品與服務](https://crabnebula.dev/)，並考慮它與 Tauri 的共生關係，如果你有興趣的不只是改善你的工作流程，也支持 Tauri 生態系統。
+
+## 2.0 有什麼出色之處？
+
+隨著這個主要版本的發布，我們改進並改變了你能建置、開發與發布 Tauri 應用程式的方式與地點的諸多方面。以下章節有更詳細的說明。這並未涵蓋一切，但應該能讓你對 Tauri 有不錯的印象，了解你可以期待什麼。
+
+### 入門體驗
+
+當你開始使用新的框架或工具時，你一定會經歷的其中一件事就是初次上手或入門流程。
+
+我們重視開發者體驗（DX），並嘗試讓這個初始流程與建置及散布你的最終應用程式一樣無縫。
+
+為此我們建立了另一個專案，稱為 [`create-tauri-app`](https://github.com/tauri-apps/create-tauri-app)，簡稱 CTA。
+這個工具讓開發者能從零開始，在幾分鐘內而非幾小時內得到一個可運行的 Tauri 應用程式。
+
+<Cta />
+
+當然，在你開始建置應用程式之前，你需要在開發系統上安裝一些前置需求。為此，我們在[官方文件](https://v2.tauri.app/start/prerequisites/)中提供了詳盡的指南，其中包含作業系統專屬的章節。
+
+整個上手體驗已經改進，現在也會為 iOS 與 Android 建立行動開發範本。
+
+### 熱模組替換
+
+在初次上手之後，你會定期開發與除錯你的 Tauri 應用程式。我們在 Tauri 1.x 時就已考慮什麼能改善你的開發流程，並將熱模組替換（Hot-Module Replacement，HMR）擴展到行動裝置與模擬器。
+
+這表示你的應用程式前端的所有變更都不需要重新建置整個應用程式，你可以即時預覽它在你正在開發的裝置或作業系統上看起來的樣子。
+
+<video controls>
+  <source src="/assets/hmr-preview.mp4" type="video/mp4" />
+  你的瀏覽器不支援 video 標籤。
+</video>
+
+### 外掛程式
+
+隨著 Tauri 2.0，我們建置了更先進的外掛程式系統。我們將先前的大量功能轉移到我們的官方外掛程式中（見 [plugins-workspace](https://github.com/tauri-apps/plugins-workspace)），讓社群更容易入門為 Tauri 貢獻。我們也希望吸引更多外掛程式維護者，並加快實作新功能的速度。
+
+轉向外掛程式還有另一個好處。我們將能夠為 Tauri 的核心定義「完成」的標準。我們希望穩定核心功能，並提供一個穩定的框架，其中變動的部分主要是提供系統專屬功能存取的外掛程式。
+
+你不再需要理解整個 Tauri 才能改進或實作特定功能。外掛程式通常不相依於其他外掛程式，只有少數例外。這表示若要實作新的檔案系統存取功能，只需要為 `fs` 外掛程式貢獻，而非 Tauri 本身。
+
+由於這次發布也以行動平台為目標，外掛程式系統也支援行動外掛程式。你可以在 iOS 上以 Swift、在 Android 上以 Kotlin 撰寫或重用原生程式碼，並直接將函式公開給 Tauri 前端，方式包括使用 [`Annotations`](https://kotlinlang.org/docs/annotations.html)（Android 上的 `@Command`）、在 iOS 上實作 [`Subclass`](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/inheritance#Subclassing)（`YourPluginClass: Plugin`），或從以 Rust 為基礎的 Tauri 命令呼叫 Swift 或 Kotlin 程式碼。請查看[文件](https://v2.tauri.app/develop/plugins/)了解如何撰寫你自己的外掛程式。
+
+由於我們將 Tauri 發布為 2.0，官方外掛程式將跟隨 Tauri 的主要版本，讓與 Tauri 主要版本的相容性一目了然。不過，並非所有外掛程式都與 Tauri 本身一樣穩定。
+
+每個外掛程式的穩定性是逐一定義的，並（即將）記錄在外掛程式文件中。外掛程式 API 有可能在次要版本中出現破壞性變更，但我們會嘗試將這些變更降到最低，尤其是對於被視為穩定的外掛程式。
+
+:::tip
+如果你需要絕對穩定的介面，你可以將外掛程式版本釘選為僅接受修補更新。我們通常會嘗試向後移植安全性更新，並在 GitHub 上宣布安全性公告。
+:::
+
+<FeaturesList />
+
+### 行動裝置支援
+
+這次發布中備受期待的一部分是行動作業系統支援。先前版本的 Tauri 允許為桌面作業系統使用單一 UI 程式碼庫，但現在這擴展到了 iOS 與 Android。
+
+我們研究並實驗了不同的行動支援方案，並決定使用作業系統的原生語言（Swift 與 Kotlin）來為 Rust 程式碼建置介面，並讓開發者能以這些語言撰寫部分功能。
+
+這表示你可以重用既有 Swift 或 Kotlin 應用程式中與系統互動的邏輯，並將它公開給 Rust 或前端。目前這是透過上述的外掛程式系統運作。
+
+我們支援使用模擬器或實體裝置進行開發，並提供大量工具讓流程盡可能無縫。我們目前對開發者體驗還不完全滿意，但正在積極改進，使其與桌面體驗並駕齊驅。
+
+在行動裝置上，並非所有官方外掛程式都受到支援。有些依設計就不適合行動裝置，有些只是尚未實作行動支援。如果你想為這部分貢獻，請查看本文的[最後一節](#行動呼籲)。
+
+### Allowlist 已死，Allowlist 萬歲
+
+是的，已經沒有 `allowlist` 了，因為我們很快就觸及了這個系統的極限。我們讓它專屬於 Tauri 核心功能，而且它甚至沒有涵蓋 Tauri 的所有 API。我們的新系統不僅涵蓋 Tauri 核心 API 的全部範圍，也支援應用程式與外掛程式開發者以統一的方式實作自己的存取控制與範圍設定。
+
+我們實作的新系統使用 [`permissions`](https://v2.tauri.app/security/permissions/)——_「Tauri 命令的開關」_、[`scopes`](https://v2.tauri.app/security/scope/)——_「Tauri 命令的參數驗證」_，以及 [`capabilities`](https://v2.tauri.app/security/capabilities/)——_「將權限與範圍附加到 Window 與 WebView」_，來建立一個靈活但易於使用的存取控制系統。
+
+它允許建立具名的權限或範圍設定檔案，並重用它們、將它們與其他具名權限或範圍組合。這使得建置更細粒度、更具描述性的集合成為可能，其中包含多個簡單或複雜的權限與範圍。
+
+身為外掛程式開發者，你可以將多個基礎權限抽象化為一個 `default` 權限。這可以基於你的預設安全性假設與威脅模型。所有官方 Tauri 外掛程式的預設權限在預設情況下都相當安全。
+
+身為應用程式開發者，你可以使用、擴展或縮減外掛程式權限。當然，你也可以為自己的應用程式建置權限與範圍。
+
+有了這項新增功能，Tauri 的核心現在能夠理解來自前端 WebView 的命令呼叫訊息是否被允許送達命令函式。它也能將設定的範圍附加到訊息上。
+
+命令實作負責解讀並強制執行範圍。你可以在我們的[文件](https://v2.tauri.app/security/)中閱讀更多關於我們的威脅模型與安全性方法的內容。
+
+### 外部安全性稽核
+
+v2 的重大變更與架構在 beta 與候選發布期間由 [Radically Open Security](https://www.radicallyopensecurity.com/) 獨立稽核。請花點時間閱讀[報告](https://github.com/tauri-apps/tauri/blob/dev/audits/Radically_Open_Security-v2-report.pdf)，並了解 [@gronke](https://github.com/gronke) 與 [@pcwizz](https://github.com/pcwizz) 的出色工作。
+
+整個稽核由 [NLNet](https://nlnet.nl/) 的優秀夥伴透過 [NGI](https://ngi.eu) 的資金贊助，我們非常感謝能處於如此受惠的位置，為主要版本獲得全額贊助的外部安全性稽核。
+
+這次稽核的結果促使我們重寫了開發伺服器公開方式的部分內容，特別是針對行動開發。若沒有稽核人員的幫助與指導，這次重寫是不可能完成的 ❤️。
+
+此外，我們強化了 iFrame API 的公開、修正了 `fs` 與 `http` 外掛程式的範圍驗證與資源識別碼存取、改進了行程間通訊的穩定性，以及許多其他與安全性相關的修正與改進。
+
+### 行程間通訊（IPC）重寫
+
+隨著我們 IPC 層的重寫，我們現在支援一項期待已久的功能：原始承載（Raw Payloads），並整體改變了它在底層的運作方式。
+
+先前**所有** IPC 承載都會經過 JSON 序列化與反序列化，這造成了額外負擔。當前端與後端之間傳輸超過幾 KB 的資料時，這一點就很明顯。
+
+新系統支援 [Raw Requests](https://v2.tauri.app/develop/calling-rust/#accessing-raw-request)。這些能加速後端與前端之間大型資料的傳輸，反之亦然，你可以直接使用原始位元組，或使用你自己的序列化／反序列化流程（例如 bson、protobuf、avro 等）。
+
+若要直接從檔案系統將檔案讀入 WebView，我們仍建議使用 [`convertFileSrc`](https://v2.tauri.app/reference/javascript/api/namespacecore/#convertfilesrc) 功能，因為如果你不需要在 Rust 後端處理資料，它很可能仍然更快。
+
+### 散布指南
+
+隨著 Tauri 2.0，散布的多樣性大幅增加。部分是因為行動生態系統，部分則是因為我們的社群貢獻。
+
+我們有官方指南說明如何發布到 [Apple Appstore](https://v2.tauri.app/distribute/app-store/)、[Google Play](https://v2.tauri.app/distribute/google-play/)、[Microsoft Store](https://v2.tauri.app/distribute/microsoft-store/)、[CrabNebula Cloud](https://v2.tauri.app/distribute/crabnebula-cloud/)、[Flathub](https://v2.tauri.app/distribute/flatpak/)、[Snapcraft](https://v2.tauri.app/distribute/snapcraft/)、[AUR](https://v2.tauri.app/distribute/aur/)，以及我們[散布文件](https://v2.tauri.app/distribute/)中更多的散布格式。
+
+:::note[Github Action]
+我們的 GitHub action（`tauri-action`）正在進行支援行動作業系統自動建置的工作，但尚未支援。
+:::
+
+## 變更日誌
+
+本節以精簡清單列出從 1.x 以來的所有變更。
+
+<details>
+<summary><i>顯示完整清單</i></summary>
+
+### 新增
+
+- 新增行動裝置支援。
+- 在 unstable 功能旗標後新增 multiwebview 支援。更多資訊請見 WindowBuilder 與 WebviewBuilder。
+- 新增 `rustls-tls` cargo 功能旗標
+- 新增建立 webview 視窗時的 `shadow` 選項、Rust 中的 `WebviewWindow::set_shadow` 方法以及 JS 中對應的 API。
+- 在 Rust 中新增 `tauri::Webview`、`tauri::WebviewBuilder`、`tauri::WebviewWindow`、`tauri::WebviewWindowBuilder` 結構，以及 JS 中對應的類別。舊的 `tauri::Window` 與 `tauri::WindowBuilder` 行為已移至 `tauri::WebviewWindow` 與 `tauri::WebviewWindowBuilder`。
+- 新增 `tauri::scope::fs` 模組
+- 新增 `tauri::App/AppHandle::default_window_icon` 方法。
+- 新增包含 IPC 基本型別的 `tauri::ipc` 模組。
+- 新增 `tauri::ipc::Channel` 型別與對應的 JS `Channel` 型別，以透過 IPC 傳送資料。
+- 新增建立 webview 視窗時的 `incognito` 選項。
+- 新增建立 webview 視窗時的 `windowEffects` 選項與 `WebviewWindow::set_effects`，以嘗試在執行階段變更效果。
+- 新增 `tauri::path::PathResolver`
+- 新增 `tauri::Manager::path` 方法，以存取新的 `PathResolver`
+- 新增建立 webview 視窗時的 `visibleOnAllWorkspaces` 選項。
+- 新增 `tauri::App/AppHandle::primary_monitor` 與 `App/AppHandle::available_monitors` 方法。
+- 新增 `tauri::plugin::Builder::on_navigation` 與 `tauri::plugin::Plugin::on_navigation`。
+- 新增 `tauri::WebviewWindow::navigate` 方法
+- 在 macOS 與 iOS 上新增 `tauri::RunEvent::Opened`，以支援深層連結。
+- 在 bundler 中新增檔案關聯支援。
+- 新增 `tauri::App/AppHandle::cleanup_before_exit`，以手動呼叫清理邏輯。你應該在此函式返回後立即結束 tauri 應用程式，且不要使用任何與 tauri 相關的 API。
+- 在 Linux 上，新增 `tauri::WebviewWindow::default_vbox` 方法，以取得包含選單列與 webview 的 `gtk::Box` 參考。
+- 新增 `linux-libxdo` cargo 功能旗標（預設停用），以啟用連結至 `libxdo`，它用於讓 `Cut`、`Copy`、`Paste` 與 `SelectAll` 原生選單項目在 Linux 上運作。
+- 在 macOS 上，新增 `tauri::WebviewWindow::ns_view` 方法，以取得指向 `NSWindow` 內容檢視的指標。
+- 新增 `tauri::Builder::register_asynchronous_uri_scheme_protocol`，以允許非同步解析自訂 URI 配置協定請求，避免阻塞主執行緒。
+- 包含拖放事件的放置與懸停位置。
+- 新增 `tauri::WebviewWindow::set_progress_bar` 方法
+- 新增 `tauri::WebviewWindow::set_always_on_bottom` 方法與建立 webview 視窗時的 `alwaysOnTop` 選項。
+- 新增 `tauri::WebviewWindowBuilder::on_page_load` 方法。
+- 新增 `common-controls-v6` cargo 功能旗標（預設啟用）。
+- 新增 `Window::destroy` 以強制關閉視窗。
+- 新增 `tauri::EventId` 型別
+- 新增 `tauri::WindowBuilder::on_download` 以處理下載請求事件。
+- 新增 `tauri::WebviewWindowBuilder::parent`，它是 Windows、Linux 與 macOS 上父層功能的便利包裝。
+- 僅在 Windows 上新增 `tauri::WebviewWindowBuilder::owner`。
+- 僅在 Linux 上新增 `tauri::WebviewWindowBuilder::transient_for` 與 `tauri::WebviewWindowBuilder::transient_for_raw`。
+- 新增 `tauri::WebviewWindow::start_resize_dragging` 與 `tauri::ResizeDirection` 列舉。
+- 新增 `tauri::WebviewWindowBuilder::proxy_url` 方法。
+- 新增 `tauri::WebviewEvent` 列舉
+- 新增 `tauri::RunEvent::WebviewEvent` 變體。
+- 新增 `tauri::Builder::on_webview_event` 與 `tauri::Webview::on_webview_event` 方法。
+- 新增 `tauri::image` 模組，其中包含 `tauri::image::Image` 與 `tauri::image::JsImage` 型別以及 `tauri::image::include_img!` 巨集。
+- 新增 `tauri::is_dev` 函式，以判斷應用程式是否在開發模式下運行。
+- 在 `tauri::Assets` trait 上新增 `tauri::Assets::setup` 方法，讓你能為自訂資產提供者運行初始化程式碼。
+- 新增 `tauri::Rect` 結構。
+- 新增 `tauri::WebviewWindow::set_zoom` 方法
+- 新增建立 webview 視窗時的 `zoomHotkeys` 選項。
+- 新增 `window.isTauri` JS 全域函式，以檢查是否在 tauri 中運行。
+- 新增 `specta` 功能旗標，為 `AppHandle`、`State`、`Window`、`Webview` 與 `WebviewWindow` 型別新增 `specta` 支援。
+- 新增 `tauri::App/AppHandle/WebviewWindow::cursor_position` getter，以取得目前游標位置。
+- 新增 `tauri::App/AppHandle/WebviewWindow::monitor_from_point(x,y)` getter，以取得指定點的顯示器。。
+- 新增 `tauri::RunEvent::Reopen`，以處理在 macOS 上點擊 dock 圖示。
+- 在 JS `app` 模組中新增 `defaultWindowIcon`，以在 JS 中取得預設視窗圖示。
+- 新增 `tauri::WebviewWindow::set_title_bar_style`，以在 macOS 上於執行階段設定標題列。
+- 新增 API 以啟用分開設定視窗大小限制：
+  - 新增 `tauri::WindowBuilder::inner_size_constraints` 與 `tauri::WebviewWindowBuilder::inner_size_constraints`
+  - 新增 `tauri::WindowSizeConstraints` 結構
+  - 新增 `tauri::Window::set_size_constraints` 與 `tauri::WebviewWindow::set_size_constraints`
+
+### 改進
+
+- 在 IPC 實作上使用自訂協定以提升效能。
+- 改進新建立視窗的置中，它在可見後不再跳到中央。
+- `custom-protocol` Cargo 功能在你的應用程式上不再需要，現在會被忽略。若要檢查是否在生產環境運行，請使用 `#[cfg(not(dev))]` 而非 `#[cfg(feature = "custom-protocol")]`。
+- 改進 JS `path` API，使其在可能時於 Windows 上返回簡化路徑，即移除 UNC（`\\?\`）前綴。
+- 改進反序列化 Tauri 外掛程式設定時顯示的錯誤訊息。
+- 將 gtk 應用程式 id 設定為 `tauri.conf.json` 中定義的 `identifier`，以確保應用程式唯一性。這可以透過將 `enableGtkAppId` 選項設定為 `false` 來停用。
+- 在 Windows 上，以原生方式處理無裝飾視窗的調整大小，這提升了效能並修正了先前 JS 實作的幾個惱人問題：
+  - 將游標移過邊緣時不再閃爍。
+  - 即使該處存在 `data-tauri-drag-region` 元素，也能從頂部調整大小。
+  - 開始調整大小時，點擊不會穿透到其後方的元素，因此不再有意外點擊。
+- 將 `AppHandle::restart` 與 `process::restart` 標記為[發散函式](https://doc.rust-lang.org/rust-by-example/fn/diverging.html)
+
+### 錯誤修正
+
+- 不再透過 IPC 解包並攤平 `payload`，因此引數名為 `cmd`、`callback`、`error`、`options` 或 `payload` 的命令不會破壞 IPC。
+- 修正事件迴圈運行時呼叫 `set_activation_policy` 的問題。
+- 修正無法從另一個 webview 阻止關閉視窗的問題。
+- 在 Windows 上，修正有裝飾的視窗在調整大小前最初不透明的問題。
+- 在檔案系統範圍檢查上解析符號連結。
+- 修正 JS `basename(path, 'ext')` API 實作移除了所有 `ext` 出現之處，而它只應移除最後一個。
+- 修正 Windows 上結束時視窗白色閃爍
+- 分開套用 `minWidth`、`minHeight`、`maxWidth` 與 `maxHeight` 限制，這修正了一個長期存在的錯誤：除非寬度與高度一起受限，否則這些限制從未被套用。
+
+### 變更
+
+- 視窗建立與設定掛鉤現在會在事件迴圈就緒時呼叫。
+- 將 `default-tls` 功能重新命名為 `native-tls` 以及。
+- 變更外掛程式設定掛鉤，使其接受型別為 `PluginApi` 的第二個引數
+- 變更 `tauri::Window` 結構行為，並將其舊行為移至新的 `tauri::WebviewWindow` 型別。
+- 將 `tauri::api::path` 模組移至 `tauri::path`
+- 將 `tauri::api::path` 的所有函式移為 `tauri::path::PathResolver` 上的方法
+- 將 `system-tray` 功能旗標重新命名為 `tray-icon`。
+- 變更 `tauri::App::handle` 與 `tauri::Manager::app_handle` 方法，使其返回 `AppHandle` 的參考而非擁有的值。
+- 變更 `tauri::Builder::register_uri_scheme_protocol`，使其返回 `http::Response` 而非 `Result<http::Response>`。若要返回錯誤回應，請手動建立狀態碼 >= 400 的回應。
+- Windows 與 Android 上的自訂協定現在使用 `http` 配置而非 `https`。
+- 將 `tauri::Env.args` 變更為 `tauri::Env.args_os`，現在使用 `OsString` 而非 `String`
+- 將 `TAURI_AUTOMATION` 環境變數變更為 `TAURI_WEBVIEW_AUTOMATION`
+- 變更 `tauri::Builder::invoke_system`，使其接受參考而非擁有的值。
+- 變更 `tauri::Builder::invoke_system`、`tauri::Builder::on_page_load` 掛鉤，使其接受 `tauri::Webview` 引數而非 `tauri::Window`。
+- 將 `tauri::command` 模組項目移至 `tauri::ipc` 模組，使其匯入名稱不與 `tauri::command` 巨集衝突。
+- 變更 `tauri::App::run_iteration`，使其接受回呼並移除其返回值。
+- 變更 `AppHandle::exit` 與 `AppHandle::restart`，使其觸發 `RunEvent::ExitRequested` 與 `RunEvent::Exit`
+- 將 `tauri::WebviewWindowBuilder::owner_window` 重新命名為 `tauri::WebviewWindowBuilder::owner_raw`，並將 `tauri::WebviewWindowBuilder::parent_window` 重新命名為 `tauri::WebviewWindowBuilder::parent_raw`。
+- 將 `window-data-url` 功能旗標重新命名為 `webview-data-url`。
+- 變更 `tauri::WebviewWindow::close`，使其觸發關閉請求事件而非強制關閉視窗。使用 `tauri::WebviewWindow::destroy` 強制關閉。
+- 將 `icon-ico` 與 `icon-png` 功能旗標分別重新命名為 `image-ico` 與 `image-png`。
+- 移除 `tauri::Icon` 列舉，改用新的 `tauri::Image` 型別。所有先前接受 `tauri::Icon` 的 API 都已變更為接受 `tauri::Image`。
+- 變更 `tauri::Context` 結構與 `tauri::Assets` trait，使其具有 `R: Runtime` 泛型。
+- 將 `tauri::Context::assets_mut` 重新命名為 `tauri::Context::set_assets`
+- 變更 `tauri::Context` 型別，使其不具有 `<A: Assets>` 泛型，以便能以 `Context::set_assets` 交換資產實作。
+- 變更 `tauri::Context::assets`，使其返回 `&dyn Assets` 而非 `&A` 泛型。
+- 將 `tauri::FileDropEvent` 列舉重新命名為 `tauri::DragDropEvent` 並重新命名其變體。也重新命名了 js 事件
+- 將 `tauri::WindowEvent::FileDrop` 列舉變體重新命名為 `tauri::WindowEvent::DragDrop`
+- 將檔案放置發出的事件重新命名為 `tauri://drag-enter`、`tauri://drag-over`、`tauri://drag-drop` 與 `tauri://drag-leave`
+- 將 `tauri::WebviewWindow::disable_file_drop_handler` 重新命名為 `tauri::WebviewWindow::disable_drag_drop_handler`。
+- 變更 `tauri::WebviewWindow::url` getter，使其返回結果。
+- 變更 `tauri::Env.args_os`，使其包含二進位檔路徑，先前它會被跳過。
+- 在 JS `window` 模組中將 `getAll` 與 `getCurrent` 重新命名為 `getAllWindows` 與 `getCurrentWindow`，但你可能想要 `webviewWindow` 模組中的 `getAllWebviewWindows` 與 `getCurrentWebviewWindow`。
+
+### 移除
+
+- `reqwest-*` Cargo 功能已被移除
+- `UpdaterEvent`
+- 移除 `tauri::api` 模組，並將它們移入 `plugins-workspace` 儲存庫中的獨立外掛程式。
+- 移除 `tauri::scope::IpcScope`
+- 移除 `tauri::scope::ipc` 模組及其所有型別。
+- 移除 `tauri::scope::FsScope`，使用 `tauri::scope::fs::Scope`
+- 移除 `tauri::scope::GlobPattern`，使用 `tauri::scope::fs::Pattern`
+- 移除 `tauri::scope::FsScopeEvent`，使用 `tauri::scope::fs::Event`
+- 移除 `tauri::scope::HttpScope`
+- 移除 `tauri::scope::ShellScope`
+- 移除 `tauri::scope::ShellScopeAllowedCommand`
+- 移除 `tauri::scope::ShellScopeAllowedArg`
+- 移除 `tauri::scope::ExecuteArgs`
+- 移除 `tauri::scope::ShellScopeConfig`
+- 移除 `tauri::scope::ShellScopeError`
+- 移除 `linux-protocol-headers` cargo 功能旗標，現在預設啟用。
+- 移除 `tauri::path::Error` 與 `tauri::path::Result`，並將其變體加入 `tauri::Error`
+- 移除 `tauri::path::Result` 與 `tauri::plugin::Result` 別名，你應該使用 `tauri::Result` 或你自己的 `Result` 型別。
+- 變更 `tauri::Builder::on_page_load` 處理器，使其接受參考。頁面載入掛鉤現在會針對載入開始與完成事件觸發，若要判斷是什麼觸發了它，請見 `tauri::PageLoadPayload::event` 欄位。
+- 移除 `tauri::GlobalWindowEvent` 結構，並解包其欄位以直接傳遞給 `tauri::Builder::on_window_event`。
+- 移除 `tauri::EventHandler` 型別。
+- 將 `tauri::Context::default_window_icon_mut` 重新命名為 `tauri::Context::set_default_window_icon`，並變更為接受 `Option<T>`。
+
+### 設定重構
+
+依 [RFC#5](https://github.com/tauri-apps/rfcs/blob/f3e82a6b0c5390401e855850d47dc7b7d9afd684/texts/0005-tauri-config-restructure.md) 重構 Tauri 設定：
+
+- 將 `package.productName`、`package.version` 與 `tauri.bundle.identifier` 欄位移至頂層。
+- 移除 `package` 物件。
+- 將 `tauri` 物件重新命名為 `app`。
+- 將 `tauri.bundle` 物件移至頂層。
+- 將 `build.distDir` 欄位重新命名為 `frontendDist`。
+- 將 `build.devPath` 欄位重新命名為 `devUrl`，且不再接受路徑，只接受 URL。
+- 將 `tauri.pattern` 移至 `app.security.pattern`。
+- 移除 `tauri.bundle.updater` 物件，其欄位已移至 updater 外掛程式的 `plugins.updater` 物件下。
+- 將 `build.withGlobalTauri` 移至 `app.withGlobalTauri`。
+- 將 `tauri.bundle.dmg` 物件移至 `bundle.macOS.dmg`。
+- 將 `tauri.bundle.deb` 物件移至 `bundle.linux.deb`。
+- 將 `tauri.bundle.appimage` 物件移至 `bundle.linux.appimage`。
+- 從每個 bundle 設定物件中移除所有授權欄位，改為新增 `bundle.license` 與 `bundle.licenseFile`。
+- 將 `AppUrl` 重新命名為 `FrontendDist`，並重構其變體使其更明確。
+- 將 `tauri.window.fileDropEnabeld` 重新命名為 `app.window.dragDropEnabled`
+
+</details>
+
+## 遷移
+
+由於我們嘗試讓從先前 Tauri 版本的遷移盡可能順暢，我們備有文件引導你完成這個流程。
+
+如果你是從 1.x 版本遷移，請查看這份[遷移指南](https://v2.tauri.app/start/migrate/from-tauri-1/)。
+
+若要從 2.0 beta 或候選發布版升級，請查看這份[遷移指南](https://v2.tauri.app/start/migrate/from-tauri-2-beta/)。
+
+Tauri v2 CLI 包含一個 `migrate` 命令，可自動化大部分流程並幫助你完成遷移：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@next
+    npm run tauri migrate"
+  yarn="yarn upgrade @tauri-apps/cli@next
+    yarn tauri migrate"
+  pnpm="pnpm update @tauri-apps/cli@next
+    pnpm tauri migrate"
+  cargo='cargo install tauri-cli --version "^2.0.0" --locked
+    cargo tauri migrate'
+/>
+
+:::caution[Rust 遷移]
+我們無法自動遷移你的 Rust 程式碼，因此請務必仔細閱讀 2.0 版本的文件與 rust 文件。
+:::
+
+## 行動呼籲
+
+如果你熟悉 Tauri 並已在你的旅程中使用過它，請花點時間查看 [Github Discussions](https://github.com/tauri-apps/tauri/discussions)、[Github Issues](https://github.com/tauri-apps/tauri/issues)。也許你已經解決了你的 Tauri 新手同伴目前正在經歷的問題。
+
+如果你認為你看到的其中一些問題是通用的，應該記錄在某處，我們在官方[文件](https://v2.tauri.app)中很可能有完美的位置。
+
+若要貢獻改進或新增內容，我們歡迎在 [tauri-docs](https://github.com/tauri-apps/tauri-docs) 儲存庫中提出 PR。不過，請務必先閱讀貢獻的[準則](https://github.com/tauri-apps/tauri-docs/blob/v2/.github/CONTRIBUTING.md)。
+
+如果你有能力理解目前的文件並將其翻譯成你的母語，我們很感謝你為我們的文件提供[內容翻譯](https://v2.tauri.app/contribute/translate-status)。
+
+Tauri 周邊的儲存庫也在尋找貢獻者，尤其是我們非常希望 [`plugin-workspace`](https://github.com/tauri-apps/plugins-workspace) 能有更多維護者與貢獻者。
+
+外掛程式現在是 Tauri 開發與使用者體驗的主要部分，那裡歡迎各種幫助。從討論新的外掛程式想法、與他人合作撰寫新外掛程式、貢獻 PR 修復現有外掛程式中的錯誤，到在外掛程式 readme 或程式碼中記錄奇怪的變通方法與知識。
+
+## 路線圖
+
+你大概期待我們對未來有明確的計畫與新的酷想法。
+我們目前心中有一些，但尚未承諾 2.x 以後的路線圖。
+
+我們主要想專注於以更好的開發者體驗、更好的文件與影響較小的錯誤來改進這個主要版本。我們特別想改進行動開發體驗，並讓從想法到已發布應用程式的整個流程盡可能無縫。
+
+我們認為至少應該提及的未來關注事項：
+
+- 為 Linux 提供或打包 Chromium Embedded Framework（CEF），作為 WebKit2GTK 的替代方案
+- [Servo](https://github.com/servo/servo) 作為 Tauri WebView（[Wry 中的 POC](https://github.com/tauri-apps/wry/tree/servo-wry-demo)）
+
+如果你想在這些想法上合作，請告訴我們，我們會一起想辦法。

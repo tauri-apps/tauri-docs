@@ -1,0 +1,688 @@
+---
+title: 行動裝置外掛開發
+i18nReady: true
+---
+
+:::tip[外掛開發]
+
+請確保你熟悉[外掛開發指南](/zh-tw/develop/plugins/)中介紹的概念，因為本指南的許多概念都是建立在該指南所奠定的基礎之上。
+
+:::
+
+外掛可以執行以 Kotlin（或 Java）與 Swift 撰寫的原生行動裝置程式碼。預設外掛範本包含使用 Kotlin 的 Android 程式庫專案與一個 Swift 套件，其中包含一個範例行動裝置命令，示範如何從 Rust 程式碼觸發其執行。
+
+## 初始化外掛專案
+
+請依照[外掛開發指南](/zh-tw/develop/plugins/#初始化外掛專案)中的步驟初始化新的外掛專案。
+
+如果你已有現成的外掛，並想為它加入 Android 或 iOS 功能，可以使用 `plugin android init` 與 `plugin ios init` 來建立行動裝置程式庫專案，並依引導完成所需的變更。
+
+預設外掛範本將外掛的實作拆分為兩個獨立模組：`desktop.rs` 與 `mobile.rs`。
+
+桌面實作使用 Rust 程式碼來實作功能，而行動裝置實作則會傳送訊息給原生行動裝置程式碼以執行函式並取得結果。如果兩種實作之間需要共用邏輯，可以將它定義在 `lib.rs` 中：
+
+```rust title="src/lib.rs"
+use tauri::Runtime;
+# pub struct Example<R: Runtime>(tauri::AppHandle<R>);
+
+impl<R: Runtime> Example<R> {
+  pub fn do_something(&self) {
+    // do something that is a shared implementation between desktop and mobile
+  }
+}
+```
+
+這種實作方式簡化了共用 API 的流程，該 API 可同時供命令與 Rust 程式碼使用。
+
+### 開發 Android 外掛
+
+Android 的 Tauri 外掛定義為一個繼承 `app.tauri.plugin.Plugin` 並加上 `app.tauri.annotation.TauriPlugin` 註解的 Kotlin 類別。每個加上 `app.tauri.annotation.Command` 註解的方法都可以被 Rust 或 JavaScript 呼叫。
+
+Tauri 預設使用 Kotlin 來實作 Android 外掛，但如果你偏好，也可以切換為 Java。產生外掛後，在 Android Studio 中對 Kotlin 外掛類別按右鍵，並從選單中選擇「Convert Kotlin file to Java file」選項。Android Studio 會引導你完成專案遷移到 Java 的流程。
+
+### 開發 iOS 外掛
+
+iOS 的 Tauri 外掛定義為一個繼承 `Tauri` 套件中 `Plugin` 類別的 Swift 類別。每個具有 `@objc` 屬性與 `(_ invoke: Invoke)` 參數的函式（例如 `@objc private func download(_ invoke: Invoke) { }`）都可以被 Rust 或 JavaScript 呼叫。
+
+外掛定義為一個 [Swift 套件](https://www.swift.org/package-manager/)，因此你可以使用它的套件管理器來管理相依套件。
+
+## 外掛設定
+
+有關開發外掛設定的更多細節，請參閱外掛開發指南的[外掛設定章節](/zh-tw/develop/plugins/#外掛設定)。
+
+行動裝置上的外掛執行個體具有取得外掛設定的 getter：
+
+<Tabs syncKey="mobileOs">
+<TabItem label="Android">
+
+```kotlin
+import android.app.Activity
+import android.webkit.WebView
+import app.tauri.annotation.TauriPlugin
+import app.tauri.annotation.InvokeArg
+
+@InvokeArg
+class Config {
+    var timeout: Int? = 3000
+}
+
+@TauriPlugin
+class ExamplePlugin(private val activity: Activity): Plugin(activity) {
+  private var timeout: Int? = 3000
+
+  override fun load(webView: WebView) {
+    getConfig(Config::class.java).let {
+       this.timeout = it.timeout
+    }
+  }
+}
+```
+
+</TabItem>
+<TabItem label="iOS">
+
+```swift
+struct Config: Decodable {
+  let timeout: Int?
+}
+
+class ExamplePlugin: Plugin {
+  var timeout: Int? = 3000
+
+  @objc public override func load(webview: WKWebView) {
+    do {
+      let config = try parseConfig(Config.self)
+      self.timeout = config.timeout
+    } catch {}
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+## 生命週期事件
+
+外掛可以掛接多個生命週期事件：
+
+- [load](#load)：外掛載入 WebView 時
+- [onNewIntent](#onnewintent)：僅限 Android，activity 重新啟動時
+
+外掛開發指南中還有其他[外掛的生命週期事件](/zh-tw/develop/plugins/#生命週期事件)。
+
+### load
+
+- **時機**：外掛載入 WebView 時
+- **用途**：執行外掛初始化程式碼
+
+<Tabs syncKey="mobileOs">
+<TabItem label="Android">
+
+```kotlin
+import android.app.Activity
+import android.webkit.WebView
+import app.tauri.annotation.TauriPlugin
+
+@TauriPlugin
+class ExamplePlugin(private val activity: Activity): Plugin(activity) {
+  override fun load(webView: WebView) {
+    // perform plugin setup here
+  }
+}
+```
+
+</TabItem>
+<TabItem label="iOS">
+
+```swift
+class ExamplePlugin: Plugin {
+  @objc public override func load(webview: WKWebView) {
+    let timeout = self.config["timeout"] as? Int ?? 30
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+### onNewIntent
+
+**注意**：此功能僅在 Android 上提供。
+
+- **時機**：activity 重新啟動時。更多資訊請參閱 [Activity#onNewIntent](<https://developer.android.com/reference/android/app/Activity#onNewIntent(android.content.Intent)>)。
+- **用途**：處理應用程式重新啟動，例如點按通知或存取深層連結（deep link）時。
+
+```kotlin
+import android.app.Activity
+import android.content.Intent
+import app.tauri.annotation.TauriPlugin
+
+@TauriPlugin
+class ExamplePlugin(private val activity: Activity): Plugin(activity) {
+  override fun onNewIntent(intent: Intent) {
+    // handle new intent event
+  }
+}
+```
+
+## 新增行動裝置命令
+
+在各自的行動裝置專案中都有一個外掛類別，可以在其中定義能被 Rust 程式碼呼叫的命令：
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Tabs syncKey="mobileOs">
+<TabItem label="Android">
+
+```kotlin
+import android.app.Activity
+import app.tauri.annotation.Command
+import app.tauri.annotation.TauriPlugin
+
+@TauriPlugin
+class ExamplePlugin(private val activity: Activity): Plugin(activity) {
+  @Command
+  fun openCamera(invoke: Invoke) {
+    val ret = JSObject()
+    ret.put("path", "/path/to/photo.jpg")
+    invoke.resolve(ret)
+  }
+}
+```
+
+如果你想使用 Kotlin 的 `suspend` 函式，你需要使用自訂的協程（coroutine）範圍
+
+```kotlin
+import android.app.Activity
+import app.tauri.annotation.Command
+import app.tauri.annotation.TauriPlugin
+
+// Change to Dispatchers.IO if it is intended for fetching data
+val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+@TauriPlugin
+class ExamplePlugin(private val activity: Activity): Plugin(activity) {
+  @Command
+  fun openCamera(invoke: Invoke) {
+    scope.launch {
+      openCameraInner(invoke)
+    }
+  }
+
+  private suspend fun openCameraInner(invoke: Invoke) {
+    val ret = JSObject()
+    ret.put("path", "/path/to/photo.jpg")
+    invoke.resolve(ret)
+  }
+}
+```
+
+:::note
+在 Android 上，原生命令會排程在主執行緒上執行。執行長時間運作的操作將導致 UI 凍結，並可能發生「Application Not Responding」（ANR）錯誤。
+
+如果你需要等待某些封鎖式（blocking）IO，可以像這樣啟動一個協程：
+
+```kotlin
+CoroutineScope(Dispatchers.IO).launch {
+  val result = myLongRunningOperation()
+  invoke.resolve(result)
+}
+```
+
+:::
+
+</TabItem>
+<TabItem label="iOS">
+
+```swift
+class ExamplePlugin: Plugin {
+	@objc public func openCamera(_ invoke: Invoke) throws {
+    invoke.resolve(["path": "/path/to/photo.jpg"])
+	}
+}
+```
+
+</TabItem>
+</Tabs>
+
+使用 [`tauri::plugin::PluginHandle`](https://docs.rs/tauri/2.0.0/tauri/plugin/struct.PluginHandle.html) 從 Rust 呼叫行動裝置命令：
+
+```rust ignore
+use std::path::PathBuf;
+use serde::{Deserialize, Serialize};
+use tauri::Runtime;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CameraRequest {
+  quality: usize,
+  allow_edit: bool,
+}
+
+#[derive(Deserialize)]
+pub struct Photo {
+  path: PathBuf,
+}
+
+
+impl<R: Runtime> Example<R> {
+  pub fn open_camera(&self, payload: CameraRequest) -> crate::Result<Photo> {
+    self
+      .0
+      .run_mobile_plugin("openCamera", payload)
+      .map_err(Into::into)
+  }
+}
+```
+
+## 命令參數
+
+參數會序列化後傳給命令，並可以在行動裝置外掛上用 `Invoke::parseArgs` 函式解析，該函式接收一個描述參數物件的類別。
+
+### Android
+
+在 Android 上，參數定義為一個加上 `@app.tauri.annotation.InvokeArg` 註解的類別。內部物件也必須加上註解：
+
+```kotlin
+import android.app.Activity
+import android.webkit.WebView
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+
+@InvokeArg
+internal class OpenAppArgs {
+  lateinit var name: String
+  var timeout: Int? = null
+}
+
+@InvokeArg
+internal class OpenArgs {
+  lateinit var requiredArg: String
+  var allowEdit: Boolean = false
+  var quality: Int = 100
+  var app: OpenAppArgs? = null
+}
+
+@TauriPlugin
+class ExamplePlugin(private val activity: Activity): Plugin(activity) {
+  @Command
+  fun openCamera(invoke: Invoke) {
+    val args = invoke.parseArgs(OpenArgs::class.java)
+  }
+}
+```
+
+:::note
+選用參數定義為 `var <argumentName>: Type? = null`
+
+具有預設值的參數定義為 `var <argumentName>: Type = <default-value>`
+
+必填參數定義為 `lateinit var <argumentName>: Type`
+:::
+
+### iOS
+
+在 iOS 上，參數定義為一個繼承 `Decodable` 的類別。內部物件也必須繼承 Decodable 通訊協定：
+
+```swift
+class OpenAppArgs: Decodable {
+  let name: String
+  var timeout: Int?
+}
+
+class OpenArgs: Decodable {
+  let requiredArg: String
+  var allowEdit: Bool?
+  var quality: UInt8?
+  var app: OpenAppArgs?
+}
+
+class ExamplePlugin: Plugin {
+	@objc public func openCamera(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(OpenArgs.self)
+
+    invoke.resolve(["path": "/path/to/photo.jpg"])
+	}
+}
+```
+
+:::note
+選用參數定義為 `var <argumentName>: Type?`
+
+不支援具有預設值的參數。
+請改用可為 null 的型別，並在命令函式中設定預設值。
+
+必填參數定義為 `let <argumentName>: Type`
+:::
+
+## 從行動裝置外掛呼叫 Rust
+
+為了效能與可重用性，通常最好用 Rust 撰寫外掛程式碼。雖然 Tauri 沒有直接提供從外掛程式碼呼叫 Rust 的機制，但使用 Android 上的 JNI 與 iOS 上的 FFI，可以讓外掛呼叫共用程式碼，即使應用程式的 WebView 處於暫停狀態也一樣。
+
+### Android
+
+在你的外掛的 `Cargo.toml` 中，將 jni crate 加入為相依套件：
+
+```toml
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+```
+
+以靜態方式載入應用程式程式庫，並在你的 Kotlin 程式碼中定義原生函式。在這個範例中，Kotlin 類別是 `com.example.HelloWorld`，我們需要從 Rust 端參照完整的套件名稱。
+
+```kotlin
+private const val TAG = "MyPlugin"
+
+init {
+  try {
+    // Load the native library (libapp_lib.so)
+    // This is the shared library built by Cargo with crate-type = ["cdylib"]
+    System.loadLibrary("app_lib")
+    Log.d(TAG, "Successfully loaded libapp_lib.so")
+  } catch (e: UnsatisfiedLinkError) {
+    Log.e(TAG, "Failed to load libapp_lib.so", e)
+    throw e
+  }
+}
+
+external fun helloWorld(name: String): String?
+```
+
+接著在你的外掛的 Rust 程式碼中，定義 JNI 會尋找的函式。函式格式為 `Java_package_class_method`，因此對於上面的類別，它會變成 `Java_com_example_HelloWorld_helloWorld`，以便被我們的 `helloWorld` 方法呼叫：
+
+```rust
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_example_HelloWorld_helloWorld(
+    mut env: JNIEnv,
+    _class: JClass,
+    name: JString,
+) -> jstring {
+    log::debug!("Calling JNI Hello World!");
+    let result = format!("Hello, {}!", name);
+
+    match env.new_string(result) {
+        Ok(jstr) => jstr.into_raw(),
+        Err(e) => {
+            log::error!("Failed to create JString: {}", e);
+            std::ptr::null_mut()
+        }
+    }
+}
+```
+
+### iOS
+
+iOS 只使用標準 C FFI，因此不需要任何新的相依套件。在你的 Swift 程式碼中加入掛接（hook），以及任何必要的清理工作。這些函式可以取任何有效的名稱，但必須加上 `@_silgen_name(FFI_FUNC)` 註解，其中 FFI_FUNC 是要從 Rust 呼叫的函式名稱：
+
+```swift
+@_silgen_name("hello_world_ffi")
+private static func helloWorldFFI(_ name: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+
+@_silgen_name("free_hello_result_ffi")
+private static func freeHelloResult(_ result: UnsafeMutablePointer<CChar>)
+
+static func helloWorld(name: String) -> String? {
+  // Call Rust FFI
+  let resultPtr = name.withCString({ helloWorldFFI($0) })
+
+  // Convert C string to Swift String
+  let result = String(cString: resultPtr)
+
+  // Free the C string
+  freeHelloResult(resultPtr)
+
+  return result
+}
+
+```
+
+接著，實作 Rust 端。這裡的 `extern` 函式必須與 Swift 端的 `@_silgen_name` 註解相符：
+
+```rust
+use std::ffi::{c_char, CStr, CString};
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hello_world_ffi(c_name: *const c_char) -> *mut c_char {
+    let name = match CStr::from_ptr(c_name).to_str() {
+        Ok(s) => s,
+        Err(e) => {
+            log::error!("[iOS FFI] Failed to convert C string: {}", e);
+            return std::ptr::null_mut();
+        }
+    };
+
+    let result = format!("Hello, {}!", name);
+
+    match CString::new(result) {
+        Ok(c_str) => c_str.into_raw(),
+        Err(e) => {
+            log::error!("[iOS FFI] Failed to create C string: {}", e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn free_hello_result_ffi(result: *mut c_char) {
+    if !result.is_null() {
+        drop(CString::from_raw(result));
+    }
+}
+```
+
+## Android 16KB 記憶體頁面
+
+Google 正在推動將 16KB 記憶體頁面作為所有新 Android 應用程式提交的必要條件。使用 NDK 28 或更高版本建置，應該會自動產生符合此要求的套件（bundle），但如果必須使用較舊的 NDK 版本，或產生的檔案未依 16KB 對齊，可以將以下內容加入 `.cargo/config.toml`，以便向 `rustc` 標示這一點：
+
+```toml
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+```
+
+## 權限
+
+如果外掛需要終端使用者的權限，Tauri 簡化了檢查與請求權限的流程。
+
+<Tabs syncKey="mobileOs">
+<TabItem label="Android">
+
+首先定義所需的權限清單，以及在程式碼中識別每個群組的別名。這是在 `TauriPlugin` 註解中完成的：
+
+```kotlin
+@TauriPlugin(
+  permissions = [
+    Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "postNotification")
+  ]
+)
+class ExamplePlugin(private val activity: Activity): Plugin(activity) { }
+```
+
+</TabItem>
+<TabItem label="iOS">
+
+首先覆寫 `checkPermissions` 與 `requestPermissions` 函式：
+
+```swift
+class ExamplePlugin: Plugin {
+  @objc open func checkPermissions(_ invoke: Invoke) {
+    invoke.resolve(["postNotification": "prompt"])
+  }
+
+  @objc public override func requestPermissions(_ invoke: Invoke) {
+    // request permissions here
+    // then resolve the request
+    invoke.resolve(["postNotification": "granted"])
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+Tauri 會自動為外掛實作兩個命令：`checkPermissions` 與 `requestPermissions`。
+這些命令可以直接從 JavaScript 或 Rust 呼叫。
+
+來自 JavaScript 的呼叫會像任何其他外掛命令一樣，經過[權限系統](/zh-tw/security/permissions/)，
+因此外掛必須宣告它們，而應用程式必須允許它們：
+
+1. 將 `check_permissions` 與 `request_permissions` 加入外掛 `build.rs` 的 `COMMANDS` 清單。
+   這會產生 `allow-check-permissions` 與 `allow-request-permissions` 權限。
+2. 將這些權限包含在外掛的預設權限集中（`permissions/default.toml`），
+   或在應用程式的 [capabilities](/zh-tw/security/capabilities/) 中授予它們，例如 `<plugin-name>:allow-check-permissions`。
+3. 以 `plugin:<plugin-name>|check_permissions` 與 `plugin:<plugin-name>|request_permissions` 呼叫這些命令。
+   當外掛沒有同名的 Rust 命令時，Tauri 會將呼叫轉送給原生外掛，
+   並將命令名稱轉換為 camelCase（`checkPermissions` 與 `requestPermissions`）。
+
+```rust title="build.rs"
+const COMMANDS: &[&str] = &["ping", "check_permissions", "request_permissions"];
+```
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```typescript
+import { invoke, PermissionState } from '@tauri-apps/api/core';
+
+interface Permissions {
+  postNotification: PermissionState;
+}
+
+// check permission state
+const permission = await invoke<Permissions>(
+  'plugin:<plugin-name>|check_permissions'
+);
+
+if (permission.postNotification === 'prompt-with-rationale') {
+  // show information to the user about why permission is needed
+}
+
+// request permission
+if (permission.postNotification.startsWith('prompt')) {
+  const state = await invoke<Permissions>(
+    'plugin:<plugin-name>|request_permissions',
+    { permissions: ['postNotification'] }
+  );
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust ignore
+use serde::{Serialize, Deserialize};
+use tauri::{plugin::PermissionState, Runtime};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermissionResponse {
+  pub post_notification: PermissionState,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RequestPermission {
+  post_notification: bool,
+}
+
+impl<R: Runtime> Notification<R> {
+  pub fn request_post_notification_permission(&self) -> crate::Result<PermissionState> {
+    self.0
+      .run_mobile_plugin::<PermissionResponse>("requestPermissions", RequestPermission { post_notification: true })
+      .map(|r| r.post_notification)
+      .map_err(Into::into)
+  }
+
+  pub fn check_permissions(&self) -> crate::Result<PermissionResponse> {
+    self.0
+      .run_mobile_plugin::<PermissionResponse>("checkPermissions", ())
+      .map_err(Into::into)
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+## 外掛事件
+
+{/* TODO: Is this section a duplicate of Lifecycle Events above? */}
+
+外掛可以在任何時間點使用 `trigger` 函式發出事件：
+
+<Tabs syncKey="mobileOs">
+<TabItem label="Android">
+
+```kotlin
+@TauriPlugin
+class ExamplePlugin(private val activity: Activity): Plugin(activity) {
+    override fun load(webView: WebView) {
+      trigger("load", JSObject())
+    }
+
+    override fun onNewIntent(intent: Intent) {
+      // handle new intent event
+      if (intent.action == Intent.ACTION_VIEW) {
+        val data = intent.data.toString()
+        val event = JSObject()
+        event.put("data", data)
+        trigger("newIntent", event)
+      }
+    }
+
+    @Command
+    fun openCamera(invoke: Invoke) {
+      val payload = JSObject()
+      payload.put("open", true)
+      trigger("camera", payload)
+    }
+}
+```
+
+</TabItem>
+<TabItem label="iOS">
+
+```swift
+class ExamplePlugin: Plugin {
+  @objc public override func load(webview: WKWebView) {
+    trigger("load", data: [:])
+  }
+
+  @objc public func openCamera(_ invoke: Invoke) {
+    trigger("camera", data: ["open": true])
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+接著可以使用 [`addPluginListener`](/zh-tw/reference/javascript/api/namespacecore/#addpluginlistener) 輔助函式，從 NPM 套件呼叫這些輔助函式：
+
+```typescript
+import { addPluginListener, PluginListener } from '@tauri-apps/api/core';
+
+export async function onRequest(
+  handler: (url: string) => void
+): Promise<PluginListener> {
+  return await addPluginListener('<plugin-name>', 'event-name', handler);
+}
+```
+
+:::note[需要 Capability]
+
+從 JavaScript 監聽外掛事件，受到與外掛命令相同的 [capability](/zh-tw/security/capabilities/) 與[權限](/zh-tw/security/permissions/)系統管控。請將外掛的權限（通常是 `<plugin-name>:default`，或外掛定義的特定 `allow-listen-*` 權限）加入 `src-tauri/capabilities/` 下某個 capability 的 `permissions` 陣列：
+
+```json
+// src-tauri/capabilities/default.json
+{
+  "identifier": "default",
+  "windows": ["main"],
+  "permissions": ["<plugin-name>:default"]
+}
+```
+
+有關它公開的確切權限識別碼，請參閱外掛本身的文件。
+
+:::

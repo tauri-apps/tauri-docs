@@ -1,0 +1,52 @@
+---
+title: Tauri 1.7.0 發布公告
+date: 2024-07-01
+authors: lucasfernog
+excerpt: Tauri 團隊很高興宣布 1.7.0 版本發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+Tauri 團隊很高興宣布 1.7 版本發布。此版本包含數項錯誤修正、效能改進，以及從即將推出的 v2 版本回移植（backport）的功能。
+
+## 升級
+
+請確保將 NPM 與 Cargo 相依套件都更新至 1.7.0 版本。你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn upgrade @tauri-apps/cli @tauri-apps/api --latest"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+  cargo="cargo update"
+/>
+
+## 1.7.0 的內容
+
+### Shell API 效能改進
+
+Shell 的 `Command::execute` API 已最佳化為只使用一次 IPC，而不是串流傳輸資料，從而改進了冗長 shell 指令稿的使用體驗。
+
+### 從 v2 回移植的功能
+
+感謝社群的努力，我們已將 v2 的幾個打包工具（bundler）功能回移植到 v1 版本。
+
+#### 自訂 Windows 程式碼簽署指令稿
+
+預設情況下，Windows 打包使用 [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)，它只能在 Windows 上運作，因此在交叉編譯時並不實用。
+在此版本中，我們回移植了自訂簽署指令功能，讓你可以使用 `osslsigncode`、`relic` 以及其他能在 Unix 系統上運作、並支援硬體權杖（hardware token）、Azure Key Vault 等的替代方案。
+
+#### RPM 套件
+
+RPM 打包已供 Tauri v2 使用者使用一段時間，現在也已在 v1 通道上提供。
+
+### DMG 設定
+
+DMG 安裝程式現在可以設定：你可以變更圖示的位置與視窗大小，以便更好地配合自訂背景。
+
+### 其他變更
+
+查看完整的變更清單：
+
+- [tauri](https://github.com/tauri-apps/tauri/releases/tag/tauri-v1.7.0)
+- [tauri-cli](https://github.com/tauri-apps/tauri/releases/tag/tauri-cli-v1.6.0)
+- [tauri-bundler](https://github.com/tauri-apps/tauri/releases/tag/tauri-bundler-v1.6.0)

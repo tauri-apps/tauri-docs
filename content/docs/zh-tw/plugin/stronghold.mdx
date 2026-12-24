@@ -1,0 +1,224 @@
+---
+title: Stronghold
+description: 加密的安全資料庫。
+plugin: stronghold
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+使用 [IOTA Stronghold](https://github.com/iotaledger/stronghold.rs) 機密管理引擎來儲存機密和金鑰。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 stronghold 外掛即可開始使用。
+
+<Tabs>
+	<TabItem label="自動">
+		使用您專案的套件管理器來新增相依性：
+
+    	{' '}
+
+    	<CommandTabs
+            npm="npm run tauri add stronghold"
+            yarn="yarn run tauri add stronghold"
+            pnpm="pnpm tauri add stronghold"
+            bun="bun tauri add stronghold"
+            deno="deno task tauri add stronghold"
+            cargo="cargo tauri add stronghold"
+    	/>
+    </TabItem>
+
+    <TabItem label = "手動">
+    	<Steps>
+    			1. 在 `src-tauri` 資料夾中執行以下指令，將外掛加入專案在 `Cargo.toml` 中的相依性：
+
+    				```sh frame=none
+    				cargo add tauri-plugin-stronghold
+    				```
+
+    			2. 修改 `lib.rs` 以初始化外掛：
+
+    				```rust title="src-tauri/src/lib.rs" ins={4}
+    				#[cfg_attr(mobile, tauri::mobile_entry_point)]
+    				pub fn run() {
+    						tauri::Builder::default()
+    								.plugin(tauri_plugin_stronghold::Builder::new(|password| todo!("hash the password, see Usage below")).build())
+    								.run(tauri::generate_context!())
+    								.expect("error while running tauri application");
+    				}
+    				```
+
+    			3. 使用您偏好的 JavaScript 套件管理器安裝 JavaScript Guest 繫結：
+
+    				<CommandTabs
+    								npm = "npm install @tauri-apps/plugin-stronghold"
+    								yarn = "yarn add @tauri-apps/plugin-stronghold"
+    								pnpm = "pnpm add @tauri-apps/plugin-stronghold"
+    								deno = "deno add npm:@tauri-apps/plugin-stronghold"
+    								bun = "bun add @tauri-apps/plugin-stronghold"
+    				/>
+    	</Steps>
+    </TabItem>
+
+</Tabs>
+
+由於[上游錯誤](https://github.com/tauri-apps/plugins-workspace/issues/2048)，我們也建議您將以下內容加入您的 `Cargo.toml` 檔案：
+
+```toml
+[profile.dev.package.scrypt]
+opt-level = 3
+```
+
+## 使用方式
+
+外掛必須使用一個密碼雜湊函數來初始化，該函數接收密碼字串，並必須回傳由其衍生的 32 位元組雜湊值。
+
+### 使用 argon2 密碼雜湊函數初始化
+
+Stronghold 外掛提供了一個使用 [argon2] 演算法的預設雜湊函數。
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::Manager;
+
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let salt_path = app
+                .path()
+                .app_local_data_dir()
+                .expect("could not resolve app local data path")
+                .join("salt.txt");
+            app.handle().plugin(tauri_plugin_stronghold::Builder::with_argon2(&salt_path).build())?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+### 使用自訂密碼雜湊函數初始化
+
+或者，您可以使用 `tauri_plugin_stronghold::Builder::new` 建構函數來提供您自己的雜湊演算法。
+
+:::note
+密碼雜湊必須恰好包含 32 位元組。這是 Stronghold 的要求。
+:::
+
+```rust title="src-tauri/src/lib.rs"
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_stronghold::Builder::new(|password| {
+                // Hash the password here with e.g. argon2, blake2b or any other secure algorithm
+                // Here is an example implementation using the `rust-argon2` crate for hashing the password
+                use argon2::{hash_raw, Config, Variant, Version};
+                let config = Config {
+                    lanes: 4,
+                    mem_cost: 10_000,
+                    time_cost: 10,
+                    variant: Variant::Argon2id,
+                    version: Version::Version13,
+                    ..Default::default()
+                };
+                let salt = "your-salt".as_bytes();
+                let key = hash_raw(password.as_ref(), salt, &config).expect("failed to hash password");
+                key.to_vec()
+            })
+            .build(),
+        )
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+### 從 JavaScript 使用
+
+stronghold 外掛可在 JavaScript 中使用。
+
+```typescript
+import { Client, Stronghold } from '@tauri-apps/plugin-stronghold';
+// when using `"withGlobalTauri": true`, you may use
+// const { Client, Stronghold } = window.__TAURI__.stronghold;
+import { appDataDir } from '@tauri-apps/api/path';
+// when using `"withGlobalTauri": true`, you may use
+// const { appDataDir } = window.__TAURI__.path;
+
+const initStronghold = async () => {
+  const vaultPath = `${await appDataDir()}/vault.hold`;
+  const vaultPassword = 'vault password';
+  const stronghold = await Stronghold.load(vaultPath, vaultPassword);
+
+  let client: Client;
+  const clientName = 'name your client';
+  try {
+    client = await stronghold.loadClient(clientName);
+  } catch {
+    client = await stronghold.createClient(clientName);
+  }
+
+  return {
+    stronghold,
+    client,
+  };
+};
+
+// Insert a record to the store
+async function insertRecord(store: any, key: string, value: string) {
+  const data = Array.from(new TextEncoder().encode(value));
+  await store.insert(key, data);
+}
+
+// Read a record from store
+async function getRecord(store: any, key: string): Promise<string> {
+  const data = await store.get(key);
+  return new TextDecoder().decode(new Uint8Array(data));
+}
+
+const { stronghold, client } = await initStronghold();
+const store = client.getStore();
+const key = 'my_key';
+
+// Insert a record to the store
+insertRecord(store, key, 'secret value');
+
+// Read a record from store
+const value = await getRecord(store, key);
+console.log(value); // 'secret value'
+
+// Save your updates
+await stronghold.save();
+
+// Remove a record from store
+await store.remove(key);
+```
+
+## 權限
+
+預設情況下，所有可能危險的外掛指令和範圍都會被封鎖而無法存取。您必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+如需更多資訊，請參閱 [Capabilities 概覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4}
+{
+	...,
+	"permissions": [
+		"stronghold:default",
+	]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />
+
+[argon2]: https://docs.rs/rust-argon2/latest/argon2/

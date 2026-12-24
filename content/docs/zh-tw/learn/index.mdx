@@ -1,0 +1,85 @@
+---
+title: 學習
+description: 提供端到端學習體驗的教學，引導你深入特定的 Tauri 主題，並協助你應用指南與參考文件中的知識
+sidebar:
+  order: 0
+  label: 總覽
+i18nReady: true
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import AwesomeTauri from '@components/AwesomeTauri.astro';
+import BookItem from '@components/BookItem.astro';
+import RoseRustBook from '@assets/learn/community/HTML_CSS_JavaScript_and_Rust_for_Beginners_A_Guide_to_Application_Development_with_Tauri.png';
+
+「學習」分類旨在針對 Tauri 相關主題，提供端到端的學習體驗。
+
+這些教學將引導你深入特定主題，並協助你應用指南與參考文件中的知識。
+
+在安全性相關主題方面，你可以學習權限系統，實際瞭解如何使用它、擴充它，以及撰寫自己的權限。
+
+<CardGrid>
+  <LinkCard
+    title="使用外掛權限"
+    href="/zh-tw/learn/security/using-plugin-permissions/"
+  />
+  <LinkCard
+    title="不同視窗與平台的 Capabilities"
+    href="/zh-tw/learn/security/capabilities-for-windows-and-platforms/"
+  />
+  <LinkCard
+    title="撰寫外掛權限"
+    href="/zh-tw/learn/security/writing-plugin-permissions/"
+  />
+</CardGrid>
+
+若想學習如何撰寫自己的啟動畫面、使用 Node.js sidecar，或設定行動裝置功能，請查看：
+
+<CardGrid>
+  <LinkCard title="啟動畫面" href="/zh-tw/learn/splashscreen/" />
+  <LinkCard title="以 Node.js 作為 Sidecar" href="/zh-tw/learn/sidecar-nodejs/" />
+  <LinkCard title="行動裝置上的多視窗" href="/zh-tw/learn/mobile-multiwindow/" />
+  <LinkCard
+    title="行動裝置上的檔案關聯"
+    href="/zh-tw/learn/mobile-file-associations/"
+  />
+</CardGrid>
+
+## 更多資源
+
+本節收錄由社群建立、未託管於本網站的學習資源。
+
+<LinkCard
+  title="有東西想分享嗎？"
+  description="開啟一個 pull request，向我們展示你出色的資源。"
+  href="https://github.com/tauri-apps/awesome-tauri/pulls"
+/>
+
+### 書籍
+
+<BookItem
+  image={RoseRustBook}
+  title="HTML, CSS, JavaScript, and Rust for Beginners: A Guide to Application Development with Tauri"
+  alt="《HTML, CSS, JavaScript, and Rust for Beginners》書籍封面"
+  author="James Alexander Rose"
+  links={[
+    {
+      preText: 'Amazon 平裝版：',
+      text: '在此購買',
+      url: 'https://www.amazon.com/dp/B0DR6KZVVW',
+    },
+    {
+      preText: '免費 PDF 版本：',
+      text: '下載（PDF 4MB）',
+      url: '/assets/learn/community/HTML_CSS_JavaScript_and_Rust_for_Beginners_A_Guide_to_Application_Development_with_Tauri.pdf',
+    },
+  ]}
+/>
+
+### 指南與教學
+
+<AwesomeTauri section="guides-no-official-no-video" />
+
+#### 影片指南
+
+<AwesomeTauri section="guides-no-official-only-video" />

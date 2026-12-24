@@ -1,0 +1,131 @@
+---
+title: Tauri 2.12 發布公告
+date: 2026-09-26
+authors: [tony, fabianlars]
+excerpt: Tauri 團隊很高興宣布 2.12 版本發布。
+slug: blog/tauri-2.12
+---
+
+**Tauri 2.12 來了！** 這是 2.x 系列至今最大的一次更新。
+
+## 終止官方 Windows 7 支援
+
+由於最新的 WebView2 安裝程式已無法在 Windows 7 上執行（會因 `no entry point for GetPackagesByPackageFamily` 而當機），我們終於決定是時候終止 Windows 7 支援了。
+
+這將讓我們能提高 MSRV，解除許多相依套件更新的阻礙；這些更新一直停滯，只為了停留在 1.77（最後一個內建 Windows 7 支援的 Rust 版本，於 2024 年 3 月發布！[^1]），這正是 Tauri v2 最初發布時的規劃。
+
+我們知道許多人會對這個消息感到難過，對此我們深感抱歉，但到了某個時候，我們只能接受這個事實。
+
+> 更多相關資訊，請參閱 https://github.com/tauri-apps/tauri/issues/12550
+
+## 最低支援 Rust 版本（MSRV）政策
+
+我們已將 MSRV 提高至 1.90。
+
+如 https://github.com/tauri-apps/tauri/issues/15579 中所討論，我們將政策定為
+
+```
+(stable - 3)
+```
+
+`stable` 是 Rust 最新的穩定版。若生態系發生重大變革或出現安全性漏洞，可能會突破這個界限。
+
+我們只會在次要版本或主要版本發布時更新 MSRV。
+
+## 新功能
+
+### 權限請求處理常式
+
+現在你可以使用 `on_permission_request` 來允許或拒絕 webview 的權限請求：
+
+```rust
+use tauri::{
+  webview::{PermissionKind, PermissionResponse, WebviewWindowBuilder},
+  WebviewUrl,
+};
+tauri::Builder::default()
+  .setup(|app| {
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+      .on_permission_request(|_, kind| match kind {
+        PermissionKind::Geolocation => PermissionResponse::Allow,
+        PermissionKind::Notifications => PermissionResponse::Allow,
+        _ => PermissionResponse::Default,
+      })
+      .build()?;
+    Ok(())
+  });
+```
+
+## 重要變更
+
+- 在行動裝置上，透過開發用網頁伺服器載入頁面的速度應該會快得多。
+
+### `Resource` 的明確資源管理（Explicit Resource Management）
+
+我們已為 `Resource` 加入 [Explicit Resource Management](https://github.com/tc39/proposal-explicit-resource-management)。現在你可以在支援的瀏覽器中使用 `using` 語法，或搭配 polyfill 使用：
+
+```javascript
+import { create, BaseDirectory } from "@tauri-apps/plugin-fs"
+...
+{
+  await using file = await create("foo/bar.txt", { baseDir: BaseDirectory.AppConfig });
+  await file.write(new TextEncoder().encode("Hello world"));
+  // Before `file` goes out of scope, it is disposed by calling `file[Symbol.asyncDispose]()` and awaited.
+}
+```
+
+若要支援較舊的瀏覽器，請將以下內容加入全域範圍（例如加入 HTML 檔案）：
+
+```javascript
+Symbol.asyncDispose ??= Symbol('Symbol.asyncDispose');
+```
+
+而對於編譯器，例如 `tsc`、`rollup`、`vite`，請將以下內容加入 `tsconfig.json`：
+
+```json
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "esnext.disposable", "dom"]
+  }
+}
+```
+
+### Android
+
+- `$VIDEO` 與 `video_dir()` 先前有問題，會解析到外部快取儲存空間。現在已修正為解析到應用程式專屬的 Movies 目錄。
+
+  **重要**：先前寫入舊位置（`.../cache`）的檔案，將不會在新位置（`.../files/Movies`）被發現。請遷移現有檔案，或相應地更新路徑假設。
+
+- 已更新 `tauri android init` 範本，改用 Gradle v9 與 Kotlin v2，這將讓你能使用 Android Studio 現在預設隨附的最新 Java（v25）。
+
+- 已將 `tauri android init` 範本的 `targetSdk` 從 36 更新至 37（Android 17）。
+
+- 已將 Gradle 指令碼從已棄用的 `kotlinOptions` DSL 遷移至 `compilerOptions`，Kotlin Gradle Plugin 1.9.x 與 2.x 都接受後者。這讓專案能移至 Kotlin 2.x，而不會遇到 2.3+ 對舊 DSL 拋出的嚴重錯誤。
+  這提高了最低支援的 Gradle 版本至 8.13；如果你的 `gradle` 是較舊的版本，請刪除 `src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties`，並重新執行 `tauri android init` 來更新它。
+
+- 修正範本中缺少 `consumer-rules.pro` 檔案的問題。
+
+  **重要**：外掛作者請更新你的 `build.gradle.kts` 檔案，移除
+
+  ```kotlin
+      buildTypes {
+          release {
+              isMinifyEnabled = false
+              proguardFiles(
+                  getDefaultProguardFile("proguard-android-optimize.txt"),
+                  "proguard-rules.pro"
+              )
+          }
+      }
+  ```
+
+  區段，並將你的 `proguard-rules.pro` 重新命名為 `consumer-rules.pro`，以配合範本中的 `consumerProguardFiles("consumer-rules.pro")`。
+
+## 其他變更
+
+[查看所有變更](/zh-tw/release/core/#212x)
+
+---
+
+[^1]: https://blog.rust-lang.org/2024/05/02/Rust-1.78.0/#compatibility-notes

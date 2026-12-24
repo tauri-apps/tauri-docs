@@ -1,0 +1,130 @@
+---
+title: 安全性
+description: Tauri 設計與生態系核心的高階概念與安全性功能，讓你、你的應用程式與你的使用者預設更加安全
+sidebar:
+  order: 1
+  label: 概覽
+i18nReady: true
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+本頁旨在說明 Tauri 設計與生態系核心的
+高階概念與安全性功能，讓你、你的應用程式與你的使用者預設更加安全。
+
+它也包含最佳實務的建議、如何向我們回報漏洞，
+以及詳細概念說明的參考資料。
+
+:::note
+
+重要的是要記住，你的 Tauri 應用程式的安全性，
+是 Tauri 本身、所有 Rust 與 npm 相依性、
+你的程式碼，以及執行最終應用程式的裝置的整體安全性之總和。
+Tauri 團隊盡力做好他們的部分，安全性社群做好他們的部分，
+而你也應該遵循一些重要的最佳實務。
+
+:::
+
+## 信任邊界
+
+> 信任邊界（trust boundary）是計算機科學與安全性中使用的一個術語，
+> 描述程式資料或執行改變其「信任」層級的邊界，
+> 或兩個具有不同 capabilities 的主體交換資料或指令的邊界。
+> [^wikipedia-trust-boundary]
+
+[^wikipedia-trust-boundary]: [https://en.wikipedia.org/wiki/Trust_boundary](https://en.wikipedia.org/wiki/Trust_boundary)。
+
+Tauri 的安全性模型區分了為應用程式核心撰寫的 Rust 程式碼，
+與以系統 WebView 能理解的任何框架或語言撰寫的前端程式碼。
+
+檢視並嚴格定義所有在邊界之間傳遞的資料，
+對於防止信任邊界被違反非常重要。
+如果資料在這些邊界之間傳遞時沒有存取控制，
+攻擊者就很容易提升並濫用權限。
+
+[IPC 層](/zh-tw/concept/inter-process-communication/) 是這兩個信任
+群組之間溝通的橋樑，並確保邊界不被打破。
+
+![IPC 圖表](@assets/security/tauri-trust-boundaries.svg)
+
+由外掛程式或應用程式核心執行的任何程式碼，
+都能完整存取所有可用的系統資源，且不受限制。
+
+在 WebView 中執行的任何程式碼，
+只能透過定義完善的 IPC 層存取已暴露的系統資源。
+對核心應用程式指令的存取，由應用程式設定中定義的 capabilities 設定與限制。
+個別指令實作會強制執行同樣定義在 capabilities 設定中的選用細粒度存取層級。
+
+進一步瞭解個別元件與邊界強制執行：
+
+<CardGrid>
+  <LinkCard title="權限" href="/zh-tw/security/permissions/" />
+  <LinkCard title="範圍" href="/zh-tw/security/scope/" />
+  <LinkCard title="Capabilities" href="/zh-tw/security/capabilities/" />
+  <LinkCard title="執行階段權威（Runtime Authority）" href="/zh-tw/security/runtime-authority/" />
+</CardGrid>
+
+Tauri 允許開發者選擇自己的前端技術堆疊與框架。
+這表示我們無法為每種選擇的前端技術堆疊提供強化指南，
+但 Tauri 提供了通用功能來控制與抑制攻擊面。
+
+<CardGrid>
+  <LinkCard title="內容安全性政策（CSP）" href="/zh-tw/security/csp/" />
+  <LinkCard
+    title="隔離模式（Isolation Pattern）"
+    href="/zh-tw/concept/inter-process-communication/isolation/"
+  />
+</CardGrid>
+
+## （不）封裝 WebView
+
+Tauri 的做法是仰賴作業系統的 WebView，
+而不是將 WebView 封裝進應用程式二進位檔案中。
+
+這有很多原因，但從安全性的角度來看，最重要的原因是
+從 WebView 安全性修補版本發布，
+到推送給應用程式最終使用者所需的平均時間。
+
+![IPC 圖表](@assets/security/tauri-update-lag.svg)
+
+我們觀察到，WebView 套件維護者與作業系統套件維護者
+平均而言，修補並推送安全性修補版 Webview 發布的速度，
+明顯快於將 WebView 直接與應用程式封裝在一起的應用程式開發者。
+
+這個觀察有例外，而且理論上兩條路徑都可以在相似的時間範圍內完成，
+但這涉及為每個應用程式投入更大的額外基礎設施。
+
+封裝對 Tauri 應用程式開發者體驗有其缺點，
+我們不認為它本質上不安全，但目前的設計是一種權衡，
+能大幅減少野外已知的漏洞。
+
+## 生態系
+
+Tauri 組織提供並維護的不只是 Tauri
+儲存庫，而為了確保我們提供一個合理安全的多平台應用程式框架，
+我們確保多付出一些努力。
+
+要瞭解我們如何保護開發流程、
+你可以採用與實作什麼、你的應用程式可能面臨哪些已知威脅，
+以及我們計劃在未來改進或強化什麼，你可以查看以下文件：
+
+<CardGrid>
+  <LinkCard title="生態系安全性" href="/zh-tw/security/ecosystem/" />
+  <LinkCard title="應用程式生命週期威脅" href="/zh-tw/security/lifecycle/" />
+  <LinkCard title="未來工作" href="/zh-tw/security/future/" />
+</CardGrid>
+
+## 協調揭露
+
+如果你覺得 Tauri 或我們組織中其他儲存庫的任何部分
+有安全性疑慮或問題，**請不要公開評論你的發現**。
+請改為直接聯繫我們的安全性團隊。
+
+首選的揭露方式是透過受影響儲存庫上的
+[Github 漏洞揭露](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability#privately-reporting-a-security-vulnerability)。
+我們大多數儲存庫都啟用了這項功能，但如有疑問，請透過 [Tauri 儲存庫](https://github.com/tauri-apps/tauri/security/advisories/new) 提交。
+
+或者，你可以透過電子郵件聯繫我們：[security@tauri.app](mailto:security@tauri.app)。
+
+雖然我們目前沒有安全性獎金的預算，
+但在某些情況下，我們會考慮以有限的資源獎勵協調揭露。
