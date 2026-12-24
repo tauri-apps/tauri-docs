@@ -1,0 +1,121 @@
+---
+title: Nuxt
+i18nReady: true
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+---
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+Nuxt 是 Vue 的 Meta-Framework。請至 https://nuxt.com 了解更多關於 Nuxt 的資訊。本指南以 Nuxt 4.2 版為準。
+
+## 檢查清單
+
+- 透過設定 `ssr: false` 使用 SSG。Tauri 不支援以伺服器為基礎的解決方案。
+- 在 `tauri.conf.json` 中使用預設的 `../dist` 作為 `frontendDist`。
+- 使用 `nuxi build` 進行編譯。
+- （選用）：在 `nuxt.config.ts` 中設定 `telemetry: false` 以停用遙測。
+
+## 設定範例
+
+<Steps>
+
+1.  ##### 更新 Tauri 設定
+
+          <Tabs>
+
+    <TabItem label="npm">
+
+        ```json
+        // tauri.conf.json
+        {
+          "build": {
+            "beforeDevCommand": "npm run dev",
+            "beforeBuildCommand": "npm run generate",
+            "devUrl": "http://localhost:3000",
+            "frontendDist": "../dist"
+          }
+        }
+        ```
+
+              </TabItem>
+              <TabItem label="yarn">
+
+        ```json
+        // tauri.conf.json
+        {
+          "build": {
+            "beforeDevCommand": "yarn dev",
+            "beforeBuildCommand": "yarn generate",
+            "devUrl": "http://localhost:3000",
+            "frontendDist": "../dist"
+          }
+        }
+        ```
+
+              </TabItem>
+              <TabItem label="pnpm">
+
+        ```json
+        // tauri.conf.json
+        {
+          "build": {
+            "beforeDevCommand": "pnpm dev",
+            "beforeBuildCommand": "pnpm generate",
+            "devUrl": "http://localhost:3000",
+            "frontendDist": "../dist"
+          }
+        }
+        ```
+
+              </TabItem>
+              <TabItem label="deno">
+
+        ```json
+        // tauri.conf.json
+        {
+          "build": {
+            "beforeDevCommand": "deno task dev",
+            "beforeBuildCommand": "deno task generate",
+            "devUrl": "http://localhost:3000",
+            "frontendDist": "../dist"
+          }
+        }
+        ```
+
+              </TabItem>
+
+          </Tabs>
+
+1.  ##### 更新 Nuxt 設定
+
+    ```ts
+    export default defineNuxtConfig({
+      compatibilityDate: '2025-05-15',
+      // （選用）啟用 Nuxt devtools
+      devtools: { enabled: true },
+      // 啟用 SSG
+      ssr: false,
+      // 讓開發伺服器在 iOS 實體裝置上執行時能被其他裝置發現
+      devServer: {
+        host: '0',
+      },
+      vite: {
+        // 更好地支援 Tauri CLI 的輸出
+        clearScreen: false,
+        // 啟用環境變數
+        // 其他環境變數可以在以下網址找到
+        // https://v2.tauri.app/reference/environment-variables/
+        envPrefix: ['VITE_', 'TAURI_'],
+        server: {
+          // Tauri 需要一個固定的連接埠
+          strictPort: true,
+        },
+      },
+      // 避免發生錯誤 [unhandledRejection] EMFILE: too many open files, watch
+      ignore: ['**/src-tauri/**'],
+    });
+    ```
+
+</Steps>

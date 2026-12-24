@@ -1,0 +1,166 @@
+---
+title: Vite
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+i18nReady: true
+---
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+Vite 是一個建置工具，目標是為現代 Web 專案提供更快、更精簡的開發體驗。
+本指南以 Vite 8 版為準。
+
+## 檢查清單
+
+- 在 `src-tauri/tauri.conf.json` 中將 `../dist` 用作 `frontendDist`。
+- 在 iOS 實體裝置上執行時，若有設定，請使用 `process.env.TAURI_DEV_HOST` 作為開發伺服器的主機 IP。
+
+## 設定範例
+
+<Steps>
+
+1.  ##### 更新 Tauri 設定
+
+    假設你的 `package.json` 中有以下的 `dev` 和 `build` 指令稿：
+
+    ```json
+    {
+      "scripts": {
+        "dev": "vite",
+        "build": "tsc && vite build",
+        "preview": "vite preview",
+        "tauri": "tauri"
+      }
+    }
+    ```
+
+    你可以設定 Tauri CLI 使用你的 Vite 開發伺服器和 dist 資料夾，
+    並搭配 hook 自動執行 Vite 指令稿：
+
+    <Tabs>
+
+    <TabItem label="npm">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "npm run dev",
+        "beforeBuildCommand": "npm run build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    <TabItem label="yarn">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "yarn dev",
+        "beforeBuildCommand": "yarn build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    <TabItem label="pnpm">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "pnpm dev",
+        "beforeBuildCommand": "pnpm build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    <TabItem label="deno">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "deno task dev",
+        "beforeBuildCommand": "deno task build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    </Tabs>
+
+1.  ##### 更新 Vite 設定：
+
+    ```js title="vite.config.js"
+    import { defineConfig } from 'vite';
+
+    const host = process.env.TAURI_DEV_HOST;
+
+    export default defineConfig({
+      // 避免 Vite 遮住 Rust 的錯誤訊息
+      clearScreen: false,
+      server: {
+        // 確保這個連接埠與 tauri.conf.json 檔案中的 devUrl 連接埠一致
+        port: 5173,
+        // Tauri 預期使用固定連接埠，若該連接埠無法使用就直接失敗
+        strictPort: true,
+        // 如果有設定 Tauri 預期的主機，就使用它
+        host: host || false,
+        hmr: host
+          ? {
+              protocol: 'ws',
+              host,
+              port: 1421,
+            }
+          : undefined,
+
+        watch: {
+          // 告訴 Vite 不要監視 `src-tauri`
+          ignored: ['**/src-tauri/**'],
+        },
+      },
+      // 以 `envPrefix` 項目開頭的環境變數，會透過 `import.meta.env` 暴露在 Tauri 的原始碼中。
+      envPrefix: ['VITE_', 'TAURI_ENV_'],
+      build: {
+        // Tauri 在 Windows 上使用 Chromium，在 macOS 和 Linux 上使用 WebKit
+        target:
+          process.env.TAURI_ENV_PLATFORM == 'windows'
+            ? 'chrome105'
+            : 'safari13',
+        // 除錯建置不要壓縮（minify）
+        minify: !process.env.TAURI_ENV_DEBUG,
+        // 為除錯建置產生 sourcemap
+        sourcemap: !!process.env.TAURI_ENV_DEBUG,
+      },
+    });
+    ```
+
+</Steps>
+
+## 靜態資產
+
+Vite 只會輸出它在建置時看得到的資產，例如從 `index.html` 參照的檔案，或從 JavaScript、TypeScript
+或 CSS 匯入的檔案。在執行階段組裝出來的路徑（例如
+`img.src = './assets/photo.png'`）不會被輸出，所以它在開發伺服器上可以運作，卻不會出現在
+`dist` 中，因此也不會出現在打包後的應用程式裡。
+
+如何納入一個只有在執行階段才知道的資產，取決於專案本身；Vite 在
+[靜態資產處理](https://vite.dev/guide/assets) 中說明了相關選項。Tauri 會原封不動地打包
+`dist` 的內容，所以 Vite 輸出或複製到那裡的任何檔案，應用程式都能使用。

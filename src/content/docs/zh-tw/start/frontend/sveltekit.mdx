@@ -1,0 +1,134 @@
+---
+title: SvelteKit
+i18nReady: true
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+---
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+SvelteKit 是 Svelte 的 Meta-Framework。請至 https://svelte.dev/ 了解更多關於 SvelteKit 的資訊。本指南以 SvelteKit 3.4.1 / Svelte 5.59.2 版為準。
+
+## 檢查清單
+
+- 透過 `static-adapter` 使用 [SSG](https://svelte.dev/docs/kit/adapter-static) 和 [SPA](https://svelte.dev/docs/kit/single-page-apps)。Tauri 不支援以伺服器為基礎的解決方案。
+- 如果使用**帶有預先算繪（prerendering）**的 SSG，請注意在應用程式的建置過程中，`load` 函式將無法存取 Tauri API。建議使用 SPA 模式（不使用預先算繪），因為這樣 load 函式只會在能存取 Tauri API 的 webview 中執行。
+- 在 `tauri.conf.json` 中將 `build/` 用作 `frontendDist`。
+
+## 設定範例
+
+<Steps>
+
+1.  ##### 安裝 `@sveltejs/adapter-static`
+
+    <CommandTabs
+      npm="npm install --save-dev @sveltejs/adapter-static"
+      yarn="yarn add -D @sveltejs/adapter-static"
+      pnpm="pnpm add -D @sveltejs/adapter-static"
+      deno="deno add -D npm:@sveltejs/adapter-static"
+    />
+
+1.  ##### 更新 Tauri 設定
+
+          <Tabs>
+
+      <TabItem label="npm">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "npm run dev",
+        "beforeBuildCommand": "npm run build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../build"
+      }
+    }
+    ```
+
+          </TabItem>
+
+    <TabItem label="yarn">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "yarn dev",
+        "beforeBuildCommand": "yarn build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../build"
+      }
+    }
+    ```
+
+          </TabItem>
+
+    <TabItem label="pnpm">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "pnpm dev",
+        "beforeBuildCommand": "pnpm build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../build"
+      }
+    }
+    ```
+
+          </TabItem>
+
+    <TabItem label="deno">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "beforeDevCommand": "deno task dev",
+        "beforeBuildCommand": "deno task build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../build"
+      }
+    }
+    ```
+
+          </TabItem>
+
+    </Tabs>
+
+1.  ##### 更新 SvelteKit 設定：
+
+    ```ts title="vite.config.ts" {1,8-10}
+    import adapter from '@sveltejs/adapter-static';
+    import { sveltekit } from '@sveltejs/kit/vite';
+    import { defineConfig } from 'vite';
+
+    export default defineConfig({
+      plugins: [
+        sveltekit({
+          adapter: adapter({
+            fallback: 'index.html',
+          }),
+        }),
+      ],
+    });
+    ```
+
+1.  ##### 停用 SSR
+
+    最後，我們需要新增一個根目錄的 `+layout.ts` 檔案（如果你不使用 TypeScript，則是 `+layout.js`），內容如下，以停用 SSR：
+
+    ```ts
+    // src/routes/+layout.ts
+    export const ssr = false;
+    ```
+
+    請注意，`static-adapter` 並不要求你為整個應用程式停用 SSR，但這樣做可以讓你使用依賴全域 window 物件的 API（例如 Tauri 的 API），而不需要做[用戶端檢查](https://svelte.dev/docs/kit/faq#how-do-i-use-x-with-sveltekit-how-do-i-use-a-client-side-only-library-that-depends-on-document-or-window)。
+
+    此外，如果你偏好靜態網站產生（SSG）而非單頁應用程式（SPA）模式，可以依照 [adapter 文件](https://svelte.dev/docs/kit/adapter-static) 修改 adapter 設定和 `+layout.ts`。
+
+</Steps>

@@ -1,0 +1,55 @@
+---
+title: 前端設定
+i18nReady: true
+sidebar:
+  label: 總覽
+  order: 10
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Tauri 不綁定特定前端，開箱即支援大多數前端框架。不過，有時框架需要多一點額外設定才能與 Tauri 整合。以下列出各框架及其建議設定。
+
+如果某個框架沒有列在這裡，可能是它不需要任何額外設定就能與 Tauri 搭配使用，也可能是還沒有人為它撰寫文件。歡迎貢獻補上任何可能需要額外設定的框架，幫助 Tauri 社群的其他人。
+
+## 設定檢查清單
+
+從概念上來說，Tauri 相當於一個靜態網站主機。你需要提供 Tauri 一個資料夾，裡面包含 HTML、CSS、JavaScript 以及可能有的 WASM 的組合，讓 Tauri 提供的 webview 可以載入這些內容。
+
+以下是將前端與 Tauri 整合時常見情境的檢查清單：
+
+{/* TODO: Link to core concept of SSG/SSR, etc. */}
+{/* TODO: Link to mobile development server guide */}
+{/* TODO: Concept of how to do a client-server relationship? */}
+
+- 使用靜態網站產生（SSG）、單頁應用程式（SPA）或傳統的多頁應用程式（MPA）。Tauri 原生不支援以伺服器為基礎的替代方案（例如 SSR）。
+- 進行行動裝置開發時，需要某種開發伺服器，能在你的內部 IP 上代管前端。
+- 在你的應用程式與 API 之間使用適當的用戶端—伺服器關係（不要用 SSR 做混合式解決方案）。
+
+## JavaScript
+
+{/* TODO: Help me with the wording here lol */}
+對於大多數專案，我們推薦使用 [Vite](https://vitejs.dev/)，無論是 React、Vue、Svelte、Solid 等 SPA 框架，還是純 JavaScript 或 TypeScript 專案都適用。這裡列出的其他大多數指南，示範的是如何使用 Meta-Framework，因為它們通常是為 SSR 設計的，因此需要特殊設定。
+
+<CardGrid>
+  <LinkCard title="Next.js" href="/zh-tw/start/frontend/nextjs/" />
+  <LinkCard title="Nuxt" href="/zh-tw/start/frontend/nuxt/" />
+  <LinkCard title="Qwik" href="/zh-tw/start/frontend/qwik/" />
+  <LinkCard title="SvelteKit" href="/zh-tw/start/frontend/sveltekit/" />
+  <LinkCard title="Vite（推薦）" href="/zh-tw/start/frontend/vite/" />
+</CardGrid>
+
+## Rust
+
+<CardGrid>
+  <LinkCard title="Leptos" href="/zh-tw/start/frontend/leptos/" />
+  <LinkCard title="Trunk" href="/zh-tw/start/frontend/trunk/" />
+</CardGrid>
+
+<br />
+
+:::tip[沒有列出的框架？]
+
+沒看到你用的框架嗎？它可能不需要任何額外設定就能與 Tauri 搭配使用。請閱讀[設定檢查清單](/zh-tw/start/frontend/#設定檢查清單)，了解有哪些常見設定需要確認。
+
+:::
