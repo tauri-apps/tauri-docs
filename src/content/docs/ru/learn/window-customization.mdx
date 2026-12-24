@@ -40,7 +40,7 @@ Tauri предоставляет множество параметров для 
 Установите `decorations` в `false` в вашем `tauri.conf.json`:
 
 ```json title="tauri.conf.json" {4}
-"tauri": {
+"app": {
 	"windows": [
 		{
 			"decorations": false
@@ -254,7 +254,7 @@ document.getElementById('titlebar')?.addEventListener('mousedown', (e) => {
 Удалите главное окно из файла `tauri.conf.json`:
 
     ```json title="tauri.conf.json" del={3-7}
-    "tauri": {
+    "app": {
     	"windows": [
     		{
     			"title": "Transparent Titlebar Window",

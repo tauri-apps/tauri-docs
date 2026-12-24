@@ -323,6 +323,65 @@ TrayIconBuilder::new()
 </TabItem>
 </Tabs>
 
+### Обновление трея во время выполнения
+
+Чтобы изменить трей после его создания, укажите ему id при создании,
+затем снова получите его по этому id и обновите его значок, всплывающую подсказку, заголовок или меню.
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```javascript
+import { TrayIcon } from '@tauri-apps/api/tray';
+import { Menu } from '@tauri-apps/api/menu';
+
+// when creating the tray
+await TrayIcon.new({ id: 'main-tray' });
+
+// later, anywhere in your frontend
+const tray = await TrayIcon.getById('main-tray');
+if (tray) {
+  await tray.setTooltip('3 unread messages'); // not supported on Linux
+  await tray.setTitle('3'); // not supported on Windows
+  await tray.setMenu(await Menu.new({ items: [{ id: 'quit', text: 'Quit' }] }));
+}
+```
+
+[`setIcon`][js TrayIcon.setIcon] изменяет сам значок. Передача пути к изображению
+или байтов требует возможности `image-png` или `image-ico` крейта `tauri`.
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::tray::TrayIconBuilder;
+
+# fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+// when creating the tray
+TrayIconBuilder::with_id("main-tray")
+  .icon(app.default_window_icon().unwrap().clone())
+  .build(app)?;
+
+// later, anywhere you have access to the app or an `AppHandle`
+if let Some(tray) = app.tray_by_id("main-tray") {
+  tray.set_icon(Some(tauri::include_image!("./icons/icon.png")))?;
+  tray.set_tooltip(Some("3 unread messages"))?; // not supported on Linux
+  tray.set_title(Some("3"))?; // not supported on Windows
+}
+# Ok(())
+# }
+```
+
+См. [`TrayIcon`][rust TrayIcon], чтобы узнать обо всём, что можно изменить.
+
+</TabItem>
+</Tabs>
+
+Чтобы вместо этого изменить текст, значок или состояние включённости отдельного пункта меню, сохраните
+ссылку на пункт и обновите его, как показано в разделе
+[Изменение состояния меню](/ru/learn/window-menu/#изменение-состояния-меню).
+
 Подробную информацию о создании меню, включая пункты меню, подменю и динамические обновления, см. в документации [Меню окна](/ru/learn/window-menu/).
 
 [`TrayIcon.new`]: /reference/javascript/api/namespacetray/#new
@@ -333,3 +392,5 @@ TrayIconBuilder::new()
 [`TrayIconBuilder::on_menu_event`]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html#method.on_menu_event
 [js TrayIconEvent]: /reference/javascript/api/namespacetray/#trayiconevent
 [rust TrayIconEvent]: https://docs.rs/tauri/2.0.0/tauri/tray/enum.TrayIconEvent.html
+[js TrayIcon.setIcon]: /reference/javascript/api/namespacetray/#seticon
+[rust TrayIcon]: https://docs.rs/tauri/latest/tauri/tray/struct.TrayIcon.html

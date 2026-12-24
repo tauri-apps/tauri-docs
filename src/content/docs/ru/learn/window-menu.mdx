@@ -208,6 +208,10 @@ import empty from '@assets/learn/window-menu/empty.jpg';
 Кроме того, первое подменю _всегда_ становится меню «О приложении» независимо от его метки `text`. Вы должны включить подменю первым элементом (например, подменю «О приложении»), чтобы заполнить это пространство. В приведённом ниже примере «О приложении» отображается как «tauri-menus».
 :::
 
+:::caution
+На macOS, если вы не зададите меню, Tauri добавляет меню по умолчанию с базовыми пунктами: отменить, вырезать, копировать, вставить, выделить всё и выйти. Установка собственного меню заменяет его, поэтому эти пункты исчезают, и их сочетания клавиш (Cmd+Z, Cmd+C, Cmd+V, Cmd+Q и т.д.) перестают работать в вашем приложении. Если они вам нужны, добавьте [заранее определённые](#создание-заранее-определённого-меню) пункты обратно в своё меню или начните с [`Menu.default`] или [`Menu::default`] и добавьте свои подменю.
+:::
+
 :::note
 Поддержка значков для подменю доступна с Tauri 2.8.0.
 :::
@@ -260,25 +264,19 @@ await using fileSubmenu = await Submenu.new({
   ],
 });
 
+// Predefined items keep the standard editing shortcuts working on macOS.
 // Note: macOS injects additional "Writing Tools" elements into "Edit" menus
 // (or, failing that, any menu with the "Copy" command).
 await using editSubmenu = await Submenu.new({
   text: 'Edit',
   items: [
-    {
-      id: 'undo',
-      text: 'Undo',
-      action: () => {
-        console.log('Undo clicked');
-      },
-    },
-    {
-      id: 'redo',
-      text: 'Redo',
-      action: () => {
-        console.log('Redo clicked');
-      },
-    },
+    { item: 'Undo' },
+    { item: 'Redo' },
+    { item: 'Separator' },
+    { item: 'Cut' },
+    { item: 'Copy' },
+    { item: 'Paste' },
+    { item: 'SelectAll' },
   ],
 });
 
@@ -742,3 +740,5 @@ await using prev = await menu.setAsAppMenu();
 [`Resource`]: /reference/javascript/api/namespacecore/#resource
 [`PredefinedMenuItem`]: https://docs.rs/tauri/latest/tauri/menu/struct.PredefinedMenuItem.html
 [`Menu.new`]: /reference/javascript/api/namespacemenu/#new-2
+[`Menu.default`]: /reference/javascript/api/namespacemenu/#default
+[`Menu::default`]: https://docs.rs/tauri/latest/tauri/menu/struct.Menu.html#method.default

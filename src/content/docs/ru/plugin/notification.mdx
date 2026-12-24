@@ -161,6 +161,9 @@ API действий доступен только на мобильных пл�
 
 Зарегистрируйте типы действий, чтобы определить интерактивные элементы:
 
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
 ```javascript
 import { registerActionTypes } from '@tauri-apps/plugin-notification';
 
@@ -185,6 +188,36 @@ await registerActionTypes([
 ]);
 ```
 
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use tauri_plugin_notification::{Action, ActionType, NotificationExt};
+
+#[cfg(mobile)]
+{
+    let action_type = ActionType::builder("messages")
+        .actions(vec![
+            Action::builder("reply", "Reply")
+                .input(true)
+                .input_button_title("Send")
+                .input_placeholder("Type your reply...")
+                .build(),
+            Action::builder("mark-read", "Mark as Read")
+                .foreground(false)
+                .build(),
+        ])
+        .build();
+
+    app.notification()
+        .register_action_types(vec![action_type])
+        .unwrap();
+}
+```
+
+</TabItem>
+</Tabs>
+
 #### Свойства действий
 
 | Свойство                 | Описание                                               |
@@ -200,15 +233,27 @@ await registerActionTypes([
 
 #### Прослушивание действий
 
-Слушайте взаимодействия пользователя с действиями уведомлений:
+Слушайте взаимодействия пользователя с действиями уведомлений.
+
+Полезная нагрузка `onAction` содержит выбранный пользователем `actionId` и любой текст, который он ввёл в `inputValue`. При наличии она также включает исходное `notification`, которое вызвало действие.
 
 ```javascript
 import { onAction } from '@tauri-apps/plugin-notification';
 
 await onAction((notification) => {
-  console.log('Action performed:', notification);
+  console.log('Action performed:', notification.actionId);
+  if (notification.inputValue) {
+    console.log('User entered:', notification.inputValue);
+  }
+  if (notification.notification) {
+    console.log('Source notification ID:', notification.notification.id);
+  }
 });
 ```
+
+:::tip
+На Android, если пользователь взаимодействует с действием до того, как ваше приложение загрузилось и зарегистрировало `onAction` (например, при холодном запуске из фонового состояния), нативный слой ставит событие в очередь и воспроизводит его, когда `onAction` будет зарегистрирован.
+:::
 
 ### Вложения
 
