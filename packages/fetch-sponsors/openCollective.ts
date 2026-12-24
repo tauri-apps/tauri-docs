@@ -30,7 +30,7 @@ async function fetchData() {
           totalAmountContributed {
             value
             currency
-            }
+          }
         }
       }
     }
