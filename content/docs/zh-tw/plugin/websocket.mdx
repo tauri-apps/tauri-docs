@@ -1,0 +1,120 @@
+---
+title: Websocket
+description: 在 JavaScript 中使用 Rust 用戶端開啟 WebSocket 連線。
+plugin: websocket
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+在 JavaScript 中使用 Rust 用戶端開啟 WebSocket 連線。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 websocket 外掛即可開始使用。
+
+<Tabs>
+	<TabItem label="自動">
+
+		使用您專案的套件管理員加入相依套件：
+
+    		{' '}
+
+    		<CommandTabs
+                npm="npm run tauri add websocket"
+                yarn="yarn run tauri add websocket"
+                pnpm="pnpm tauri add websocket"
+                bun="bun tauri add websocket"
+                deno="deno task tauri add websocket"
+                cargo="cargo tauri add websocket"
+    		/>
+
+    </TabItem>
+    <TabItem label="手動">
+
+    	<Steps>
+
+          1. 在 `src-tauri` 資料夾中執行下列指令，將外掛加入專案在 `Cargo.toml` 中的相依套件：
+
+              ```sh frame=none
+              cargo add tauri-plugin-websocket
+              ```
+
+          2. 修改 `lib.rs` 以初始化外掛：
+
+              ```rust title="src-tauri/src/lib.rs" ins={4}
+              #[cfg_attr(mobile, tauri::mobile_entry_point)]
+              pub fn run() {
+                  tauri::Builder::default()
+                      .plugin(tauri_plugin_websocket::init())
+                      .run(tauri::generate_context!())
+                      .expect("error while running tauri application");
+              }
+              ```
+
+          3. 使用您偏好的 JavaScript 套件管理員安裝 JavaScript Guest 綁定：
+
+              <CommandTabs
+                      npm="npm install @tauri-apps/plugin-websocket"
+                      yarn="yarn add @tauri-apps/plugin-websocket"
+                      pnpm="pnpm add @tauri-apps/plugin-websocket"
+                      deno="deno add npm:@tauri-apps/plugin-websocket"
+                      bun="bun add @tauri-apps/plugin-websocket"
+              />
+
+    	</Steps>
+
+    </TabItem>
+
+</Tabs>
+
+## 使用方式
+
+websocket 外掛可在 JavaScript 中使用。
+
+```javascript
+import WebSocket from '@tauri-apps/plugin-websocket';
+// when using `"withGlobalTauri": true`, you may use
+// const WebSocket = window.__TAURI__.websocket;
+
+const ws = await WebSocket.connect('ws://127.0.0.1:8080');
+const removeListener = ws.addListener((msg) => {
+  console.log('Received Message:', msg);
+});
+
+await ws.send('Hello World!');
+
+// optionally remove the listener
+removeListener();
+
+await ws.disconnect();
+```
+
+## 權限
+
+預設情況下，所有可能具有危險性的外掛指令和範圍（scopes）都會被封鎖，無法存取。您必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+如需更多資訊，請參閱 [capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={6}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": ["websocket:default"]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

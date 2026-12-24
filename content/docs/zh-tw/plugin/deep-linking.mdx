@@ -1,0 +1,477 @@
+---
+title: 深層連結
+description: 將您的 Tauri 應用程式設定為 URL 的預設處理程式。
+plugin: deep-link
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+將您的 Tauri 應用程式設定為 URL 的預設處理程式。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 deep-link 外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用您專案的套件管理器加入相依性：
+
+    {' '}
+
+    <CommandTabs
+      npm="npm run tauri add deep-link"
+      yarn="yarn run tauri add deep-link"
+      pnpm="pnpm tauri add deep-link"
+      deno="deno task tauri add deep-link"
+      bun="bun tauri add deep-link"
+      cargo="cargo tauri add deep-link"
+    />
+
+  </TabItem>
+  <TabItem label="手動">
+    <Steps>
+
+      1. 在 `src-tauri` 資料夾中執行以下命令，將外掛加入專案在 `Cargo.toml` 中的相依性：
+
+          ```sh frame=none
+          cargo add tauri-plugin-deep-link@2.0.0
+          ```
+
+      2.  修改 `lib.rs` 以初始化外掛：
+
+          ```rust title="src-tauri/src/lib.rs" ins={4}
+          #[cfg_attr(mobile, tauri::mobile_entry_point)]
+          pub fn run() {
+              tauri::Builder::default()
+                  .plugin(tauri_plugin_deep_link::init())
+                  .run(tauri::generate_context!())
+                  .expect("error while running tauri application");
+          }
+          ```
+
+      3.  使用您偏好的 JavaScript 套件管理器安裝 JavaScript Guest 繫結：
+
+          <CommandTabs
+              npm="npm install @tauri-apps/plugin-deep-link"
+              yarn="yarn add @tauri-apps/plugin-deep-link"
+              pnpm="pnpm add @tauri-apps/plugin-deep-link"
+              deno="deno add npm:@tauri-apps/plugin-deep-link"
+              bun="bun add @tauri-apps/plugin-deep-link"
+          />
+
+    </Steps>
+
+  </TabItem>
+</Tabs>
+
+## 設定方式
+
+### Android
+
+在 Android 上有兩種透過連結開啟您應用程式的方式：
+
+1. **App Links（http/https + 主機，已驗證）**
+   對於 [app links](https://developer.android.com/training/app-links#android-app-links)，您需要一台伺服器，提供 `.well-known/assetlinks.json` 端點，該端點必須以指定格式傳回文字回應：
+
+```json title=".well-known/assetlinks.json"
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "$APP_BUNDLE_ID",
+      "sha256_cert_fingerprints": [
+        $CERT_FINGERPRINT
+      ]
+    }
+  }
+]
+```
+
+其中 `$APP_BUNDLE_ID` 是在 [`tauri.conf.json > identifier`] 中定義的值，並將 `-` 替換為 `_`，而
+`$CERT_FINGERPRINT` 是您應用程式簽署憑證的 SHA256 指紋清單，
+更多資訊請參閱[驗證 Android applinks][verify Android applinks]。
+
+2. **自訂 URI 配置（不需主機，不需驗證）**
+   對於 `myapp://...` 這類 URI，您可以宣告自訂配置，無需託管任何檔案。在行動裝置設定中使用 `scheme` 欄位，並省略 `host`。
+
+### iOS
+
+在 iOS 上有兩種透過連結開啟您應用程式的方式：
+
+1. **Universal Links（https + 主機，已驗證）**
+   對於 [universal links]，您需要一台伺服器，提供 `.well-known/apple-app-site-association` 端點，該端點必須以指定格式傳回 JSON 回應：
+
+```json title=".well-known/apple-app-site-association"
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["$DEVELOPMENT_TEAM_ID.$APP_BUNDLE_ID"],
+        "components": [
+          {
+            "/": "/open/*",
+            "comment": "Matches any URL whose path starts with /open/"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+:::note
+回應的 `Content-Type` 標頭必須為 `application/json`。
+
+`.well-known/apple-app-site-association` 端點必須透過 HTTPS 提供。
+若要測試 localhost，您可以使用自簽 TLS 憑證並將其安裝到 iOS 模擬器，或使用 [ngrok] 等服務。
+:::
+
+其中 `$DEVELOPMENT_TEAM_ID` 是在 `tauri.conf.json > bundle > iOS > developmentTeam` 中定義的值，或是
+`TAURI_APPLE_DEVELOPMENT_TEAM` 環境變數，而 `$APP_BUNDLE_ID` 是在 [`tauri.conf.json > identifier`] 中定義的值。
+
+若要驗證您的網域是否已正確設定以公開應用程式關聯，您可以執行以下命令，
+並將 `<host>` 替換為您的實際主機：
+
+```sh
+curl -v https://app-site-association.cdn-apple.com/a/v1/<host>
+```
+
+更多資訊請參閱 [applinks.details](https://developer.apple.com/documentation/bundleresources/applinks/details-swift.dictionary)。
+
+2. **自訂 URI 配置（不需主機，不需驗證）**
+   對於 `myapp://...` 這類 URI，您可以在行動裝置設定中宣告自訂配置，並設定 `"appLink": false`（或省略它）。外掛會在您應用程式的 Info.plist 中產生適當的 `CFBundleURLTypes` 項目。不需要 `.well-known` 檔案或 HTTPS 主機。
+
+### 桌面
+
+在 Linux 和 Windows 上，深層連結會以命令列引數的形式傳遞給新的應用程式程序。
+如果您偏好讓單一應用程式執行個體接收事件，deep-link 外掛可與 [single instance] 外掛整合。
+
+- 首先，您必須將 `deep-link` 功能加入 single instance 外掛：
+
+```toml title="src-tauri/Cargo.toml"
+[target."cfg(any(target_os = \"macos\", windows, target_os = \"linux\"))".dependencies]
+tauri-plugin-single-instance = { version = "2.0.0", features = ["deep-link"] }
+```
+
+- 然後設定 single instance 外掛，它應該永遠是您註冊的第一個外掛：
+
+```rust title="src-tauri/lib.rs"
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let mut builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|_app, argv, _cwd| {
+          println!("a new app instance was opened with {argv:?} and the deep link event was already triggered");
+          // when defining deep link schemes at runtime, you must also check `argv` here
+        }));
+    }
+
+    builder = builder.plugin(tauri_plugin_deep_link::init());
+}
+```
+
+:::caution
+使用者可以透過將 URL 作為引數傳入，手動觸發假的深層連結。
+Tauri 會將命令列引數與已設定的配置進行比對，以降低此風險，
+但您仍應檢查 URL 是否符合您預期的格式。
+
+這表示 Tauri 只會處理靜態設定的配置的深層連結，
+而在執行階段註冊的配置必須使用 [`Env::args_os`] 手動檢查。
+:::
+
+## 組態設定
+
+在 `tauri.conf.json > plugins > deep-link` 下，設定您想要與應用程式關聯的行動裝置網域／配置和桌面配置。
+
+### 範例
+
+**行動裝置上的自訂配置（不需伺服器）：**
+
+```json title="tauri.conf.json"
+{
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["ovi"],
+          "appLink": false
+        }
+      ]
+    }
+  }
+}
+```
+
+這會在 Android 和 iOS 上註冊 `ovi://*` 配置。
+
+**App Link / Universal Link（已驗證的 https + 主機）：**
+
+```json
+{
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["https"],
+          "host": "your.website.com",
+          "pathPrefix": ["/open"],
+          "appLink": true
+        }
+      ]
+    }
+  }
+}
+```
+
+這會將 `https://your.website.com/open/*` 註冊為 app／universal link。
+
+**桌面自訂配置：**
+
+```json
+{
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["something", "my-tauri-app"]
+      }
+    }
+  }
+}
+```
+
+## 使用方式
+
+deep-link 外掛可在 JavaScript 和 Rust 中使用。
+
+### 監聽深層連結
+
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
+
+當深層連結在應用程式執行期間觸發它時，會呼叫 `onOpenUrl` 回呼。若要偵測您的應用程式是否透過深層連結開啟，請在應用程式啟動時使用 `getCurrent`。
+
+```javascript
+import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
+// when using `"withGlobalTauri": true`, you may use
+// const { getCurrent, onOpenUrl } = window.__TAURI__.deepLink;
+
+const startUrls = await getCurrent();
+if (startUrls) {
+  // App was likely started via a deep link
+  // Note that getCurrent's return value will also get updated every time onOpenUrl gets triggered.
+}
+
+await onOpenUrl((urls) => {
+  console.log('deep link:', urls);
+});
+```
+
+  </TabItem>
+  <TabItem label="Rust">
+
+當深層連結在應用程式執行期間觸發它時，會呼叫外掛的 `on_open_url` 閉包。若要偵測您的應用程式是否透過深層連結開啟，請在應用程式啟動時使用 `get_current`。
+
+```rust title="src-tauri/src/lib.rs"
+use tauri_plugin_deep_link::DeepLinkExt;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_deep_link::init())
+        .setup(|app| {
+            // Note that get_current's return value will also get updated every time on_open_url gets triggered.
+            let start_urls = app.deep_link().get_current()?;
+            if let Some(urls) = start_urls {
+                // app was likely started by a deep link
+                println!("deep link URLs: {:?}", urls);
+            }
+
+            app.deep_link().on_open_url(|event| {
+                println!("deep link URLs: {:?}", event.urls());
+            });
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+  </TabItem>
+</Tabs>
+
+:::note
+開啟 URL 事件會以 URL 清單觸發，這是為了相容 macOS 的深層連結 API，
+但在大多數情況下，您的應用程式只會收到單一 URL。
+:::
+
+### 在執行階段註冊桌面深層連結
+
+[組態設定](#組態設定)一節說明如何為您的應用程式定義靜態深層連結配置。
+
+在 Linux 和 Windows 上，也可以透過 `register` Rust 函式在執行階段將配置與您的應用程式關聯。
+
+在以下程式碼片段中，我們將在執行階段註冊 `my-app` 配置。首次執行應用程式後，
+作業系統將使用我們的應用程式開啟 `my-app://*` URL：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri_plugin_deep_link::DeepLinkExt;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_deep_link::init())
+        .setup(|app| {
+            #[cfg(desktop)]
+            app.deep_link().register("my-app")?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+:::note
+在執行階段註冊深層連結對於在 Linux 和 Windows 上開發可能很有用，
+因為預設情況下，深層連結只會在安裝應用程式時註冊。
+
+安裝 AppImage 可能很複雜，因為它需要 AppImage 啟動器。
+
+在執行階段註冊深層連結可能是較偏好的方式，因此 Tauri 也包含一個
+輔助函式，可強制在執行階段註冊所有靜態設定的深層連結。
+呼叫此函式也能確保深層連結已為開發模式註冊：
+
+```rust
+# tauri::Builder::default().setup(|app| {
+#[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
+{
+  use tauri_plugin_deep_link::DeepLinkExt;
+  app.deep_link().register_all()?;
+}
+# Ok(())
+# })
+```
+
+:::
+
+## 測試
+
+測試您應用程式的深層連結有一些注意事項。
+
+### 桌面
+
+深層連結只會針對已安裝的桌面應用程式觸發。
+在 Linux 和 Windows 上，您可以使用 [`register_all`] Rust 函式繞過此限制，
+它會註冊所有已設定的配置，以觸發目前的可執行檔：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri_plugin_deep_link::DeepLinkExt;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_deep_link::init())
+        .setup(|app| {
+            #[cfg(any(windows, target_os = "linux"))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                app.deep_link().register_all()?;
+            }
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+:::note
+在 Linux 上安裝支援深層連結的 AppImage 需要 AppImage 啟動器，才能將 AppImage 與作業系統整合。
+使用 `register_all` 函式，您可以開箱即用地支援深層連結，無需使用者使用外部工具。
+
+當 AppImage 移至檔案系統中的不同位置時，深層連結會失效，因為它利用了指向
+可執行檔的絕對路徑，這使得在執行階段註冊配置更加重要。
+
+更多資訊請參閱[在執行階段註冊桌面深層連結](#在執行階段註冊桌面深層連結)一節。
+:::
+
+:::caution
+在 macOS 上無法在執行階段註冊深層連結，因此深層連結只能在打包的應用程式上測試，
+且該應用程式必須安裝在 `/Applications` 目錄中。
+:::
+
+#### Windows
+
+若要在 Windows 上觸發深層連結，您可以在瀏覽器中開啟 `<scheme>://url`，或在終端機中執行以下命令：
+
+```sh
+start <scheme>://url
+```
+
+#### Linux
+
+若要在 Linux 上觸發深層連結，您可以在瀏覽器中開啟 `<scheme>://url`，或在終端機中執行 `xdg-open`：
+
+```sh
+xdg-open <scheme>://url
+```
+
+### iOS
+
+若要在 iOS 上觸發 app link，您可以在瀏覽器中開啟 `https://<host>/path` URL。對於模擬器，您可以利用 `simctl` CLI 直接從終端機開啟連結：
+
+```sh
+xcrun simctl openurl booted https://<host>/path
+```
+
+### Android
+
+若要在 Android 上觸發 app link，您可以在瀏覽器中開啟 `https://<host>/path` URL。對於模擬器，您可以利用 `adb` CLI 直接從終端機開啟連結：
+
+```sh
+adb shell am start -a android.intent.action.VIEW -d https://<host>/path <bundle-identifier>
+```
+
+## 權限
+
+預設情況下，所有可能危險的外掛命令和範圍都會被封鎖，無法存取。您必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+更多資訊請參閱 [Capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={9}
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile-capability",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": [
+    // Usually you will need core:event:default to listen to the deep-link event
+    "core:event:default",
+    "deep-link:default"
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />
+
+[`tauri.conf.json > identifier`]: /zh-tw/reference/config/#identifier
+[verify Android applinks]: https://developer.android.com/training/app-links/verify-android-applinks#web-assoc
+[universal links]: https://developer.apple.com/documentation/xcode/allowing-apps-and-websites-to-link-to-your-content?language=objc
+[single instance]: /zh-tw/plugin/single-instance/
+[`register_all`]: https://docs.rs/tauri-plugin-deep-link/2.0.0/tauri_plugin_deep_link/struct.DeepLink.html#method.register_all
+[ngrok]: https://ngrok.com/
+[`Env::args_os`]: https://docs.rs/tauri/2.0.0/tauri/struct.Env.html#structfield.args_os

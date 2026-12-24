@@ -1,0 +1,19 @@
+---
+title: 執行階段權威（Runtime Authority）
+i18nReady: true
+---
+
+執行階段權威（runtime authority）是 Tauri Core 的一部分。
+它在執行階段持有所有權限、capabilities 與範圍，以強制執行
+哪個視窗可以存取哪個指令，並將範圍傳遞給指令。
+
+每當 Tauri 指令從 webview 被呼叫時，執行階段權威
+會接收呼叫請求，確保來源確實被允許
+使用所請求的指令，檢查來源是否屬於 capabilities 的一部分，
+如果指令定義了範圍且適用，就會將範圍注入
+呼叫請求中，然後再傳遞給正確的 Tauri 指令。
+
+如果來源不被允許呼叫該指令，執行階段權威將拒絕
+該請求，而 Tauri 指令永遠不會被呼叫。
+
+![IPC 圖表](@assets/concept/runtime-authority.svg)

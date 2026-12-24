@@ -1,0 +1,677 @@
+---
+title: Windows 安裝程式
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Windows 上的 Tauri 應用程式以使用 [WiX Toolset v3] 的 Microsoft Installer（`.msi` 檔案）發布，或以使用 [NSIS] 的安裝執行檔（`-setup.exe` 檔案）發布。
+
+請注意，`.msi` 安裝程式**只能在 Windows 上建立**，因為 WiX 只能在 Windows 系統上執行。NSIS 安裝程式的交叉編譯方式如下所示。
+
+本指南提供關於安裝程式可用自訂選項的資訊。
+
+## 建置
+
+若要將你的應用程式建置並打包成 Windows 安裝程式，你可以使用 Tauri CLI，在 Windows 電腦上執行 `tauri build` 指令：
+
+<CommandTabs
+  npm="npm run tauri build"
+  yarn="yarn tauri build"
+  pnpm="pnpm tauri build"
+  deno="deno task tauri build"
+  bun="bun tauri build"
+  cargo="cargo tauri build"
+/>
+
+:::note[MSI 套件的 VBSCRIPT 要求]
+
+建置 MSI 套件（`tauri.conf.json` 中的 `"targets": "msi"` 或 `"targets": "all"`）需要在 Windows 上啟用 VBSCRIPT 選用功能。此功能在大多數 Windows 安裝中預設啟用，但如果你遇到 `failed to run light.exe` 之類的錯誤，你可能需要透過**設定** → **應用程式** → **選用功能** → **更多 Windows 功能**手動啟用它。詳細說明請參閱[先決條件指南](/zh-tw/start/prerequisites/#vbscript-msi-安裝程式用)。
+
+:::
+
+### 在 Linux 與 macOS 上建置 Windows 應用程式
+
+使用 [NSIS] 時，在 Linux 與 macOS 主機上交叉編譯 Windows 應用程式是可行的，但有一些注意事項。它不像直接在 Windows 上編譯那樣直截了當，測試也沒有那麼充分。因此，它應該只作為最後手段，在本機 VM 或 GitHub Actions 等 CI 解決方案對你不可行時使用。
+
+:::note
+
+簽署交叉編譯的 Windows 安裝程式需要外部簽署工具。更多資訊請參閱[簽署文件]。
+
+:::
+
+由於 Tauri 官方只支援 MSVC Windows target，設定會稍微複雜一些。
+
+#### 安裝 NSIS
+
+<Tabs syncKey="OS">
+<TabItem label="Linux">
+有些 Linux 發行版的儲存庫中有 NSIS，例如在 Ubuntu 上你可以執行以下指令安裝 NSIS：
+
+```sh title=Ubuntu
+sudo apt install nsis
+```
+
+但在許多其他發行版上，你必須自行編譯 NSIS，或手動下載發行版二進位套件中未包含的 Stubs 與 Plugins。例如 Fedora 只提供二進位檔，不提供 Stubs 與 Plugins：
+
+```sh title=Fedora
+sudo dnf in mingw64-nsis
+wget https://github.com/tauri-apps/binary-releases/releases/download/nsis-3/nsis-3.zip
+unzip nsis-3.zip
+sudo cp nsis-3.08/Stubs/* /usr/share/nsis/Stubs/
+sudo cp -r nsis-3.08/Plugins/** /usr/share/nsis/Plugins/
+```
+
+</TabItem>
+
+<TabItem label="macOS">
+在 macOS 上，你需要 [Homebrew] 來安裝 NSIS：
+
+```sh title=macOS
+brew install nsis
+```
+
+</TabItem>
+</Tabs>
+
+#### 安裝 LLVM 與 LLD 連結器
+
+由於預設的 Microsoft 連結器只能在 Windows 上運作，我們還需要安裝一個新的連結器。為了編譯 Windows 資源檔案（用於設定應用程式圖示等），我們還需要 LLVM 專案的一部分 `llvm-rc` 二進位檔。
+
+<Tabs syncKey="OS">
+<TabItem label="Linux">
+
+```sh title="Ubuntu"
+sudo apt install lld llvm
+```
+
+在 Linux 上，如果你加入的相依套件會在其建置腳本中編譯 C/C++ 相依套件，你還需要安裝 `clang` 套件。預設的 Tauri 應用程式應該不需要它。
+
+</TabItem>
+<TabItem label="macOS">
+```sh title=macOS
+brew install llvm
+```
+
+在 macOS 上，你還必須依照安裝輸出中的建議，將 `/opt/homebrew/opt/llvm/bin` 加入你的 `$PATH`。
+
+</TabItem>
+</Tabs>
+
+#### 安裝 Windows Rust target
+
+假設你正在為 64 位元 Windows 系統建置：
+
+```sh
+rustup target add x86_64-pc-windows-msvc
+```
+
+#### 安裝 `cargo-xwin`
+
+我們將使用 [`cargo-xwin`] 作為 Tauri 的「runner」，而不用手動設定 Windows SDK：
+
+```sh
+cargo install --locked cargo-xwin
+```
+
+預設情況下，`cargo-xwin` 會將 Windows SDK 下載到專案本機資料夾。如果你有多個專案並想共用這些檔案，你可以將 `XWIN_CACHE_DIR` 環境變數設定為偏好位置的路徑。
+
+#### 建置應用程式
+
+現在應該只需要將 runner 與 target 加入 `tauri build` 指令即可：
+
+<CommandTabs
+  npm="npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc"
+  yarn="yarn tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc"
+  pnpm="pnpm tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc"
+  deno="deno task tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc"
+  bun="bun tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc"
+  cargo="cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc"
+/>
+
+建置輸出會位於 `target/x86_64-pc-windows-msvc/release/bundle/nsis/`。
+
+### 為 32 位元或 ARM 建置
+
+Tauri CLI 預設使用你機器的架構編譯你的執行檔。假設你在 64 位元機器上開發，CLI 會產生 64 位元應用程式。
+
+如果你需要支援 **32 位元**機器，你可以使用 `--target` 旗標，以**不同的** [Rust target][platform support] 編譯你的應用程式：
+
+<CommandTabs
+  npm="npm run tauri build -- --target i686-pc-windows-msvc"
+  yarn="yarn tauri build --target i686-pc-windows-msvc"
+  pnpm="pnpm tauri build --target i686-pc-windows-msvc"
+  deno="deno task tauri build --target i686-pc-windows-msvc"
+  bun="bun tauri build --target i686-pc-windows-msvc"
+  cargo="cargo tauri build --target i686-pc-windows-msvc"
+/>
+
+預設情況下，Rust 只安裝你機器 target 的工具鏈，因此你需要先安裝 32 位元 Windows 工具鏈：`rustup target add i686-pc-windows-msvc`。
+
+如果你需要為 **ARM64** 建置，你首先需要安裝額外的建置工具。為此，請開啟 `Visual Studio Installer`，點選「Modify」，並在「Individual Components」分頁中安裝「C++ ARM64 build tools」。撰寫本文時，VS2022 中的確切名稱是 `MSVC v143 - VS 2022 C++ ARM64 build tools (Latest)`。現在你可以用 `rustup target add aarch64-pc-windows-msvc` 加入 Rust target，然後使用上述方法編譯你的應用程式：
+
+<CommandTabs
+  npm="npm run tauri build -- --target aarch64-pc-windows-msvc"
+  yarn="yarn tauri build --target aarch64-pc-windows-msvc"
+  pnpm="pnpm tauri build --target aarch64-pc-windows-msvc"
+  deno="deno task tauri build --target aarch64-pc-windows-msvc"
+  bun="bun tauri build --target aarch64-pc-windows-msvc"
+  cargo="cargo tauri build --target aarch64-pc-windows-msvc"
+/>
+
+:::note
+
+請注意，NSIS 安裝程式本身仍會是 x86，透過模擬在 ARM 機器上執行。應用程式本身則會是原生 ARM64 二進位檔。
+
+:::
+
+## 支援 Windows 7
+
+預設情況下，Microsoft Installer（`.msi`）在 Windows 7 上無法運作，因為如果未安裝 WebView2 bootstrapper，它需要下載它（如果作業系統未啟用 TLS 1.2，下載可能會失敗）。Tauri 包含內嵌 WebView2 bootstrapper 的選項（見下方[內嵌式 Bootstrapper](#內嵌式-bootstrapper) 章節）。基於 NSIS 的安裝程式（`-setup.exe`）在 Windows 7 上也支援 `downloadBootstrapper` 模式。
+
+此外，若要在 Windows 7 中使用 Notification API，你需要啟用 `windows7-compat` Cargo 功能：
+
+```toml title="Cargo.toml"
+[dependencies]
+tauri-plugin-notification = { version = "2.0.0", features = [ "windows7-compat" ] }
+```
+
+## FIPS 合規性
+
+如果你的系統要求 MSI bundle 符合 FIPS，你可以在執行 `tauri build` 之前將 `TAURI_BUNDLER_WIX_FIPS_COMPLIANT` 環境變數設定為 `true`。在 PowerShell 中，你可以像這樣為目前的終端機工作階段設定它：
+
+```powershell
+$env:TAURI_BUNDLER_WIX_FIPS_COMPLIANT="true"
+```
+
+## WebView2 安裝選項
+
+安裝程式預設會下載 WebView2 bootstrapper，並在執行階段未安裝時執行它。或者，你可以內嵌 bootstrapper、內嵌離線安裝程式，或使用固定版本的 WebView2 執行階段。這些方法的比較請見下表：
+
+| 安裝方法                                | 需要網際網路連線？ | 額外安裝程式大小 | 備註                                                                                                                   |
+| :------------------------------------------------- | :---------------------------- | :------------------------ | :---------------------------------------------------------------------------------------------------------------------- |
+| [`downloadBootstrapper`](#下載式-bootstrapper) | 是                           | 0MB                       | `預設` <br /> 安裝程式大小較小，但不建議透過 `.msi` 檔案部署至 Windows 7。 |
+| [`embedBootstrapper`](#內嵌式-bootstrapper)      | 是                           | ~1.8MB                    | 對 Windows 7 上 `.msi` 安裝程式的支援較好。                                                                      |
+| [`offlineInstaller`](#離線安裝程式)           | 否                            | ~127MB                    | 內嵌 WebView2 安裝程式。建議用於離線環境。                                                        |
+| [`fixedVersion`](#固定版本)                   | 否                            | ~180MB                    | 內嵌固定版本的 WebView2。                                                                                        |
+| [`skip`](#略過安裝)                   | 否                            | 0MB                       | ⚠️ 不建議 <br /> 不會將 WebView2 作為 Windows 安裝程式的一部分安裝。                               |
+
+:::note
+
+在 Windows 10（2018 年 4 月版或更新版本）與 Windows 11 上，WebView2 執行階段作為作業系統的一部分發布。
+
+:::
+
+### 下載式 Bootstrapper
+
+這是建置 Windows 安裝程式的預設設定。它會下載 bootstrapper 並執行它。需要網際網路連線，但安裝程式大小較小。如果你打算透過 `.msi` 安裝程式發布至 Windows 7，不建議使用此方式。
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  }
+}
+```
+
+### 內嵌式 Bootstrapper
+
+若要內嵌 WebView2 Bootstrapper，請將 [webviewInstallMode] 設定為 `embedBootstrapper`。這會使安裝程式大小增加約 1.8MB，但能提高與 Windows 7 系統的相容性。
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      }
+    }
+  }
+}
+```
+
+### 離線安裝程式
+
+若要內嵌 WebView2 Bootstrapper，請將 [webviewInstallMode] 設定為 `offlineInstaller`。這會使安裝程式大小增加約 127MB，但即使沒有網際網路連線，也能安裝你的應用程式。
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller"
+      }
+    }
+  }
+}
+```
+
+### 固定版本
+
+使用系統提供的執行階段對安全性很有幫助，因為 webview 漏洞修補由 Windows 管理。如果你想控制每個應用程式的 WebView2 發布（無論是自行管理發布修補，還是要在可能沒有網際網路連線的環境中發布應用程式），Tauri 可以為你打包執行階段檔案。
+
+:::caution
+
+發布固定版本的 WebView2 Runtime 會使 Windows 安裝程式增加約 180MB。
+
+:::
+
+1. 從 [Microsoft 網站][download-webview2-runtime] 下載 WebView2 固定版本執行階段。
+   在這個範例中，下載的檔案名稱是 `Microsoft.WebView2.FixedVersionRuntime.128.0.2739.42.x64.cab`
+2. 將檔案解壓縮到 core 資料夾：
+
+```powershell
+Expand .\Microsoft.WebView2.FixedVersionRuntime.128.0.2739.42.x64.cab -F:* ./src-tauri
+```
+
+3. 在 `tauri.conf.json` 中設定 WebView2 執行階段路徑：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "fixedRuntime",
+        "path": "./Microsoft.WebView2.FixedVersionRuntime.98.0.1108.50.x64/"
+      }
+    }
+  }
+}
+```
+
+4. 執行 `tauri build`，產生包含固定版本 WebView2 執行階段的 Windows 安裝程式。
+
+### 略過安裝
+
+你可以將 [webviewInstallMode] 設定為 `skip`，移除安裝程式中的 WebView2 Runtime 下載檢查。如果使用者未安裝執行階段，你的應用程式將無法運作。
+
+:::warning
+
+如果使用者未安裝執行階段，你的應用程式將無法運作，且不會嘗試安裝它。
+
+:::
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip"
+      }
+    }
+  }
+}
+```
+
+## 最低 WebView2 版本
+
+如果你的應用程式需要只有較新 WebView2 版本才有的功能（例如自訂 URI scheme），你可以指示 Windows 安裝程式驗證目前的 WebView2 版本，如果與目標版本不符，則執行 WebView2 bootstrapper。
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "minimumWebview2Version": "110.0.1531.0"
+    }
+  }
+}
+```
+
+## 自訂 WiX 安裝程式
+
+自訂選項的完整清單請參閱 [WiX 設定]。
+
+### 安裝程式範本
+
+`.msi` Windows Installer 套件是使用 [WiX Toolset v3] 建置的。目前，除了預先定義的[設定][WiX 設定]之外，你還可以使用自訂的 WiX 原始碼（副檔名為 `.wxs` 的 XML 檔案）或透過 WiX fragments 來變更它。
+
+#### 以自訂 WiX 檔案取代安裝程式程式碼
+
+Tauri 定義的 Windows Installer XML 是針對簡單的 webview 型應用程式的常見使用案例而設定的（你可以在[這裡][default wix template]找到它）。它使用 [handlebars]，讓 Tauri CLI 能依你的 `tauri.conf.json` 定義為安裝程式加上品牌標識。如果你需要完全不同的安裝程式，可以在 [`tauri.bundle.windows.wix.template`] 設定自訂範本檔案。
+
+#### 以 WiX Fragments 擴充安裝程式
+
+[WiX fragment] 是一個容器，你可以在其中設定 WiX 提供的幾乎所有功能。在這個範例中，我們將定義一個寫入兩個登錄項目（registry entries）的 fragment：
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- these registry entries should be installed
+		 to the target user's machine -->
+    <DirectoryRef Id="TARGETDIR">
+      <!-- groups together the registry entries to be installed -->
+      <!-- Note the unique `Id` we provide here -->
+      <Component Id="MyFragmentRegistryEntries" Guid="*">
+        <!-- the registry key will be under
+			 HKEY_CURRENT_USER\Software\MyCompany\MyApplicationName -->
+        <!-- Tauri uses the second portion of the
+			 bundle identifier as the `MyCompany` name
+			 (e.g. `tauri-apps` in `com.tauri-apps.test`)  -->
+        <RegistryKey
+          Root="HKCU"
+          Key="Software\MyCompany\MyApplicationName"
+          Action="createAndRemoveOnUninstall"
+        >
+          <!-- values to persist on the registry -->
+          <RegistryValue
+            Type="integer"
+            Name="SomeIntegerValue"
+            Value="1"
+            KeyPath="yes"
+          />
+          <RegistryValue Type="string" Value="Default Value" />
+        </RegistryKey>
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
+```
+
+將 fragment 檔案以 `.wxs` 副檔名儲存在 `src-tauri/windows/fragments` 資料夾中，並在 `tauri.conf.json` 中參照它：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "wix": {
+        "fragmentPaths": ["./windows/fragments/registry.wxs"],
+        "componentRefs": ["MyFragmentRegistryEntries"]
+      }
+    }
+  }
+}
+```
+
+請注意，`ComponentGroup`、`Component`、`FeatureGroup`、`Feature` 與 `Merge` 元素的 id 必須分別在 `tauri.conf.json` 的 `wix` 物件的 `componentGroupRefs`、`componentRefs`、`featureGroupRefs`、`featureRefs` 與 `mergeRefs` 中被參照，才能被納入安裝程式。
+
+### 國際化
+
+WiX 安裝程式預設使用 `en-US` 語言建置。國際化（i18n）可以使用 [`tauri.bundle.windows.wix.language`] 屬性設定，定義 Tauri 應為哪些語言建置安裝程式。你可以在 [Microsoft 網站][localizing the error and actiontext tables] 的 Language-Culture 欄位中找到要使用的語言名稱。
+
+#### 為單一語言編譯 WiX 安裝程式
+
+若要建立針對特定語言的單一安裝程式，請將 `language` 值設定為字串：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "wix": {
+        "language": "fr-FR"
+      }
+    }
+  }
+}
+```
+
+#### 為清單中的每種語言編譯 WiX 安裝程式
+
+若要編譯針對語言清單的安裝程式，請使用陣列。每種語言都會建立一個專屬安裝程式，並以語言鍵作為後綴：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "wix": {
+        "language": ["en-US", "pt-BR", "fr-FR"]
+      }
+    }
+  }
+}
+```
+
+#### 為每種語言設定 WiX 安裝程式字串
+
+可以為每種語言定義一個設定物件，以設定在地化字串：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "wix": {
+        "language": {
+          "en-US": {},
+          "pt-BR": {
+            "localePath": "./wix/locales/pt-BR.wxl"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+`localePath` 屬性定義語言檔案的路徑，該檔案是一個設定語言文化（culture）的 XML：
+
+```xml
+<WixLocalization
+  Culture="en-US"
+  xmlns="http://schemas.microsoft.com/wix/2006/localization"
+>
+  <String Id="LaunchApp"> Launch MyApplicationName </String>
+  <String Id="DowngradeErrorMessage">
+    A newer version of MyApplicationName is already installed.
+  </String>
+  <String Id="PathEnvVarFeature">
+    Add the install location of the MyApplicationName executable to
+    the PATH system environment variable. This allows the
+    MyApplicationName executable to be called from any location.
+  </String>
+  <String Id="InstallAppFeature">
+    Installs MyApplicationName.
+  </String>
+</WixLocalization>
+```
+
+:::note
+
+`WixLocalization` 元素的 `Culture` 欄位必須與設定的語言相符。
+
+:::
+
+目前，Tauri 參照以下 locale 字串：`LaunchApp`、`DowngradeErrorMessage`、`PathEnvVarFeature` 與 `InstallAppFeature`。你可以定義自己的字串，並在自訂範本或 fragments 中以 `"!(loc.TheStringId)"` 參照它們。更多資訊請參閱 [WiX 在地化文件]。
+
+## 自訂 NSIS 安裝程式
+
+自訂選項的完整清單請參閱 [NSIS 設定]。
+
+### 安裝程式範本
+
+Tauri 定義的 NSIS 安裝程式 `.nsi` 腳本是針對簡單的 webview 型應用程式的常見使用案例而設定的（你可以在[這裡][default nsis template]找到它）。它使用 [handlebars]，讓 Tauri CLI 能依你的 `tauri.conf.json` 定義為安裝程式加上品牌標識。如果你需要完全不同的安裝程式，可以在 [`tauri.bundle.windows.nsis.template`] 設定自訂範本檔案。
+
+### 擴充安裝程式
+
+如果你只需要擴充某些安裝步驟，你或許可以使用安裝程式 hooks，而不必取代整個安裝程式範本。
+
+支援的 hooks 如下：
+
+- `NSIS_HOOK_PREINSTALL`：在複製檔案、設定登錄機碼值與建立捷徑之前執行。
+- `NSIS_HOOK_POSTINSTALL`：在安裝程式完成複製所有檔案、設定登錄機碼與建立捷徑之後執行。
+- `NSIS_HOOK_PREUNINSTALL`：在移除任何檔案、登錄機碼與捷徑之前執行。
+- `NSIS_HOOK_POSTUNINSTALL`：在檔案、登錄機碼與捷徑被移除之後執行。
+
+例如，在 `src-tauri/windows` 資料夾中建立 `hooks.nsh` 檔案，並定義你需要的 hooks：
+
+```nsh
+!macro NSIS_HOOK_PREINSTALL
+  MessageBox MB_OK "PreInstall"
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  MessageBox MB_OK "PostInstall"
+!macroend
+
+!macro NSIS_HOOK_PREUNINSTALL
+  MessageBox MB_OK "PreUnInstall"
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  MessageBox MB_OK "PostUninstall"
+!macroend
+```
+
+接著，你必須設定 Tauri 使用該 hook 檔案：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
+  }
+}
+```
+
+#### 納入 Hook 旁邊的檔案
+
+Tauri 使用 `!include` 從其產生的 NSIS 腳本中納入你的 hook 檔案。在 hook 檔案的最上層，`${__FILEDIR__}` 指的是 hook 檔案的目錄，因此你可以直接納入它旁邊的檔案。
+
+然而，巨集主體會在 Tauri 將它們插入產生的腳本之處展開。因此，在 hook 巨集內部，`${__FILEDIR__}` 指的是產生的腳本的目錄。如果巨集需要 hook 旁邊的檔案，請先在最上層的 `!define` 中擷取 hook 目錄：
+
+```nsh
+!include "${__FILEDIR__}\adjacent.nsh"
+!define HOOK_FILE_DIR "${__FILEDIR__}"
+
+!macro NSIS_HOOK_PREINSTALL
+  File "${HOOK_FILE_DIR}\example.txt"
+!macroend
+```
+
+#### 使用 Hooks 安裝相依套件
+
+你可以使用安裝程式 hooks 自動安裝你的應用程式所需的系統相依套件。這對於 Visual C++ Redistributables、DirectX、OpenSSL 或其他可能不存在於所有 Windows 系統上的系統函式庫等執行階段相依套件特別有用。
+
+**MSI 安裝程式範例（Visual C++ Redistributable）：**
+
+```nsh
+!macro NSIS_HOOK_POSTINSTALL
+  ; Check if Visual C++ 2019 Redistributable is installed (via Windows Registry)
+  ReadRegDWord $0 HKLM "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" "Installed"
+
+  ${If} $0 == 1
+    DetailPrint "Visual C++ Redistributable already installed"
+    Goto vcredist_done
+  ${EndIf}
+
+  ; Install from bundled MSI if not installed
+  ${If} ${FileExists} "$INSTDIR\resources\vc_redist.x64.msi"
+    DetailPrint "Installing Visual C++ Redistributable..."
+    ; Copy to TEMP folder and then execute installer
+    CopyFiles "$INSTDIR\resources\vc_redist.x64.msi" "$TEMP\vc_redist.x64.msi"
+    ExecWait 'msiexec /i "$TEMP\vc_redist.x64.msi" /passive /norestart' $0
+
+    ; Check whether installation process exited successfully (code 0) or not
+    ${If} $0 == 0
+      DetailPrint "Visual C++ Redistributable installed successfully"
+    ${Else}
+      MessageBox MB_ICONEXCLAMATION "Visual C++ installation failed. Some features may not work."
+    ${EndIf}
+
+    ; Clean up setup files from TEMP and your installed app
+    Delete "$TEMP\vc_redist.x64.msi"
+    Delete "$INSTDIR\resources\vc_redist.x64.msi"
+  ${EndIf}
+
+  vcredist_done:
+!macroend
+```
+
+**關鍵考量：**
+
+- 一個良好的做法是，永遠使用登錄機碼、檔案是否存在，或透過 Windows [where] 指令，檢查相依套件是否已安裝。
+- 使用 `/passive`、`/quiet` 或 `/silent` 旗標，以避免中斷安裝流程。請查閱 `.msi` 檔案的 [msiexec] 選項，或應用程式專屬旗標的安裝手冊
+- 納入 `/norestart`，以防止會重新啟動使用者裝置的安裝程式在安裝過程中自動重新啟動系統
+- 清理暫存檔案與打包的安裝程式，以避免應用程式膨脹
+- 解除安裝時，考量相依套件可能與其他應用程式共用
+- 如果安裝失敗，提供有意義的錯誤訊息
+
+請確保將相依套件安裝程式打包在你的 `src-tauri/resources` 資料夾中，並加入 `tauri.conf.json`，使它們被打包，並能在安裝過程中從 `$INSTDIR\resources\` 存取：
+
+{/* prettier-ignore */}
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "resources": [
+      "resources/my-dependency.exe",
+      "resources/another-one.msi"
+    ]
+  }
+}
+```
+
+### 安裝模式
+
+預設情況下，安裝程式只會為目前使用者安裝你的應用程式。這個選項的優點是安裝程式不需要系統管理員權限即可執行，但應用程式會被安裝在 `%LOCALAPPDATA%` 資料夾中，而不是 `C:/Program Files`。
+
+如果你希望你的應用程式安裝可供全系統使用（這需要系統管理員權限），你可以將 [installMode] 設定為 `perMachine`：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine"
+      }
+    }
+  }
+}
+```
+
+或者，你可以將 [installMode] 設定為 `both`，讓使用者選擇應用程式應只為目前使用者安裝，還是全系統安裝。請注意，安裝程式將需要系統管理員權限才能執行。
+
+更多資訊請參閱 [NSISInstallerMode]。
+
+### 國際化
+
+NSIS 安裝程式是一個多語言安裝程式，這意味著你永遠只有一個包含所有所選翻譯的安裝程式。
+
+你可以使用 [`tauri.bundle.windows.nsis.languages`](/zh-tw/reference/config/#languages) 屬性指定要納入的語言。NSIS 支援的語言清單可在 [NSIS GitHub 專案]中找到。有一些 [Tauri 專屬翻譯]是必須的，因此如果你看到未翻譯的文字，歡迎在 [Tauri 的主要儲存庫]中開啟功能請求。你也可以提供[自訂翻譯檔案](/zh-tw/reference/config/#customlanguagefiles)。
+
+預設情況下，使用作業系統的預設語言來決定安裝程式語言。你也可以設定安裝程式在呈現安裝程式內容之前顯示語言選擇器：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "displayLanguageSelector": true
+      }
+    }
+  }
+}
+```
+
+[wix toolset v3]: https://wixtoolset.org/documentation/manual/v3/
+[nsis]: https://nsis.sourceforge.io/Main_Page
+[platform support]: https://doc.rust-lang.org/nightly/rustc/platform-support.html
+[webviewinstallmode]: /zh-tw/reference/config/#webviewinstallmode
+[download-webview2-runtime]: https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section
+[default wix template]: https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/msi/main.wxs
+[default nsis template]: https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi
+[handlebars]: https://docs.rs/handlebars/latest/handlebars/
+[`tauri.bundle.windows.wix.template`]: /zh-tw/reference/config/#template-2
+[`tauri.bundle.windows.nsis.template`]: /zh-tw/reference/config/#template-1
+[wix fragment]: https://wixtoolset.org/documentation/manual/v3/xsd/wix/fragment.html
+[`tauri.bundle.windows.wix.language`]: /zh-tw/reference/config/#language
+[WiX 在地化文件]: https://wixtoolset.org/documentation/manual/v3/howtos/ui_and_localization/make_installer_localizable.html
+[localizing the error and actiontext tables]: https://docs.microsoft.com/en-us/windows/win32/msi/localizing-the-error-and-actiontext-tables
+[NSIS GitHub 專案]: https://github.com/kichik/nsis/tree/9465c08046f00ccb6eda985abbdbf52c275c6c4d/Contrib/Language%20files
+[Tauri 專屬翻譯]: https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-bundler/src/bundle/windows/nsis/languages
+[Tauri 的主要儲存庫]: https://github.com/tauri-apps/tauri/issues/new?assignees=&labels=type%3A+feature+request&template=feature_request.yml&title=%5Bfeat%5D+
+[簽署文件]: /zh-tw/distribute/sign/windows/
+[WiX 設定]: /zh-tw/reference/config/#wixconfig
+[NSIS 設定]: /zh-tw/reference/config/#nsisconfig
+[installMode]: /zh-tw/reference/config/#installmode
+[NSISInstallerMode]: /zh-tw/reference/config/#nsisinstallermode
+[where]: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/where
+[msiexec]: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec

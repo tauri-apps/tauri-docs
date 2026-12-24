@@ -1,0 +1,52 @@
+---
+title: CrabNebula DevTools
+sidebar:
+  badge:
+    text: 新增
+    variant: tip
+i18nReady: true
+---
+
+import { Image } from 'astro:assets';
+import devToolsPrint from '@assets/develop/Debug/crabnebula-devtools.png';
+
+[CrabNebula](https://crabnebula.dev/) 作為與 Tauri 專案合作的一部分，為 Tauri 提供免費的 [DevTools](https://crabnebula.dev/devtools/) 應用程式。這個應用程式可以讓你對 Tauri 應用程式進行檢測（instrumentation），擷取其中內嵌的資源、Tauri 設定檔、日誌與 span，並提供一個網頁前端，讓你即時且無縫地將資料視覺化。
+
+透過 CrabNebula DevTools，你可以檢查應用程式的日誌事件（包括相依套件的日誌）、追蹤指令呼叫的效能與整體 Tauri API 的使用情況，並有專門的介面用於 Tauri 事件與指令，包括 payload、回應、內部日誌與執行 span。
+
+若要啟用 CrabNebula DevTools，請安裝 devtools crate：
+
+```sh frame=none
+cargo add tauri-plugin-devtools@2.0.0
+```
+
+然後在 main 函式中盡早初始化這個外掛程式：
+
+```rust
+fn main() {
+    // This should be called as early in the execution of the app as possible
+    #[cfg(debug_assertions)] // only enable instrumentation in development builds
+    let devtools = tauri_plugin_devtools::init();
+
+    let mut builder = tauri::Builder::default();
+
+    #[cfg(debug_assertions)]
+    {
+        builder = builder.plugin(devtools);
+    }
+
+    builder
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+接著照常執行你的應用程式；若一切設定正確，devtools 會印出以下訊息：
+
+<Image src={devToolsPrint} alt="終端機上的 DevTools 訊息" />
+
+:::note
+在這個例子中，我們只為除錯版應用程式初始化 devtools 外掛程式，這也是建議的做法。
+:::
+
+更多資訊請參閱 [CrabNebula DevTools](https://docs.crabnebula.dev/devtools/get-started/) 文件。

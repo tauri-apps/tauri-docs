@@ -1,0 +1,25 @@
+---
+title: Tauri RSS 訂閱
+topic: guides # this sidebar is active when viewing this page
+i18nReady: true
+---
+
+import { LinkCard } from '@astrojs/starlight/components';
+
+<LinkCard
+  title="所有更新"
+  description="接收整個網站所有更新的通知。"
+  href="/feed.xml"
+/>
+
+<LinkCard
+  title="部落格更新"
+  description="掌握最新的部落格文章與專欄。"
+  href="/blog/rss.xml"
+/>
+
+<LinkCard
+  title="頁面更新"
+  description="接收網站主要頁面的更新。"
+  href="/pages.xml"
+/>

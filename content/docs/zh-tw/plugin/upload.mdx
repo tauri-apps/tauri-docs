@@ -1,0 +1,184 @@
+---
+title: 上傳
+description: 透過 HTTP 上傳檔案。
+plugin: upload
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+透過 HTTP 將檔案從磁碟上傳到遠端伺服器。將檔案從遠端 HTTP 伺服器下載到磁碟。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+<Tabs>
+	<TabItem label="自動">
+
+    使用您專案的套件管理器來新增相依性：
+
+    <CommandTabs
+    npm="npm run tauri add upload"
+    yarn="yarn run tauri add upload"
+    pnpm="pnpm tauri add upload"
+    deno="deno task tauri add upload"
+    bun="bun tauri add upload"
+    cargo="cargo tauri add upload"
+    />
+
+    </TabItem>
+    <TabItem label="手動">
+    	<Steps>
+
+          1. 在 `src-tauri` 資料夾中執行以下指令，將外掛加入專案在 `Cargo.toml` 中的相依性：
+
+              ```sh frame=none
+              cargo add tauri-plugin-upload
+              ```
+
+          2. 修改 `lib.rs` 以初始化外掛：
+
+              ```rust title="src-tauri/src/lib.rs" ins={4}
+              #[cfg_attr(mobile, tauri::mobile_entry_point)]
+              pub fn run() {
+                tauri::Builder::default()
+                  .plugin(tauri_plugin_upload::init())
+                    .run(tauri::generate_context!())
+                    .expect("error while running tauri application");
+              }
+              ```
+
+          3. 使用您偏好的 JavaScript 套件管理器安裝 JavaScript Guest 繫結：
+
+              <CommandTabs
+                  npm="npm install @tauri-apps/plugin-upload"
+                  yarn="yarn add @tauri-apps/plugin-upload"
+                  pnpm="pnpm add @tauri-apps/plugin-upload"
+                  deno="deno add npm:@tauri-apps/plugin-upload"
+                  bun="bun add @tauri-apps/plugin-upload"
+              />
+
+    	</Steps>
+    </TabItem>
+
+</Tabs>
+
+## 使用方式
+
+完成外掛的註冊和設定程序後，您就可以透過 JavaScript guest 繫結來存取它的所有 API。
+
+### 上傳
+
+`upload` 會將檔案作為原始請求主體（request body）傳送（而非 `multipart/form-data`），並將回應主體以文字形式回傳：
+
+```javascript
+import { upload } from '@tauri-apps/plugin-upload';
+// when using `"withGlobalTauri": true`, you may use
+// const { upload } = window.__TAURI__.upload;
+
+const response = await upload(
+  'https://example.com/file-upload',
+  '/path/to/my/file.txt',
+  ({ progressTotal, total }) =>
+    console.log(`Uploaded ${progressTotal} of ${total} bytes`), // a callback that will be called with the upload progress
+  new Map([['Content-Type', 'text/plain']]) // optional headers to send with the request
+);
+```
+
+它預設會傳送 `POST` 請求。若要使用 `PUT` 或 `PATCH`，請將 `HttpMethod` 作為第五個引數傳入：
+
+```javascript
+import { upload, HttpMethod } from '@tauri-apps/plugin-upload';
+
+await upload(
+  'https://example.com/file-upload',
+  '/path/to/my/file.txt',
+  undefined, // no progress callback
+  new Map([['Content-Type', 'text/plain']]),
+  HttpMethod.Put
+);
+```
+
+### 下載
+
+`download` 會將回應主體儲存到指定的檔案路徑：
+
+```javascript
+import { download } from '@tauri-apps/plugin-upload';
+// when using `"withGlobalTauri": true`, you may use
+// const { download } = window.__TAURI__.upload;
+
+await download(
+  'https://example.com/file-download-link',
+  '/path/to/save/my/file.txt',
+  ({ progressTotal, total }) =>
+    console.log(`Downloaded ${progressTotal} of ${total} bytes`), // a callback that will be called with the download progress
+  new Map([['Authorization', 'Bearer <token>']]) // optional headers to send with the request
+);
+```
+
+它預設會傳送 `GET` 請求。如果您將主體（body）作為第五個引數傳入，它則會改為傳送帶有該主體的 `POST` 請求：
+
+```javascript
+import { download } from '@tauri-apps/plugin-upload';
+
+await download(
+  'https://example.com/export',
+  '/path/to/save/report.csv',
+  undefined, // no progress callback
+  new Map([['Content-Type', 'application/json']]),
+  JSON.stringify({ format: 'csv' })
+);
+```
+
+### 進度
+
+進度回呼會針對每個區塊（chunk）執行，並接收：
+
+- `progress`：上一個區塊的位元組數，而非累計總數
+- `progressTotal`：到目前為止已傳輸的位元組數
+- `total`：以位元組為單位的總大小。對於下載而言，這來自 `Content-Length` 標頭；如果伺服器沒有傳送該標頭，則為 `0`。
+- `transferSpeed`：以每秒位元組數為單位的近似速度
+
+### 檔案路徑
+
+相對路徑會以應用程式的工作目錄為基準來解析，而該目錄在 `tauri dev` 和打包後的應用程式中並不相同。請改用絕對路徑，例如使用 [path API](/zh-tw/reference/javascript/api/namespacepath/)：
+
+```javascript
+import { appDataDir, join } from '@tauri-apps/api/path';
+
+const filePath = await join(await appDataDir(), 'file.txt');
+```
+
+下載時，父目錄必須已經存在，且該路徑上任何既有的檔案都會被覆寫。如果下載失敗，部分下載的檔案不會被移除。
+
+### 錯誤
+
+如果檔案無法讀取或寫入、請求失敗，或伺服器回傳錯誤狀態，兩個函數都會 reject。
+
+## 權限
+
+預設情況下，所有可能危險的外掛指令和範圍都會被封鎖而無法存取。您必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+如需更多資訊，請參閱 [Capabilities 概覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4}
+{
+  "permissions": [
+    ...,
+    "upload:default",
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

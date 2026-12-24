@@ -1,0 +1,184 @@
+---
+title: Debian
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import ShowSolution from '@components/ShowSolution.astro';
+import { Steps } from '@astrojs/starlight/components';
+
+Tauri bundler 產生的標準 Debian 套件具備將你的應用程式發布至 Debian 系 Linux 發行版所需的一切：定義你的應用程式圖示、產生 Desktop 檔案，並指定相依套件 `libwebkit2gtk-4.1-0` 與 `libgtk-3-0`，若你的應用程式使用系統匣，還會加上 `libappindicator3-1`。
+
+:::note
+
+macOS 與 Linux 上的 GUI 應用程式不會繼承 shell dotfiles（`.bashrc`、`.bash_profile`、`.zshrc` 等）中的 `$PATH`。請參閱 Tauri 的 [fix-path-env-rs](https://github.com/tauri-apps/fix-path-env-rs) crate 以解決此問題。
+
+:::
+
+## 限制
+
+glibc 等核心函式庫經常會破壞與舊系統的相容性。因此，你必須使用你打算支援的最舊基礎系統來建置 Tauri 應用程式，同時該系統還需提供 Tauri v2 所需的 WebKitGTK 4.1 套件。Ubuntu 22.04 與 Debian 12 是合適的基準範例，因為它們的標準套件儲存庫提供 `libwebkit2gtk-4.1-dev`。在較新的基礎系統上建置可能會提高你的應用程式所需的最低 glibc 版本，因此在舊系統上執行時，你可能會遇到類似 `/usr/lib/libc.so.6: version 'GLIBC_2.33' not found` 的執行階段錯誤。我們建議使用 Docker 容器或 GitHub Actions 來為 Linux 建置你的 Tauri 應用程式。
+
+更多資訊請參閱 issue [tauri-apps/tauri#1355](https://github.com/tauri-apps/tauri/issues/1355) 與 [rust-lang/rust#57497](https://github.com/rust-lang/rust/issues/57497)，以及 [AppImage 指南](https://docs.appimage.org/reference/best-practices.html#binaries-compiled-on-old-enough-base-system)。
+
+## 自訂檔案
+
+Tauri 為 Debian 套件提供了一些設定，以備你需要更多控制時使用。
+
+如果你的應用程式相依於額外的系統相依套件，你可以在 `tauri.conf.json > bundle > linux > deb` 中指定它們。
+
+若要在 Debian 套件中納入自訂檔案，你可以在 `tauri.conf.json > bundle > linux > deb > files` 中提供檔案或資料夾清單。該設定物件將 Debian 套件內的路徑對應到你檔案系統上的檔案路徑（相對於 `tauri.conf.json` 檔案）。以下是一個設定範例：
+
+```json
+{
+  "bundle": {
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/README.md": "../README.md", // copies the README.md file to /usr/share/README.md
+          "/usr/share/assets": "../assets/" // copies the entire assets directory to /usr/share/assets
+        }
+      }
+    }
+  }
+}
+```
+
+## 為 ARM 裝置交叉編譯
+
+本指南介紹手動編譯。請參閱我們的 [GitHub Action 指南](/zh-tw/distribute/pipelines/github/#arm-runner-編譯)，其中有利用 QEMU 建置應用程式的工作流程範例。這種方式會慢得多，但也能建置 AppImage。
+
+手動編譯適合不需要經常編譯應用程式、偏好一次性設定的人。以下步驟假設你使用基於 Debian/Ubuntu 的 Linux 發行版。
+
+<Steps>
+
+1. #### 安裝你想要的架構的 Rust target
+   - ARMv7（32 位元）： `rustup target add armv7-unknown-linux-gnueabihf`
+   - ARMv8（ARM64，64 位元）： `rustup target add aarch64-unknown-linux-gnu`
+
+2. #### 安裝所選架構對應的連結器
+   - ARMv7： `sudo apt install gcc-arm-linux-gnueabihf`
+   - ARMv8（ARM64）： `sudo apt install gcc-aarch64-linux-gnu`
+
+3. #### 開啟或建立檔案 `<project-root>/.cargo/config.toml`，並依情況加入以下設定
+
+   ```toml
+   [target.armv7-unknown-linux-gnueabihf]
+   linker = "arm-linux-gnueabihf-gcc"
+
+   [target.aarch64-unknown-linux-gnu]
+   linker = "aarch64-linux-gnu-gcc"
+   ```
+
+4. #### 在套件管理器中啟用對應架構
+   - ARMv7： `sudo dpkg --add-architecture armhf`
+   - ARMv8（ARM64）： `sudo dpkg --add-architecture arm64`
+
+5. #### 調整套件來源
+
+   在 Debian 上這一步應該不需要，但在其他發行版上，你可能需要編輯 /etc/apt/sources.list 以納入 ARM 架構的變體。例如在 Ubuntu 22.04 上，將以下幾行加到檔案底部（記得將 jammy 換成你的 Ubuntu 版本代號）：
+
+   ```
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy main restricted
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates main restricted
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy universe
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates universe
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy multiverse
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates multiverse
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-backports main restricted universe multiverse
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security main restricted
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security universe
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security multiverse
+   ```
+
+   接著，為了避免主要套件出問題，你必須在檔案原有的其他每一行加上正確的主要架構。標準 64 位元系統需要加上 [arch=amd64]，Ubuntu 22.04 上完整的檔案看起來會類似這樣：
+
+    <ShowSolution>
+
+   ```
+   # See http://help.ubuntu.com/community/UpgradeNotes for how to upgrade to
+   # newer versions of the distribution.
+   deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy main restricted
+   # deb-src http://archive.ubuntu.com/ubuntu/ jammy main restricted
+
+   ## Major bug fix updates produced after the final release of the
+   ## distribution.
+   deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy-updates main restricted
+   # deb-src http://archive.ubuntu.com/ubuntu/ jammy-updates main restricted
+
+   ## N.B. software from this repository is ENTIRELY UNSUPPORTED by the Ubuntu
+   ## team. Also, please note that software in universe WILL NOT receive any
+   ## review or updates from the Ubuntu security team.
+   deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy universe
+   # deb-src http://archive.ubuntu.com/ubuntu/ jammy universe
+   deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy-updates universe
+   # deb-src http://archive.ubuntu.com/ubuntu/ jammy-updates universe
+
+   ## N.B. software from this repository is ENTIRELY UNSUPPORTED by the Ubuntu
+   ## team, and may not be under a free licence. Please satisfy yourself as to
+   ## your rights to use the software. Also, please note that software in
+   ## multiverse WILL NOT receive any review or updates from the Ubuntu
+   ## security team.
+   deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy multiverse
+   # deb-src http://archive.ubuntu.com/ubuntu/ jammy multiverse
+   deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy-updates multiverse
+
+   ## N.B. software from this repository may not have been tested as
+   ## extensively as that contained in the main release, although it includes
+   ## newer versions of some applications which may provide useful features.
+   ## Also, please note that software in backports WILL NOT receive any review
+   ## or updates from the Ubuntu security team.
+   deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy-backports main restricted universe multiverse
+   # deb-src http://archive.ubuntu.com/ubuntu/ jammy-backports main restricted universe multiverse
+
+   deb [arch=amd64] http://security.ubuntu.com/ubuntu/ jammy-security main restricted
+   # deb-src http://security.ubuntu.com/ubuntu/ jammy-security main restricted
+   deb [arch=amd64] http://security.ubuntu.com/ubuntu/ jammy-security universe
+   # deb-src http://security.ubuntu.com/ubuntu/ jammy-security universe
+   deb [arch=amd64] http://security.ubuntu.com/ubuntu/ jammy-security multiverse
+   # deb-src http://security.ubuntu.com/ubuntu/ jammy-security multiverse
+
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy main restricted
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates main restricted
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy universe
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates universe
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy multiverse
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-updates multiverse
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-backports main restricted universe multiverse
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security main restricted
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security universe
+   deb [arch=armhf,arm64] http://ports.ubuntu.com/ubuntu-ports jammy-security multiverse
+   ```
+
+    </ShowSolution>
+
+6. #### 更新套件資訊： `sudo apt-get update && sudo apt-get upgrade -y`
+
+7. #### 安裝所選架構所需的 webkitgtk 函式庫
+   - ARMv7： `sudo apt install libwebkit2gtk-4.1-dev:armhf`
+   - ARMv8（ARM64）： `sudo apt install libwebkit2gtk-4.1-dev:arm64`
+
+8. #### 安裝 OpenSSL 或使用 vendored 版本
+
+   這不一定需要，你可以先繼續進行，看看是否出現 `Failed to find OpenSSL development headers` 之類的錯誤。
+   - 在系統範圍安裝開發標頭檔：
+     - ARMv7： `sudo apt install libssl-dev:armhf`
+     - ARMv8（ARM64）： `sudo apt install libssl-dev:arm64`
+   - 或啟用 OpenSSL Rust crate 的 vendor 功能，這會影響所有使用相同次要版本的其他 Rust 相依套件。你可以將以下內容加入 `Cargo.toml` 檔案的 dependencies 區段來做到：
+
+   ```toml
+   openssl-sys = {version = "0.9", features = ["vendored"]}
+   ```
+
+9. #### 依所選架構將 `PKG_CONFIG_SYSROOT_DIR` 設定為適當的目錄
+   - ARMv7： `export PKG_CONFIG_SYSROOT_DIR=/usr/arm-linux-gnueabihf/`
+   - ARMv8（ARM64）： `export PKG_CONFIG_SYSROOT_DIR=/usr/aarch64-linux-gnu/`
+
+10. #### 為你想要的 ARM 版本建置應用程式
+    - ARMv7： cargo tauri build --target armv7-unknown-linux-gnueabihf
+    - ARMv8（ARM64）： cargo tauri build --target aarch64-unknown-linux-gnu
+
+    請依你想將 Tauri 應用程式交叉編譯為 ARMv7 或 ARMv8（ARM64）來選擇適當的指令集。請注意，具體步驟可能因你的 Linux 發行版與設定而有所不同。
+
+</Steps>

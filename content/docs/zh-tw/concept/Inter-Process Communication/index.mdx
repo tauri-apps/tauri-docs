@@ -1,0 +1,97 @@
+---
+title: 程序間通訊
+sidebar:
+  label: 總覽
+  order: 1
+i18nReady: true
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+程序間通訊（IPC）讓隔離的處理程序能安全地通訊，是打造更複雜應用程式的關鍵。
+
+在以下指南中深入瞭解特定的 IPC 模式：
+
+<CardGrid>
+  <LinkCard
+    title="Brownfield"
+    href="/zh-tw/concept/inter-process-communication/brownfield/"
+  />
+  <LinkCard
+    title="Isolation"
+    href="/zh-tw/concept/inter-process-communication/isolation/"
+  />
+</CardGrid>
+
+Tauri 使用一種特定的程序間通訊方式，稱為[非同步訊息傳遞]，處理程序以某種簡單的資料表示法序列化，交換_請求_與_回應_。訊息傳遞對任何有網頁開發經驗的人來說應該都很熟悉，因為這種典範用於網際網路上的用戶端-伺服器通訊。
+
+訊息傳遞比共享記憶體或直接函式存取更安全，因為接收方可以自由地依其判斷拒絕或丟棄請求。例如，如果 Tauri 核心處理程序判定某個請求是惡意的，它就直接丟棄該請求，永遠不執行對應的函式。
+
+以下我們更詳細地說明 Tauri 的兩個 IPC 基本機制——`Events` 與 `Commands`。
+
+## 事件
+
+事件是即發即忘的單向 IPC 訊息，最適合用來傳達生命週期事件與狀態變化。與[指令](#指令)不同，事件可以由前端_和_Tauri 核心發出。
+
+<figure>
+
+```d2 sketch pad=50
+shape: sequence_diagram
+
+Frontend: {
+  shape: rectangle
+  label: "Webview\nFrontend"
+}
+Core: {
+  shape: rectangle
+  label: "Core\nBackend"
+}
+
+Frontend -> Core: "Event"{style.animated: true}
+Core -> Frontend: "Event"{style.animated: true}
+```
+
+<figcaption>在核心與 Webview 之間傳送的事件。</figcaption>
+</figure>
+
+{/* This is important to mention to make it clear to the developer what they need to do to secure their application. */}
+
+在底層，事件仍然運用指令，而事件 API 的存取由[事件權限](/zh-tw/reference/acl/core-permissions/#event)控制。
+
+## 指令
+
+Tauri 也在 IPC 訊息之上提供類似[外部函式介面]的抽象[^1]。主要的 API `invoke` 類似瀏覽器的 `fetch` API，讓前端能呼叫 Rust 函式、傳入引數並接收資料。
+
+因為這種機制在底層使用類似 [JSON-RPC] 的通訊協定來序列化請求與回應，所有引數與回傳資料都必須能序列化為 JSON。
+
+<figure>
+
+```d2 sketch pad=50
+shape: sequence_diagram
+
+
+Frontend: {
+  label: "Webview\nFrontend"
+}
+
+Core: {
+  label: "Core\nBackend"
+}
+InvokeHandler: {
+  label: "Invoke\nHandler"
+}
+
+Frontend -> Core: "IPC Request"{style.animated: true}
+Core -> InvokeHandler: "Invoke command"{style.animated: true}
+InvokeHandler -> Core: "Serialize return"{style.animated: true}
+Core -> Frontend: "Response"{style.animated: true}
+```
+
+<figcaption>指令呼叫所涉及的 IPC 訊息。</figcaption>
+</figure>
+
+[^1]: 因為指令在底層仍然使用訊息傳遞，它們不會有真正的 FFI 介面那樣的安全陷阱。
+
+[非同步訊息傳遞]: https://en.wikipedia.org/wiki/Message_passing#Asynchronous_message_passing
+[json-rpc]: https://www.jsonrpc.org
+[外部函式介面]: https://en.wikipedia.org/wiki/Foreign_function_interface

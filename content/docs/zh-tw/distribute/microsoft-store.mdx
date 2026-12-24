@@ -1,0 +1,131 @@
+---
+title: Microsoft Store
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+Microsoft Store 是由 Microsoft 營運的 Windows 應用程式商店。
+
+本指南僅涵蓋將 Windows 應用程式直接發布至 Microsoft Store 的細節。關於 Windows 安裝程式發布選項與設定的更多資訊，請參閱 [Windows 安裝程式指南]。
+
+## 要求
+
+若要在 Microsoft Store 發布應用程式，你必須擁有 Microsoft 帳戶，並以個人或公司身分[註冊]為開發者。
+
+## 變更應用程式圖示
+
+Tauri CLI 可以產生你的應用程式所需的所有圖示，包括 Microsoft Store 圖示。使用 `tauri icon` 指令，從單一 PNG 或 SVG 來源產生應用程式圖示：
+
+<CommandTabs
+  npm="npm run tauri icon /path/to/app-icon.png"
+  yarn="yarn tauri icon /path/to/app-icon.png"
+  pnpm="pnpm tauri icon /path/to/app-icon.png"
+  deno="deno task tauri icon /path/to/app-icon.png"
+  bun="bun tauri icon /path/to/app-icon.png"
+  cargo="cargo tauri icon /path/to/app-icon.png"
+/>
+
+## 設定
+
+使用你的 Microsoft 帳戶註冊為開發者後，你需要在 [Apps and Games] 頁面註冊你的應用程式。點選 `New Product`，選擇 `EXE or MSI app`，並為你的應用程式保留一個唯一的名稱。
+
+## 建置與上傳
+
+目前 Tauri 只產生 [EXE 與 MSI][Windows 安裝程式指南] 安裝程式，因此你必須建立一個只連結到未封裝應用程式的 Microsoft Store 應用程式。在 Microsoft Store 中連結的安裝程式必須是離線的、能[處理自動更新]，並且已[簽署程式碼]。
+
+更多資訊請參閱[官方發布文件]。
+
+### 離線安裝程式
+
+透過 Microsoft Store 發布的 Windows 安裝程式必須使用[離線安裝程式] WebView2 安裝選項。
+
+若只想在為 Microsoft Store 打包時套用此安裝程式設定，你可以定義一個獨立的 Tauri 設定檔：
+
+```json title="src-tauri/tauri.microsoftstore.conf.json
+{
+  "bundle": {
+    "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller"
+      }
+    }
+  }
+}
+```
+
+接著，在為 Microsoft Store 打包你的 Tauri 應用程式時，將該設定檔與主設定檔合併：
+
+<CommandTabs
+  npm="npm run tauri build -- --no-bundle
+npm run tauri bundle -- --config src-tauri/tauri.microsoftstore.conf.json"
+  yarn="yarn tauri build --no-bundle
+yarn tauri bundle --config src-tauri/tauri.microsoftstore.conf.json"
+  pnpm="pnpm tauri build --no-bundle
+pnpm tauri bundle --config src-tauri/tauri.microsoftstore.conf.json"
+  deno="deno task tauri build --no-bundle
+deno task tauri bundle --config src-tauri/tauri.microsoftstore.conf.json"
+  bun="bun tauri build --no-bundle
+bun tauri bundle --config src-tauri/tauri.microsoftstore.conf.json"
+  cargo="cargo tauri build --no-bundle
+cargo tauri bundle --config src-tauri/tauri.microsoftstore.conf.json"
+/>
+
+當你設定 CI/CD 將應用程式上傳至 Microsoft Store，同時又為在應用程式商店以外發布的 Windows 安裝程式使用獨立設定時，這特別有用。
+
+### 靜默安裝
+
+Microsoft Store 要求 Win32 安裝程式支援靜默安裝。如果你的安裝程式無法靜默安裝，你的提交會被拒絕，並出現類似以下的錯誤：
+
+```
+10.2.9.2 Security - Package Submissions | Win32 products must install silently.
+```
+
+在 Partner Center 註冊你的安裝程式時，你必須提供[靜默安裝參數]，以便商店能以無人值守方式執行它。Tauri 的 NSIS `-setup.exe` 安裝程式可使用 `/S` 旗標靜默安裝（注意是大寫 `S`）：
+
+```
+MyApp_x64-setup.exe /S
+```
+
+在你的 Microsoft Store 產品的安裝程式參數中，將 `/S` 輸入為靜默安裝引數。如果你改為發布 MSI 安裝程式，請使用標準的 `msiexec` 旗標 `/quiet`。
+
+### 發行者
+
+你的應用程式[發行者]名稱不能與應用程式產品名稱相同。
+
+如果未設定發行者設定值，Tauri 會從你的 bundle 識別碼的第二部分推導它。由於發行者名稱不能與產品名稱相同，以下設定是無效的：
+
+```json title=tauri.conf.json "example" "Example"
+{
+  "productName": "Example",
+  "identifier": "com.example.app"
+}
+```
+
+在這種情況下，你可以另外定義[發行者]值來解決此衝突：
+
+```json title=tauri.conf.json ins={4-6}
+{
+  "productName": "Example",
+  "identifier": "com.example.app",
+  "bundle": {
+    "publisher": "Example Inc."
+  }
+}
+```
+
+### 上傳
+
+為 Microsoft Store 建置好 Windows 安裝程式後，你可以將它上傳至你選擇的發布服務，並在 Microsoft Store 網站的應用程式頁面中連結它。
+
+[Windows 安裝程式指南]: /zh-tw/distribute/windows-installer/
+[註冊]: https://learn.microsoft.com/en-us/windows/apps/get-started/sign-up
+[Apps and Games]: https://partner.microsoft.com/en-us/dashboard/apps-and-games/overview
+[處理自動更新]: /zh-tw/plugin/updater/
+[簽署程式碼]: /zh-tw/distribute/sign/windows/
+[離線安裝程式]: /zh-tw/distribute/windows-installer/#離線安裝程式
+[官方發布文件]: https://learn.microsoft.com/en-us/windows/apps/publish/
+[靜默安裝參數]: https://learn.microsoft.com/en-us/windows/uwp/publish/msiexe/provide-package-details
+[發行者]: /zh-tw/reference/config/#publisher

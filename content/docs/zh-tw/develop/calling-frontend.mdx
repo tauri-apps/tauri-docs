@@ -1,0 +1,268 @@
+---
+title: 從 Rust 呼叫前端
+i18nReady: true
+---
+
+import { Content as FrontendListen } from './_sections/frontend-listen.mdx';
+
+本文件包含如何從 Rust 程式碼與你的應用程式前端溝通的指南。
+若要了解如何從前端與 Rust 程式碼溝通，請參閱[從前端呼叫 Rust]。
+
+Tauri 應用程式的 Rust 端可以利用 Tauri 事件系統、使用通道（channel），或直接執行 JavaScript 程式碼來呼叫前端。
+
+## 事件系統
+
+Tauri 內建了一個簡單的事件系統，你可以用它在 Rust 與前端之間進行雙向溝通。
+
+事件系統是為需要串流少量資料，或需要實作多消費者多生產者模式（例如推播通知系統）的情況而設計的。
+
+事件系統並非為低延遲或高吞吐量的情況而設計。
+有關針對串流資料最佳化的實作，請參閱[通道章節](#通道)。
+
+Tauri 命令與 Tauri 事件的主要差異在於：事件沒有強型別支援，
+事件酬載（payload）一律是 JSON 字串，因此不適合較大的訊息，
+而且不支援 [capabilities] 系統來細粒度控制事件資料與通道。
+
+[AppHandle] 與 [WebviewWindow] 型別實作了事件系統的 trait [Listener] 與 [Emitter]。
+
+事件可以是全域的（傳遞給所有監聽器），也可以是特定 webview 的（只傳遞給符合指定標籤的 webview）。
+
+### 全域事件
+
+若要觸發全域事件，可以使用 [Emitter#emit] 函式：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::{AppHandle, Emitter};
+
+#[tauri::command]
+fn download(app: AppHandle, url: String) {
+  app.emit("download-started", &url).unwrap();
+  for progress in [1, 15, 50, 80, 100] {
+    app.emit("download-progress", progress).unwrap();
+  }
+  app.emit("download-finished", &url).unwrap();
+}
+```
+
+:::note
+全域事件會傳遞給**所有**監聽器
+:::
+
+### Webview 事件
+
+若要觸發事件給特定 webview 註冊的監聽器，可以使用 [Emitter#emit_to] 函式：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::{AppHandle, Emitter};
+
+#[tauri::command]
+fn login(app: AppHandle, user: String, password: String) {
+  let authenticated = user == "tauri-apps" && password == "tauri";
+  let result = if authenticated { "loggedIn" } else { "invalidCredentials" };
+  app.emit_to("login", "login-result", result).unwrap();
+}
+```
+
+也可以呼叫 [Emitter#emit_filter]，向一組 webview 觸發事件。
+在以下範例中，我們向 main 與 file-viewer webview 發出 open-file 事件：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::{AppHandle, Emitter, EventTarget};
+
+#[tauri::command]
+fn open_file(app: AppHandle, path: std::path::PathBuf) {
+  app.emit_filter("open-file", path, |target| match target {
+    EventTarget::WebviewWindow { label } => label == "main" || label == "file-viewer",
+    _ => false,
+  }).unwrap();
+}
+```
+
+:::note
+特定 webview 的事件**不會**觸發給一般的全域事件監聽器。
+若要監聽**任何**事件，必須使用 `listen_any` 函式而非 `listen`，
+這會將監聽器定義為所發出事件的全面接收者（catch-all）。
+:::
+
+### 事件酬載
+
+事件酬載可以是任何同時實作 [Clone] 的[可序列化][Serialize]型別。
+讓我們改進下載事件的範例，使用物件在每個事件中發出更多資訊：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::{AppHandle, Emitter};
+use serde::Serialize;
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadStarted<'a> {
+  url: &'a str,
+  download_id: usize,
+  content_length: usize,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadProgress {
+  download_id: usize,
+  chunk_length: usize,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadFinished {
+  download_id: usize,
+}
+
+#[tauri::command]
+fn download(app: AppHandle, url: String) {
+  let content_length = 1000;
+  let download_id = 1;
+
+  app.emit("download-started", DownloadStarted {
+    url: &url,
+    download_id,
+    content_length
+  }).unwrap();
+
+  for chunk_length in [15, 150, 35, 500, 300] {
+    app.emit("download-progress", DownloadProgress {
+      download_id,
+      chunk_length,
+    }).unwrap();
+  }
+
+  app.emit("download-finished", DownloadFinished { download_id }).unwrap();
+}
+```
+
+### 監聽事件
+
+Tauri 提供了在 webview 與 Rust 介面上監聽事件的 API。
+
+#### 在前端監聽事件
+
+<FrontendListen />
+
+## 通道
+
+事件系統旨在提供簡單的雙向溝通，並在你的應用程式中全域可用。
+其底層直接執行 JavaScript 程式碼，因此可能不適合傳送大量資料。
+
+通道的設計著重於快速並依序傳遞資料。它們在內部用於串流操作，
+例如下載進度、子處理程序輸出與 WebSocket 訊息。
+
+讓我們將下載命令範例改寫為使用通道而非事件系統：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::{AppHandle, ipc::Channel};
+use serde::Serialize;
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "event", content = "data")]
+enum DownloadEvent<'a> {
+  Started {
+    url: &'a str,
+    download_id: usize,
+    content_length: usize,
+  },
+  Progress {
+    download_id: usize,
+    chunk_length: usize,
+  },
+  Finished {
+    download_id: usize,
+  },
+}
+
+#[tauri::command]
+fn download(app: AppHandle, url: String, on_event: Channel<DownloadEvent>) {
+  let content_length = 1000;
+  let download_id = 1;
+
+  on_event.send(DownloadEvent::Started {
+    url: &url,
+    download_id,
+    content_length,
+  }).unwrap();
+
+  for chunk_length in [15, 150, 35, 500, 300] {
+    on_event.send(DownloadEvent::Progress {
+      download_id,
+      chunk_length,
+    }).unwrap();
+  }
+
+  on_event.send(DownloadEvent::Finished { download_id }).unwrap();
+}
+```
+
+呼叫下載命令時，你必須建立通道並將其作為引數提供：
+
+```ts
+import { invoke, Channel } from '@tauri-apps/api/core';
+
+type DownloadEvent =
+  | {
+      event: 'started';
+      data: {
+        url: string;
+        downloadId: number;
+        contentLength: number;
+      };
+    }
+  | {
+      event: 'progress';
+      data: {
+        downloadId: number;
+        chunkLength: number;
+      };
+    }
+  | {
+      event: 'finished';
+      data: {
+        downloadId: number;
+      };
+    };
+
+const onEvent = new Channel<DownloadEvent>();
+onEvent.onmessage = (message) => {
+  console.log(`got download event ${message.event}`);
+};
+
+await invoke('download', {
+  url: 'https://raw.githubusercontent.com/tauri-apps/tauri/dev/crates/tauri-schema-generator/schemas/config.schema.json',
+  onEvent,
+});
+```
+
+## 執行 JavaScript
+
+若要在 webview 上下文中直接執行任何 JavaScript 程式碼，可以使用 [`WebviewWindow#eval`] 函式：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::Manager;
+
+tauri::Builder::default()
+  .setup(|app| {
+    let webview = app.get_webview_window("main").unwrap();
+    webview.eval("console.log('hello from Rust')")?;
+    Ok(())
+  })
+```
+
+如果要執行的指令碼並不那麼簡單，且必須使用來自 Rust 物件的輸入，我們建議使用 [serialize-to-javascript] crate。
+
+[`WebviewWindow#eval`]: https://docs.rs/tauri/2.0.0/tauri/webview/struct.WebviewWindow.html#method.eval
+[serialize-to-javascript]: https://docs.rs/serialize-to-javascript/latest/serialize_to_javascript/
+[AppHandle]: https://docs.rs/tauri/2.0.0/tauri/struct.AppHandle.html
+[WebviewWindow]: https://docs.rs/tauri/2.0.0/tauri/webview/struct.WebviewWindow.html
+[Listener]: https://docs.rs/tauri/2.0.0/tauri/trait.Listener.html
+[Emitter]: https://docs.rs/tauri/2.0.0/tauri/trait.Emitter.html
+[Emitter#emit]: https://docs.rs/tauri/2.0.0/tauri/trait.Emitter.html#tymethod.emit
+[Emitter#emit_to]: https://docs.rs/tauri/2.0.0/tauri/trait.Emitter.html#tymethod.emit_to
+[Emitter#emit_filter]: https://docs.rs/tauri/2.0.0/tauri/trait.Emitter.html#tymethod.emit_filter
+[Clone]: https://doc.rust-lang.org/std/clone/trait.Clone.html
+[Serialize]: https://serde.rs/impl-serialize.html
+[從前端呼叫 Rust]: /zh-tw/develop/calling-rust/
+[capabilities]: /zh-tw/security/capabilities/

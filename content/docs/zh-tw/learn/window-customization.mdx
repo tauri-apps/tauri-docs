@@ -1,0 +1,314 @@
+---
+title: 視窗自訂
+sidebar:
+  order: 1
+tableOfContents:
+  maxHeadingLevel: 4
+i18nReady: true
+---
+
+import { Icon } from '@astrojs/starlight/components';
+
+Tauri 提供許多選項來自訂應用程式視窗的外觀與體驗。你可以建立自訂標題列、使用透明視窗、強制大小限制等。
+
+## 設定
+
+有三種方式可以變更視窗設定：
+
+- <Icon name="external" class="inline-icon" /> [透過
+  tauri.conf.json](/zh-tw/reference/config/#windowconfig)
+- <Icon name="external" class="inline-icon" /> [透過 JavaScript
+  API](/zh-tw/reference/javascript/api/namespacewindow/#window)
+- <Icon name="external" class="inline-icon" /> [透過 Rust 中的 Window](https://docs.rs/tauri/2.0.0/tauri/window/struct.Window.html)
+
+## 使用方式
+
+- [建立自訂標題列](#建立自訂標題列)
+- [（macOS）透明標題列與自訂視窗背景顏色](#macos透明標題列與自訂視窗背景顏色)
+
+### 建立自訂標題列
+
+這些視窗功能的常見用途是建立自訂標題列。本簡短教學將引導你完成該流程。
+
+:::note
+對於 macOS，使用自訂標題列也會失去系統提供的某些功能，例如[移動或對齊視窗](https://support.apple.com/guide/mac-help/work-with-app-windows-mchlp2469/mac)。另一種自訂標題列但保留原生功能的方法是讓標題列透明並設定視窗背景顏色。請見使用方式[（macOS）透明標題列與自訂視窗背景顏色](#macos透明標題列與自訂視窗背景顏色)。
+:::
+
+#### tauri.conf.json
+
+在你的 `tauri.conf.json` 中將 `decorations` 設定為 `false`：
+
+```json title="tauri.conf.json" {4}
+"app": {
+	"windows": [
+		{
+			"decorations": false
+		}
+	]
+}
+```
+
+#### 權限
+
+在 capability 檔案中加入視窗權限。
+
+預設情況下，所有外掛指令都被封鎖，無法存取。你必須在 `capabilities` 設定中定義權限清單。
+
+更多資訊請見 [Capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={7-11}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:default",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging"
+  ]
+}
+```
+
+| 權限                                         | 說明                                                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `core:window:default`                        | 外掛的預設權限。這包括 `core:window:allow-internal-toggle-maximize`。                           |
+| `core:window:allow-close`                    | 在沒有任何預先設定範圍的情況下啟用 close 指令。                                                  |
+| `core:window:allow-minimize`                 | 在沒有任何預先設定範圍的情況下啟用 minimize 指令。                                               |
+| `core:window:allow-start-dragging`           | 在沒有任何預先設定範圍的情況下啟用 start_dragging 指令。                                         |
+| `core:window:allow-toggle-maximize`          | 在沒有任何預先設定範圍的情況下啟用 toggle_maximize 指令。                                        |
+| `core:window:allow-internal-toggle-maximize` | 在沒有任何預先設定範圍的情況下啟用 internal_toggle_maximize 指令。                               |
+
+#### CSS
+
+加入此 CSS 範例，使其保持在螢幕頂部並為按鈕設定樣式：
+
+```css
+.titlebar {
+  height: 30px;
+  background: #329ea3;
+  user-select: none;
+  display: grid;
+  grid-template-columns: auto max-content;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.titlebar > .controls {
+  display: flex;
+}
+.titlebar button {
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 30px;
+  background-color: transparent;
+}
+.titlebar button:hover {
+  background: #5bbec3;
+}
+```
+
+#### HTML
+
+將此放在 `<body>` 標籤的頂部：
+
+```html
+<div class="titlebar">
+  <div data-tauri-drag-region></div>
+  <div class="controls">
+    <button id="titlebar-minimize" title="minimize">
+      <!-- https://api.iconify.design/mdi:window-minimize.svg -->
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+      >
+        <path fill="currentColor" d="M19 13H5v-2h14z" />
+      </svg>
+    </button>
+    <button id="titlebar-maximize" title="maximize">
+      <!-- https://api.iconify.design/mdi:window-maximize.svg -->
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+      >
+        <path fill="currentColor" d="M4 4h16v16H4zm2 4v10h12V8z" />
+      </svg>
+    </button>
+    <button id="titlebar-close" title="close">
+      <!-- https://api.iconify.design/mdi:close.svg -->
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+      >
+        <path
+          fill="currentColor"
+          d="M13.46 12L19 17.54V19h-1.46L12 13.46L6.46 19H5v-1.46L10.54 12L5 6.46V5h1.46L12 10.54L17.54 5H19v1.46z"
+        />
+      </svg>
+    </button>
+  </div>
+</div>
+```
+
+請注意，你可能需要將其餘內容下移，以免標題列覆蓋它。
+
+:::tip
+
+在 Windows 上，如果你只想要不需要自訂互動的標題列，你可以使用
+
+```css
+*[data-tauri-drag-region] {
+  app-region: drag;
+}
+```
+
+讓標題列能與觸控與觸控筆輸入配合運作
+
+:::
+
+#### JavaScript
+
+使用此程式碼片段讓按鈕運作：
+
+```javascript
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+// when using `"withGlobalTauri": true`, you may use
+// const { getCurrentWindow } = window.__TAURI__.window;
+
+const appWindow = getCurrentWindow();
+
+document
+  .getElementById('titlebar-minimize')
+  ?.addEventListener('click', () => appWindow.minimize());
+document
+  .getElementById('titlebar-maximize')
+  ?.addEventListener('click', () => appWindow.toggleMaximize());
+document
+  .getElementById('titlebar-close')
+  ?.addEventListener('click', () => appWindow.close());
+```
+
+請注意，如果你使用以 Rust 為基礎的前端，你可以將上述程式碼複製到 `index.html` 檔案中的 `<script>` 元素。
+
+:::note
+`data-tauri-drag-region` 只會在直接套用它的元素上運作。如果你想讓拖曳行為也套用到子元素，你需要將它逐一加入每個子元素。
+
+保留此行為是為了讓按鈕與輸入欄位等互動元素能正常運作。
+:::
+
+### 手動實作 `data-tauri-drag-region`
+
+對於你自訂拖曳行為的使用情境，你可以使用 `window.startDragging` 手動加入事件監聽器，而不是使用 `data-tauri-drag-region`。
+
+#### HTML
+
+從上一節的程式碼中，我們移除 `data-tauri-drag-region` 並加入 `id`：
+
+```html del={1} ins={2}
+<div data-tauri-drag-region class="titlebar">
+  <div id="titlebar" class="titlebar">
+    <!-- ... -->
+  </div>
+</div>
+```
+
+#### Javascript
+
+將事件監聽器加入標題列元素：
+
+```js {2-9}
+import { getCurrentWindow } from '@tauri-apps/api/window';
+const appWindow = getCurrentWindow();
+// ---cut---
+// ...
+document.getElementById('titlebar')?.addEventListener('mousedown', (e) => {
+  if (e.buttons === 1) {
+    // Primary (left) button
+    e.detail === 2
+      ? appWindow.toggleMaximize() // Maximize on double click
+      : appWindow.startDragging(); // Else start dragging
+  }
+});
+```
+
+### （macOS）透明標題列與自訂視窗背景顏色
+
+我們將建立主視窗，並從 Rust 端變更其背景顏色。
+
+從 `tauri.conf.json` 檔案中移除主視窗：
+
+    ```json title="tauri.conf.json" del={3-7}
+    "app": {
+    	"windows": [
+    		{
+    			"title": "Transparent Titlebar Window",
+    			"width": 800,
+    			"height": 600
+    		}
+    	],
+    }
+    ```
+
+將 `objc2-app-kit` crate 加入相依項目，以便我們能使用它呼叫 macOS 原生 API：
+
+    ```toml title="src-tauri/Cargo.toml"
+    [target."cfg(target_os = \"macos\")".dependencies]
+    objc2-app-kit = { version = "0.3.2", features = ["NSColor", "NSWindow", "objc2-core-foundation"] }
+    ```
+
+建立主視窗並變更其背景顏色：
+
+    ```rust title="src-tauri/src/lib.rs"
+    use tauri::{TitleBarStyle, WebviewUrl, WebviewWindowBuilder};
+
+    pub fn run() {
+    	tauri::Builder::default()
+    		.setup(|app| {
+    			let win_builder =
+    				WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+    					.title("Transparent Titlebar Window")
+    					.inner_size(800.0, 600.0);
+
+    			// set transparent title bar only when building for macOS
+    			#[cfg(target_os = "macos")]
+    			let win_builder = win_builder.title_bar_style(TitleBarStyle::Transparent);
+
+    			let window = win_builder.build().unwrap();
+
+    			// set background color only when building for macOS
+    			#[cfg(target_os = "macos")]
+    			{
+    				use objc2_app_kit::{NSColor, NSWindow};
+
+    				let ns_window_ptr = window.ns_window().unwrap() as *mut NSWindow;
+    				let ns_window = unsafe { &*ns_window_ptr };
+    				let bg_color = NSColor::colorWithRed_green_blue_alpha(
+    					50.0 / 255.0,
+    					158.0 / 255.0,
+    					163.5 / 255.0,
+    					1.0,
+    				);
+    				ns_window.setBackgroundColor(Some(&bg_color));
+    			}
+
+    			Ok(())
+    		})
+    		.run(tauri::generate_context!())
+    		.expect("error while running tauri application");
+    }
+    ```

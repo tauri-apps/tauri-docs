@@ -1,0 +1,76 @@
+---
+title: 內容安全性政策（CSP）
+sidebar:
+  order: 6
+i18nReady: true
+---
+
+Tauri 會限制你的 HTML 頁面的[內容安全性政策]（Content Security Policy，CSP）。
+這可以用來減少或防止常見的網頁漏洞的影響，
+例如跨站指令碼攻擊（XSS）。
+
+本機指令碼會被雜湊，樣式與外部指令碼則使用加密 nonce 引用，
+以防止未經允許的內容被載入。
+
+:::caution
+避免載入遠端內容，例如透過 CDN 提供的指令碼，因為它們會引入攻擊途徑。
+一般而言，任何不受信任的檔案都可能引入新的、細微的攻擊途徑。
+:::
+
+CSP 保護只有在 Tauri 設定檔案中設定時才會啟用。
+你應該盡可能將它限制得嚴格，只允許 webview 載入
+來自你信任（最好是你自己擁有）的主機的資源。
+在編譯階段，Tauri 會自動將它的 nonce 與雜湊附加到
+封裝的程式碼與資源的相關 CSP 屬性上，所以你只需要處理
+你的應用程式獨有的部分。
+
+:::caution
+
+避免在 `script-src` 中允許 `data:` 與 `blob:` 架構 URL，例如 `script-src data: blob: ...`，
+這將允許攻擊者繞過我們注入的 nonce 與雜湊所提供的保護。
+例如，當 CSP 看起來像 `script-src data: blob: 'nonce-rAnd0m';` 時，以下內容將會執行：
+
+```html
+<script src="data:text/javascript,alert(document.cookie)"></script>
+<script src="blob:https://app.localhost/abc-123"></script>
+```
+
+:::
+
+這是取自 Tauri 的 [`api`](https://github.com/tauri-apps/tauri/blob/cb5c75809fd0000f562358a666f522aa08a7cfc3/examples/api/src-tauri/tauri.conf.json#L23-L30)
+範例的 CSP 設定範例，但每位應用程式開發者都需要
+根據自己的應用程式需求進行調整。
+
+```json title="tauri/examples/api/src-tauri/tauri.conf.json"
+"csp": {
+  "default-src": "'self' customprotocol: asset:",
+  "connect-src": "ipc: http://ipc.localhost",
+  "font-src": ["https://fonts.gstatic.com"],
+  "img-src": "'self' asset: http://asset.localhost blob: data:",
+  "style-src": "'unsafe-inline' 'self' https://fonts.googleapis.com"
+}
+```
+
+:::caution
+Tauri 會將 nonce 與雜湊加入 `style-src` 與 `script-src`。
+當指令列出 nonce 或雜湊時，瀏覽器會[忽略其中的 `'unsafe-inline'`](https://w3c.github.io/webappsec-csp/#allow-all-inline)，
+所以上例中的 `'unsafe-inline'` 不再有任何作用，`script-src` 中的也一樣。
+你的應用程式或其函式庫在執行階段加入的樣式與指令碼，例如新的 `<style>` 或內嵌的 `<script>` 元素，隨後會被阻擋。
+這通常只會在建置後的應用程式中出現（[tauri#3427](https://github.com/tauri-apps/tauri/issues/3427)）。
+
+如果你需要 `'unsafe-inline'`，請將 [`dangerousDisableAssetCspModification`](/zh-tw/reference/config/#dangerousdisableassetcspmodification)
+設定為 Tauri 應保持原樣的指令：`["style-src"]`、`["script-src"]`，或兩者。
+Tauri 仍會將它的 nonce 與雜湊加入你未列出的任何指令。
+:::
+
+:::tip
+當使用 Rust 開發前端，或你的前端以其他方式使用 WebAssembly 時，請記得
+將 `'wasm-unsafe-eval'` 包含為 `script-src`。
+:::
+
+關於此保護的更多資訊，請參閱 [`script-src`]、[`style-src`] 與 [CSP Sources]。
+
+[內容安全性政策]: https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
+[`script-src`]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/script-src
+[`style-src`]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/style-src
+[csp sources]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/Sources#sources

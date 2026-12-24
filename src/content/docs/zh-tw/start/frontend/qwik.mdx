@@ -1,0 +1,142 @@
+---
+title: Qwik
+i18nReady: true
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+---
+
+import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+本指南將帶你使用 Qwik Web 框架建立你的 Tauri 應用程式。請至 https://qwik.dev 了解更多關於 Qwik 的資訊。
+
+## 檢查清單
+
+- 使用 [SSG](https://qwik.dev/docs/guides/static-site-generation/)。Tauri 不支援以伺服器為基礎的解決方案。
+- 在 `tauri.conf.json` 中將 `dist/` 用作 `frontendDist`。
+
+## 設定範例
+
+<Steps>
+
+1.  ##### 建立新的 Qwik 應用程式
+
+    <CommandTabs
+      npm={`npm create qwik@latest
+    cd <PROJECT>`}
+      yarn={`yarn create qwik@latest
+    cd <PROJECT>`}
+      pnpm={`pnpm create qwik@latest
+    cd <PROJECT>`}
+      deno={`deno run -A npm:create-qwik@latest
+    cd <PROJECT>`}
+    />
+
+1.  ##### 安裝 `static adapter`
+
+    <CommandTabs
+      npm="npm run qwik add static"
+      yarn="yarn qwik add static"
+      pnpm="pnpm qwik add static"
+      deno="deno task qwik add static"
+    />
+
+1.  ##### 將 Tauri CLI 加入你的專案
+
+    <CommandTabs
+      npm="npm install -D @tauri-apps/cli@latest"
+      yarn="yarn add -D @tauri-apps/cli@latest"
+      pnpm="pnpm add -D @tauri-apps/cli@latest"
+      deno="deno add -D npm:@tauri-apps/cli@latest"
+    />
+
+1.  ##### 初始化新的 Tauri 專案
+
+    <CommandTabs
+      npm="npm run tauri init"
+      yarn="yarn tauri init"
+      pnpm="pnpm tauri init"
+      deno="deno task tauri init"
+    />
+
+1.  ##### Tauri 設定
+
+    <Tabs>
+
+    <TabItem label="npm">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist",
+        "beforeDevCommand": "npm run dev",
+        "beforeBuildCommand": "npm run build"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    <TabItem label="yarn">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist",
+        "beforeDevCommand": "yarn dev",
+        "beforeBuildCommand": "yarn build"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    <TabItem label="pnpm">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist",
+        "beforeDevCommand": "pnpm dev",
+        "beforeBuildCommand": "pnpm build"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    <TabItem label="deno">
+
+    ```json
+    // tauri.conf.json
+    {
+      "build": {
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist",
+        "beforeDevCommand": "deno task dev",
+        "beforeBuildCommand": "deno task build"
+      }
+    }
+    ```
+
+    </TabItem>
+
+    </Tabs>
+
+1.  ##### 啟動你的 `tauri` 應用程式
+
+    <CommandTabs
+      npm="npm run tauri dev"
+      yarn="yarn tauri dev"
+      pnpm="pnpm tauri dev"
+      deno="deno task tauri dev"
+    />
+
+</Steps>

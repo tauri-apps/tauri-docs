@@ -1,0 +1,152 @@
+---
+title: 除錯
+sidebar:
+  label: 總覽
+  order: 10
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+Tauri 有許多環節環環相扣，你可能會遇到需要除錯的問題。錯誤詳情會印在許多地方，而 Tauri 也內建了一些工具，讓除錯過程更直接明瞭。
+
+## 僅供開發使用的程式碼
+
+除錯工具箱中最實用的工具之一，就是能在程式碼中加入除錯敘述。然而，你通常不希望這些敘述出現在正式版中，這時能檢查目前是否處於開發模式就非常方便。
+
+### 在 Rust 中
+
+```rs frame=none
+fn main() {
+  // Whether the current instance was started with `tauri dev` or not.
+  #[cfg(dev)]
+  {
+    // `tauri dev` only code
+  }
+  if cfg!(dev) {
+    // `tauri dev` only code
+  } else {
+    // `tauri build` only code
+  }
+  let is_dev: bool = tauri::is_dev();
+
+  // Whether debug assertions are enabled or not. This is true for `tauri dev` and `tauri build --debug`.
+  #[cfg(debug_assertions)]
+  {
+    // Debug only code
+  }
+  if cfg!(debug_assertions) {
+    // Debug only code
+  } else {
+    // Production only code
+  }
+}
+```
+
+{/* TODO: js version */}
+
+## Rust 主控台
+
+尋找錯誤的第一個地方是 Rust 主控台，也就是你執行例如 `tauri dev` 的終端機。你可以使用以下程式碼，從 Rust 檔案中將內容印到該主控台：
+
+```rust frame=none
+# let msg = "hello";
+println!("Message from Rust: {}", msg);
+```
+
+有時候你的 Rust 程式碼可能會出錯，而 Rust 編譯器可以提供許多資訊。舉例來說，如果 `tauri dev` 當機，你可以在 Linux 和 macOS 上像這樣重新執行：
+
+```shell frame=none
+RUST_BACKTRACE=1 tauri dev
+```
+
+或在 Windows（PowerShell）上像這樣執行：
+
+```powershell frame=none
+$env:RUST_BACKTRACE=1
+tauri dev
+```
+
+這個指令會提供你詳細的堆疊追蹤。一般而言，Rust 編譯器會提供關於問題的詳細資訊來協助你，例如：
+
+```bash frame=none
+error[E0425]: cannot find value `sun` in this scope
+  --> src/main.rs:11:5
+   |
+11 |     sun += i.to_string().parse::<u64>().unwrap();
+   |     ^^^ help: a local variable with a similar name exists: `sum`
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0425`.
+```
+
+## WebView 主控台
+
+在 WebView 中按右鍵，然後選擇 `Inspect Element`（檢查元素）。這會開啟一個網頁檢查器，類似你熟悉的 Chrome 或 Firefox 開發者工具。
+你也可以在 Linux 和 Windows 上使用 `Ctrl + Shift + i` 快捷鍵，在 macOS 上使用 `Command + Option + i` 來開啟檢查器。
+
+檢查器會因平台而異：在 Linux 上呈現 webkit2gtk WebInspector，在 macOS 上是 Safari 的檢查器，在 Windows 上則是 Microsoft Edge DevTools。
+
+### 以程式方式開啟 Devtools
+
+你可以使用 [`WebviewWindow::open_devtools`] 和 [`WebviewWindow::close_devtools`] 函式來控制檢查器視窗的可見性：
+
+```rust
+# use tauri::Manager;
+tauri::Builder::default()
+  .setup(|app| {
+    #[cfg(debug_assertions)] // only include this code on debug builds
+    {
+      let window = app.get_webview_window("main").unwrap();
+      window.open_devtools();
+      window.close_devtools();
+    }
+    Ok(())
+  });
+```
+
+### 在正式版中使用檢查器
+
+預設情況下，檢查器只會在開發版和除錯版中啟用，除非你透過 Cargo 功能（feature）啟用它。
+
+#### 建立除錯版
+
+若要建立除錯版，請執行 `tauri build --debug` 指令。
+
+<CommandTabs
+  npm="npm run tauri build -- --debug"
+  yarn="yarn tauri build --debug"
+  pnpm="pnpm tauri build --debug"
+  deno="deno task tauri build --debug"
+  bun="bun tauri build --debug"
+  cargo="cargo tauri build --debug"
+/>
+
+與一般的建置和開發流程一樣，第一次執行這個指令時建置需要一些時間，但之後的執行會快得多。
+最終封裝好的應用程式會啟用開發主控台，並放置在 `src-tauri/target/debug/bundle` 中。
+
+你也可以從終端機執行已建置的應用程式，藉此取得 Rust 編譯器的提示（若有錯誤）或你的 `println` 訊息。瀏覽到檔案 `src-tauri/target/(release|debug)/[app name]`，直接在主控台中執行它，或在檔案系統中按兩下執行檔本身（注意：使用這種方法時，主控台會在發生錯誤時關閉）。
+
+##### 啟用 Devtools 功能
+
+:::danger
+
+devtools API 在 macOS 上是私有 API。在 macOS 上使用私有 API 會導致你的應用程式無法被 App Store 接受。
+
+:::
+
+若要在**正式版**中啟用 devtools，你必須在 `src-tauri/Cargo.toml` 檔案中啟用 `devtools` Cargo 功能：
+
+```toml
+[dependencies]
+tauri = { version = "...", features = ["...", "devtools"] }
+```
+
+## 除錯核心程序
+
+核心程序由 Rust 驅動，因此你可以使用 GDB 或 LLDB 來除錯它。你可以依照[在 VS Code 中除錯]指南，了解如何使用 LLDB VS Code 擴充功能來除錯 Tauri 應用程式的核心程序。
+
+[在 VS Code 中除錯]: /zh-tw/develop/debug/vscode/
+[`WebviewWindow::open_devtools`]: https://docs.rs/tauri/2.0.0/tauri/webview/struct.WebviewWindow.html#method.open_devtools
+[`WebviewWindow::close_devtools`]: https://docs.rs/tauri/2.0.0/tauri/webview/struct.WebviewWindow.html#method.close_devtools

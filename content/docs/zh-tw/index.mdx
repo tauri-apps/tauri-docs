@@ -1,0 +1,60 @@
+---
+title: Tauri 2.0
+description: 跨平台應用程式建置工具包
+i18nReady: true
+editUrl: false
+lastUpdated: false
+template: splash
+tableOfContents: false
+prev: false
+next: false
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import Cta from '@fragments/cta.mdx';
+import Hero from '@components/Hero.astro';
+import SponsorList from '@components/sponsors/SponsorList.astro';
+import 'src/styles/home.css';
+
+<Hero
+  tagline="建立小巧、快速、安全、跨平台的應用程式"
+  getStarted="開始使用"
+  v1Docs="Tauri 1.0 文件"
+/>
+
+<div>
+  <Card title="建立專案" icon="rocket">
+    <Cta />
+  </Card>
+</div>
+
+<CardGrid>
+  <a href="/zh-tw/start/frontend/" className="card-link card-frontend not-content">
+    <Card title="不綁定前端框架" icon="rocket">
+      把你現有的網頁技術堆疊帶進 Tauri，或用它展開下一個夢想專案。
+      Tauri 支援任何前端框架，你不必更換現有的技術堆疊。
+    </Card>
+  </a>
+
+<a href="/zh-tw/distribute/" className="card-link card-platform not-content">
+  <Card title="跨平台" icon="rocket">
+    只需一套程式碼，即可為 Linux、macOS、Windows、Android 和 iOS
+    建置你的應用程式。用 JavaScript 撰寫前端，用 Rust 撰寫應用程式邏輯，並透過
+    Swift 和 Kotlin 與系統深度整合。
+  </Card>
+</a>
+
+<a href="/zh-tw/security/" className="card-link card-security not-content">
+  <Card title="最高安全性" icon="rocket">
+    這是 Tauri 團隊的首要優先事項，也是驅動我們最重要的創新的動力。
+  </Card>
+</a>
+
+  <a href="/zh-tw/concept/size/" className="card-link card-size not-content">
+    <Card title="極小體積" icon="rocket">
+      透過使用作業系統原生的網頁渲染引擎，Tauri 應用程式的體積最小可達 600 KB。
+    </Card>
+  </a>
+</CardGrid>
+
+<SponsorList />

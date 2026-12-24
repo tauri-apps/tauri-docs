@@ -1,0 +1,132 @@
+---
+title: DMG
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+import { Image } from 'astro:assets';
+import StandardDmgLight from '@assets/distribute/dmg/standard-dmg-light.png';
+import StandardDmgDark from '@assets/distribute/dmg/standard-dmg-dark.png';
+
+DMG（Apple 磁碟映像檔）格式是一種常見的 macOS 安裝檔案，它將你的 [App Bundle][App Bundle 發布指南] 包裝在一個友善的安裝視窗中。
+
+安裝視窗包含你的應用程式圖示與「應用程式」資料夾圖示，使用者應將應用程式圖示拖曳到「應用程式」資料夾圖示上以完成安裝。這是在 App Store 以外發布的 macOS 應用程式最常見的安裝方式。
+
+本指南僅涵蓋使用 DMG 格式在 App Store 以外發布應用程式的細節。關於 macOS 發布選項與設定的更多資訊，請參閱 [App Bundle 發布指南]。若要在 App Store 發布你的 macOS 應用程式，請參閱 [App Store 發布指南]。
+
+若要為你的應用程式建立 Apple 磁碟映像檔，你可以使用 Tauri CLI，在 Mac 電腦上執行 `tauri build` 指令：
+
+<CommandTabs
+  npm="npm run tauri build -- --bundles dmg"
+  yarn="yarn tauri build --bundles dmg"
+  pnpm="pnpm tauri build --bundles dmg"
+  deno="deno task tauri build --bundles dmg"
+  bun="bun tauri build --bundles dmg"
+  cargo="cargo tauri build --bundles dmg"
+/>
+
+<Image
+  class="dark:sl-hidden"
+  src={StandardDmgLight}
+  alt="標準 DMG 視窗"
+/>
+<Image
+  class="light:sl-hidden"
+  src={StandardDmgDark}
+  alt="標準 DMG 視窗"
+/>
+
+:::note
+
+macOS 與 Linux 上的 GUI 應用程式不會繼承 shell dotfiles（`.bashrc`、`.bash_profile`、`.zshrc` 等）中的 `$PATH`。請參閱 Tauri 的 [fix-path-env-rs](https://github.com/tauri-apps/fix-path-env-rs) crate 以解決此問題。
+
+:::
+
+## 視窗背景
+
+你可以使用 [`tauri.conf.json > bundle > macOS > dmg > background`] 設定選項，為 DMG 安裝視窗設定自訂背景圖片：
+
+```json title="tauri.conf.json" ins={4-6}
+{
+  "bundle": {
+    "macOS": {
+      "dmg": {
+        "background": "./images/"
+      }
+    }
+  }
+}
+```
+
+例如，你的 DMG 背景圖片可以包含一個箭頭，指示使用者必須將應用程式圖示拖曳到「應用程式」資料夾。
+
+## 視窗大小與位置
+
+預設視窗大小為 660x400。如果你需要不同的大小以配合自訂背景圖片，請設定 [`tauri.conf.json > bundle > macOS > dmg > windowSize`] 設定：
+
+```json title="tauri.conf.json" ins={5-8}
+{
+  "bundle": {
+    "macOS": {
+      "dmg": {
+        "windowSize": {
+          "width": 800,
+          "height": 600
+        }
+      }
+    }
+  }
+}
+```
+
+此外，你可以透過 [`tauri.conf.json > bundle > macOS > dmg > windowPosition`] 設定視窗的初始位置：
+
+```json title="tauri.conf.json" ins={5-8}
+{
+  "bundle": {
+    "macOS": {
+      "dmg": {
+        "windowPosition": {
+          "x": 400,
+          "y": 400
+        }
+      }
+    }
+  }
+}
+```
+
+## 圖示位置
+
+你可以分別使用 [appPosition] 與 [applicationFolderPosition] 設定值，變更應用程式與「應用程式」資料夾圖示的位置：
+
+```json title="tauri.conf.json" ins={5-12}
+{
+  "bundle": {
+    "macOS": {
+      "dmg": {
+        "appPosition": {
+          "x": 180,
+          "y": 220
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 220
+        }
+      }
+    }
+  }
+}
+```
+
+:::caution
+由於一個已知問題，在 CI/CD 平台上建立 DMG 時，圖示大小與位置不會被套用。更多資訊請參閱 [tauri-apps/tauri#1731]。
+:::
+
+[App Bundle 發布指南]: /zh-tw/distribute/macos-application-bundle/
+[App Store 發布指南]: /zh-tw/distribute/app-store/
+[appPosition]: /zh-tw/reference/config/#appposition
+[applicationFolderPosition]: /zh-tw/reference/config/#applicationfolderposition
+[tauri-apps/tauri#1731]: https://github.com/tauri-apps/tauri/issues/1731

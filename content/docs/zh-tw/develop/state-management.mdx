@@ -1,0 +1,211 @@
+---
+title: 狀態管理
+i18nReady: true
+---
+
+在 Tauri 應用程式中，你經常需要追蹤應用程式的目前狀態，或管理與其相關事物的生命週期。Tauri 提供了一種簡單的方式，使用 [`Manager`] API 管理你的應用程式狀態，並在呼叫指令時讀取它。
+
+以下是一個簡單的範例：
+
+```rust
+use tauri::{Builder, Manager};
+
+struct AppData {
+  welcome_message: &'static str,
+}
+
+fn main() {
+  Builder::default()
+    .setup(|app| {
+      app.manage(AppData {
+        welcome_message: "Welcome to Tauri!",
+      });
+      Ok(())
+    })
+    .run(tauri::generate_context!())
+    .unwrap();
+}
+```
+
+之後，你可以使用任何實作了 [`Manager`] trait 的型別存取你的狀態，例如 [`App`] 執行個體：
+
+```rust
+# use tauri::Manager;
+# struct AppData {
+#   welcome_message: &'static str,
+# }
+# let app: &mut tauri::App = todo!();
+let data = app.state::<AppData>();
+```
+
+如需更多資訊，包括在指令中存取狀態，請參閱[存取狀態](#存取狀態)一節。
+
+## 可變性
+
+在 Rust 中，你無法直接修改在多個執行緒之間共用的值，或是所有權透過共用指標（例如 [`Arc`]，或 Tauri 的 [`State`]）控制的值。這樣做可能會導致資料競爭（例如，兩次寫入同時發生）。
+
+為了解決這個問題，你可以使用一種稱為[內部可變性](https://doc.rust-lang.org/book/ch15-05-interior-mutability.html)的概念。例如，可以使用標準函式庫的 [`Mutex`] 來包裝你的狀態。這讓你可以在需要修改值時將其鎖定，並在完成後解除鎖定。
+
+```rust
+use std::sync::Mutex;
+
+use tauri::{Builder, Manager};
+
+#[derive(Default)]
+struct AppState {
+  counter: u32,
+}
+
+fn main() {
+  Builder::default()
+    .setup(|app| {
+      app.manage(Mutex::new(AppState::default()));
+      Ok(())
+    })
+    .run(tauri::generate_context!())
+    .unwrap();
+}
+```
+
+現在可以透過鎖定 mutex 來修改狀態：
+
+```rust
+# use std::sync::Mutex;
+# use tauri::Manager;
+# #[derive(Default)]
+# struct AppState {
+#   counter: u32,
+# }
+# let app: &mut tauri::App = todo!();
+let state = app.state::<Mutex<AppState>>();
+
+// Lock the mutex to get mutable access:
+let mut state = state.lock().unwrap();
+
+// Modify the state:
+state.counter += 1;
+```
+
+在作用域結束時，或當 `MutexGuard` 以其他方式被 drop 時，mutex 會自動解除鎖定，讓你應用程式的其他部分可以存取並修改其中的資料。
+
+### 何時使用非同步 mutex
+
+引用 [Tokio 文件](https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html#which-kind-of-mutex-should-you-use)的說法，通常使用標準函式庫的 [`Mutex`] 而非 Tokio 提供的非同步 mutex 就已經足夠：
+
+> 與普遍的看法相反，在非同步程式碼中使用標準函式庫的一般 Mutex 是可以的，而且通常是更受偏好的做法……非同步 mutex 的主要使用案例是為 IO 資源（例如資料庫連線）提供共用的可變存取。
+
+仔細閱讀連結的文件，以瞭解兩者之間的取捨，會是個好主意。你_確實_需要非同步 mutex 的一個原因是，你需要在 await 點之間持有 `MutexGuard`。
+
+### 你需要 `Arc` 嗎？
+
+在 Rust 中，常見使用 [`Arc`] 在多個執行緒之間共用值的所有權（通常與 [`Mutex`] 搭配，形式為 `Arc<Mutex<T>>`）。然而，對於儲存在 [`State`] 中的事物，你不需要使用 [`Arc`]，因為 Tauri 會為你處理這件事。
+
+如果 `State` 的生命週期要求阻止你將狀態移入新的執行緒，你可以改為將 `AppHandle` 移入執行緒，然後如以下「[使用 Manager trait 存取狀態](#使用-manager-trait-存取狀態)」一節所示擷取你的狀態。`AppHandle` 是刻意設計為複製成本低廉，以因應這類使用案例。
+
+## 存取狀態
+
+### 在指令中存取狀態
+
+```rust
+# use std::sync::Mutex;
+# use tauri::State;
+# struct AppState {
+#   counter: u32,
+# }
+#[tauri::command]
+fn increase_counter(state: State<'_, Mutex<AppState>>) -> u32 {
+  let mut state = state.lock().unwrap();
+  state.counter += 1;
+  state.counter
+}
+```
+
+如需關於指令的更多資訊，請參閱[從前端呼叫 Rust](/zh-tw/develop/calling-rust/)。
+
+#### 非同步指令
+
+如果你正在使用 `async` 指令，並想使用 Tokio 的非同步 [`Mutex`](https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html)，你可以以相同的方式設定它，並像這樣存取狀態：
+
+```rust
+# use tauri::State;
+# use tokio::sync::Mutex;
+# struct AppState {
+#   counter: u32,
+# }
+#[tauri::command]
+async fn increase_counter(state: State<'_, Mutex<AppState>>) -> Result<u32, ()> {
+  let mut state = state.lock().await;
+  state.counter += 1;
+  Ok(state.counter)
+}
+```
+
+請注意，這裡的傳回型別必須是 [`Result`]，因為這個非同步指令接受一個借用的引數（`State<'_, T>`）。只有擁有型引數的非同步指令可以直接傳回值。如需詳細資訊，請參閱[非同步指令](/zh-tw/develop/calling-rust/#非同步命令)。
+
+### 使用 [`Manager`] trait 存取狀態
+
+有時候你可能需要在指令之外存取狀態，例如在不同的執行緒中，或在 `on_window_event` 這樣的事件處理常式中。在這種情況下，你可以使用實作了 [`Manager`] trait 的型別（例如 `AppHandle`）的 `state()` 方法來取得狀態：
+
+```rust
+use std::sync::Mutex;
+use tauri::{Builder, Window, WindowEvent, Manager};
+
+#[derive(Default)]
+struct AppState {
+  counter: u32,
+}
+
+// In an event handler:
+fn on_window_event(window: &Window, _event: &WindowEvent) {
+    // Get a handle to the app so we can get the global state.
+    let app_handle = window.app_handle();
+    let state = app_handle.state::<Mutex<AppState>>();
+
+    // Lock the mutex to mutably access the state.
+    let mut state = state.lock().unwrap();
+    state.counter += 1;
+}
+
+fn main() {
+  Builder::default()
+    .setup(|app| {
+      app.manage(Mutex::new(AppState::default()));
+      Ok(())
+    })
+    .on_window_event(on_window_event)
+    .run(tauri::generate_context!())
+    .unwrap();
+}
+```
+
+當你無法依賴指令注入時，這個方法很有用。例如，如果你需要將狀態移入一個執行緒，而使用 `AppHandle` 更容易；或者如果你不在指令的脈絡中。
+
+## 型別不相符
+
+:::caution
+如果你為 [`State`] 參數使用了錯誤的型別，你不會得到編譯階段的錯誤。相反地，呼叫指令會在執行階段失敗：前端的 `invoke` 呼叫會以 `state not managed for field ...` 錯誤被拒絕。直接使用 `Manager::state()` 擷取未受管理的型別，則會改為 panic。
+
+例如，如果你使用 `State<'_, AppState>` 而非 `State<'_, Mutex<AppState>>`，就不會有任何以該型別管理的狀態。
+:::
+
+如果你願意，你可以用型別別名包裝你的狀態，以避免這個錯誤：
+
+```rust
+use std::sync::Mutex;
+
+#[derive(Default)]
+struct AppStateInner {
+  counter: u32,
+}
+
+type AppState = Mutex<AppStateInner>;
+```
+
+不過，請確保按原樣使用型別別名，不要第二次將它包裝在 [`Mutex`] 中，否則你會遇到相同的問題。
+
+[`Manager`]: https://docs.rs/tauri/latest/tauri/trait.Manager.html
+[`State`]: https://docs.rs/tauri/latest/tauri/struct.State.html
+[`Mutex`]: https://doc.rust-lang.org/stable/std/sync/struct.Mutex.html
+[`Arc`]: https://doc.rust-lang.org/stable/std/sync/struct.Arc.html
+[`App`]: https://docs.rs/tauri/latest/tauri/struct.App.html
+[`Result`]: https://doc.rust-lang.org/stable/std/result/index.html

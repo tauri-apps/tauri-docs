@@ -1,0 +1,273 @@
+---
+title: 啟動畫面
+sidebar:
+  order: 1
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+i18nReady: true
+---
+
+import { Image } from 'astro:assets';
+import step_1 from '@assets/learn/splashscreen/step_1.png';
+import step_3 from '@assets/learn/splashscreen/step_3.png';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import ShowSolution from '@components/ShowSolution.astro';
+import CTA from '@fragments/cta.mdx';
+
+在本實驗中，我們將在 Tauri 應用程式中實作基本的啟動畫面功能。這相當
+直接，啟動畫面實際上就是建立一個新視窗，
+在應用程式進行一些繁重的設定相關工作期間顯示某些內容，
+然後在設定完成時將其關閉。
+
+## 前置需求
+
+:::tip[建立實驗應用程式]
+
+如果你不是進階使用者，**強烈建議**你使用此處提供的選項與框架。這只是一個實驗，完成了你可以刪除該專案。
+
+<CTA/>
+
+- 專案名稱：`splashscreen-lab`
+- 選擇前端要使用的語言：`Typescript / Javascript`
+- 選擇你的套件管理器：`pnpm`
+- 選擇你的 UI 範本：`Vanilla`
+- 選擇你的 UI 風格：`Typescript`
+
+:::
+
+## 步驟
+
+<Steps>
+
+1. ##### 安裝相依項目並執行專案
+
+   在開始開發任何專案之前，重要的是建置並執行初始範本，以驗證你的設定是否如預期運作。
+
+    <ShowSolution>
+    ```sh frame=none
+    # Make sure you're in the right directory
+    cd splashscreen-lab
+    # Install dependencies
+    pnpm install
+    # Build and run the app
+    pnpm tauri dev
+    ```
+    <Image src={step_1} alt="建立的範本應用程式成功執行。"/>
+    </ShowSolution>
+
+1. ##### 在 `tauri.conf.json` 中註冊新視窗
+
+   加入新視窗最簡單的方式是直接將它們加入 `tauri.conf.json`。你也可以在啟動時動態建立它們，
+   但為了簡單起見，讓我們改為註冊它們。確保你有一個標籤為 `main`、以隱藏視窗建立的視窗，以及一個標籤為 `splashscreen`、建立後直接顯示的視窗。你可以將所有其他選項保留為預設值，或依偏好調整。
+
+    <ShowSolution>
+    ```json
+    // src-tauri/tauri.conf.json
+    {
+        "windows": [
+            {
+                "label": "main",
+                "visible": false
+            },
+            {
+                "label": "splashscreen",
+                "url": "/splashscreen"
+            }
+        ]
+    }
+    ```
+    </ShowSolution>
+
+1. ##### 建立新頁面來容納你的啟動畫面
+
+   在開始之前，你需要有一些要顯示的內容。如何開發新頁面取決於你選擇的框架，
+   大多數框架都有處理頁面導覽的「路由器」概念，在 Tauri 中應能如常運作，在這種情況下
+   你只需建立新的啟動畫面頁面。或者如我們在此所做的，建立新的 `splashscreen.html` 檔案來容納內容。
+
+   重要的是，你可以導覽至 `/splashscreen` URL，並看到你想要的啟動畫面內容。在此步驟後試著再次執行應用程式！
+
+    <ShowSolution>
+    ```html
+    // /splashscreen.html
+    <!doctype html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <link rel="stylesheet" href="/src/styles.css" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Tauri App</title>
+    </head>
+    <body>
+        <div class="container">
+            <h1>Tauri used Splash!</h1>
+            <div class="row">
+                <h5>It was super effective!</h5>
+            </div>
+        </div>
+    </body>
+    </html>
+    ```
+    <Image src={step_3} alt="我們剛建立的啟動畫面。"/>
+    </ShowSolution>
+
+1. ##### 開始一些設定工作
+
+    由於啟動畫面通常用於隱藏繁重的設定相關工作，讓我們假裝給應用程式一些繁重的工作，前端一些、後端一些。
+
+    為了在前端假裝繁重設定，我們將使用簡單的 `setTimeout` 函式。
+    
+    在後端假裝繁重操作最簡單的方式是使用 Tokio crate，這是 Tauri 在後端用來提供非同步執行環境的 Rust crate。雖然 Tauri 提供執行環境，但有各種 Tauri 未從中重新匯出的工具，因此我們需要將該 crate 加入專案才能存取它們。這在 Rust 生態系中是完全正常的做法。
+
+    不要在非同步函式中使用 `std::thread::sleep`，它們在並行環境中以協作方式執行，而非平行執行，這表示如果你讓執行緒睡眠而不是 Tokio 工作，你將鎖定排程在該執行緒上執行的所有工作，使其無法執行，導致應用程式凍結。
+
+    <ShowSolution>
+    ```sh frame=none
+    # Run this command where the `Cargo.toml` file is
+    cd src-tauri
+    # Add the Tokio crate
+    cargo add tokio -F time
+    # Optionally go back to the top folder to keep developing
+    # `tauri dev` can figure out where to run automatically
+    cd ..
+    ```
+
+    ```typescript
+    import { invoke } from '@tauri-apps/api/core';
+    // ---cut---
+    // src/main.ts
+    // These contents can be copy-pasted below the existing code, don't replace the entire file!!
+
+    // Utility function to implement a sleep function in TypeScript
+    function sleep(seconds: number): Promise<void> {
+        return new Promise(resolve => setTimeout(resolve, seconds * 1000));
+    }
+
+    // Setup function
+    async function setup() {
+        // Fake perform some really heavy setup task
+        console.log('Performing really heavy frontend setup task...')
+        await sleep(3);
+        console.log('Frontend setup task complete!')
+        // Set the frontend task as being completed
+        invoke('set_complete', {task: 'frontend'})
+    }
+
+    // Effectively a JavaScript main function
+    window.addEventListener("DOMContentLoaded", () => {
+        setup()
+    });
+    ```
+
+    ```rust
+    // /src-tauri/src/lib.rs
+    // Import functionalities we'll be using
+    use std::sync::Mutex;
+    use tauri::async_runtime::spawn;
+    use tauri::{AppHandle, Manager, State};
+    use tokio::time::{sleep, Duration};
+
+    // Create a struct we'll use to track the completion of
+    // setup related tasks
+    struct SetupState {
+        frontend_task: bool,
+        backend_task: bool,
+    }
+
+    // Our main entrypoint in a version 2 mobile compatible app
+    #[cfg_attr(mobile, tauri::mobile_entry_point)]
+    pub fn run() {
+        // Don't write code before Tauri starts, write it in the
+        // setup hook instead!
+        tauri::Builder::default()
+            // Register a `State` to be managed by Tauri
+            // We need write access to it so we wrap it in a `Mutex`
+            .manage(Mutex::new(SetupState {
+                frontend_task: false,
+                backend_task: false,
+            }))
+            // Add a command we can use to check
+            .invoke_handler(tauri::generate_handler![greet, set_complete])
+            // Use the setup hook to execute setup related tasks
+            // Runs before the main loop, so no windows are yet created
+            .setup(|app| {
+                // Spawn setup as a non-blocking task so the windows can be
+                // created and ran while it executes
+                spawn(setup(app.handle().clone()));
+                // The hook expects an Ok result
+                Ok(())
+            })
+            // Run the app
+            .run(tauri::generate_context!())
+            .expect("error while running tauri application");
+    }
+
+    #[tauri::command]
+    fn greet(name: String) -> String {
+        format!("Hello {name} from Rust!")
+    }
+
+    // A custom task for setting the state of a setup task
+    #[tauri::command]
+    async fn set_complete(
+        app: AppHandle,
+        state: State<'_, Mutex<SetupState>>,
+        task: String,
+    ) -> Result<(), ()> {
+        // Lock the state without write access
+        let mut state_lock = state.lock().unwrap();
+        match task.as_str() {
+            "frontend" => state_lock.frontend_task = true,
+            "backend" => state_lock.backend_task = true,
+            _ => panic!("invalid task completed!"),
+        }
+        // Check if both tasks are completed
+        if state_lock.backend_task && state_lock.frontend_task {
+            // Setup is complete, we can close the splashscreen
+            // and unhide the main window!
+            let splash_window = app.get_webview_window("splashscreen").unwrap();
+            let main_window = app.get_webview_window("main").unwrap();
+            splash_window.close().unwrap();
+            main_window.show().unwrap();
+        }
+        Ok(())
+    }
+
+    // An async function that does some heavy setup task
+    async fn setup(app: AppHandle) -> Result<(), ()> {
+        // Fake performing some heavy action for 3 seconds
+        println!("Performing really heavy backend setup task...");
+        sleep(Duration::from_secs(3)).await;
+        println!("Backend setup task completed!");
+        // Set the backend task as being completed
+        // Commands can be ran as regular functions as long as you take
+        // care of the input arguments yourself
+        set_complete(
+            app.clone(),
+            app.state::<Mutex<SetupState>>(),
+            "backend".to_string(),
+        )
+        .await?;
+        Ok(())
+    }
+    ```
+    </ShowSolution>
+
+1. ##### 執行應用程式
+
+   你現在應該會看到啟動畫面視窗彈出，前端與後端都將執行各自繁重的 3 秒設定工作，之後啟動畫面消失，主視窗顯示！
+
+</Steps>
+
+## 討論
+
+##### 你應該有啟動畫面嗎？
+
+一般來說，有啟動畫面是承認失敗，承認你無法讓應用程式
+載入得夠快而不需要它。事實上，直接進入主視窗往往更好，然後在某個角落顯示小旋轉圖示，告知
+使用者仍有設定工作在背景進行。
+
+然而，話雖如此，有啟動畫面可以是一種風格選擇，
+或你可能有某些非常特殊的需求，使得在執行某些工作之前無法啟動
+應用程式。有啟動畫面絕對不是*錯誤*的，它
+只是往往沒有必要，且可能讓使用者覺得應用程式沒有最佳化得很好。

@@ -1,0 +1,62 @@
+---
+title: 更新相依套件
+i18nReady: true
+---
+
+{/* TODO: Add plugin update example */}
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+## 更新 npm 套件
+
+如果你使用的是 `tauri` 套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn up @tauri-apps/cli @tauri-apps/api"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+/>
+
+你也可以在命令列上偵測 Tauri 的最新版本，使用：
+
+<CommandTabs
+  npm="npm outdated @tauri-apps/cli"
+  yarn="yarn outdated @tauri-apps/cli"
+  pnpm="pnpm outdated @tauri-apps/cli"
+/>
+
+## 更新 Cargo 套件
+
+你可以使用 [`cargo outdated`] 或在 crates.io 頁面上檢查過時的套件：[tauri] / [tauri-build]。
+
+前往 `src-tauri/Cargo.toml`，並將 `tauri` 與 `tauri-build` 變更為
+
+```toml
+[build-dependencies]
+tauri-build = "%version%"
+
+[dependencies]
+tauri = { version = "%version%" }
+```
+
+其中 `%version%` 是上面對應的版本號。
+
+然後執行以下操作：
+
+```shell
+cd src-tauri
+cargo update
+```
+
+或者，你可以執行由 [cargo-edit] 提供的 `cargo upgrade` 指令，它會自動完成所有這些操作。
+
+## 同步 npm 套件與 Cargo crate 的版本
+
+由於 JavaScript API 依賴後端的 Rust 程式碼，加入新功能需要同時升級兩端，以確保相容性。請確保 npm 套件 `@tauri-apps/api` 與 cargo crate `tauri` 的次要版本相同並保持同步。
+
+而對於外掛，我們可能會在修補程式版本中引入這類變更，因此我們會同時提升 npm 套件與 cargo crate 的版本，你需要讓確切的版本保持同步。例如，你需要讓 npm 套件 `@tauri-apps/plugin-fs` 與 cargo crate `tauri-plugin-fs` 的版本相同（例如 `2.2.1`）。
+
+[`cargo outdated`]: https://github.com/kbknapp/cargo-outdated
+[tauri]: https://crates.io/crates/tauri/versions
+[tauri-build]: https://crates.io/crates/tauri-build/versions
+[cargo-edit]: https://github.com/killercup/cargo-edit

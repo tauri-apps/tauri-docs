@@ -1,0 +1,83 @@
+---
+title: 在 JetBrains IDE 中除錯
+i18nReady: true
+---
+
+{/* TODO: Add support to light/dark mode images */}
+
+在本指南中，我們將設定 JetBrains RustRover，以除錯你的 [Tauri 應用程式核心程序](/zh-tw/concept/process-model/#the-core-process)。這大多也適用於 IntelliJ 與 CLion。
+
+## 設定 Cargo 專案
+
+根據專案使用的前端技術組合，專案目錄可能（或可能不是）一個 Cargo 專案。預設情況下，Tauri 會將 Rust 專案放在名為 `src-tauri` 的子目錄中。只有在前端開發也使用 Rust 時，它才會在根目錄建立 Cargo 專案。
+
+如果最上層沒有 `Cargo.toml` 檔案，你需要手動附加專案。開啟 Cargo 工具視窗（在主選單中前往 **View | Tool Windows | Cargo**），按一下工具列上的 **+**（**Attach Cargo Project**），然後選取 `src-tauri/Cargo.toml` 檔案。
+
+或者，你也可以透過在專案根目錄加入以下檔案，手動建立一個最上層的 Cargo workspace：
+
+```toml title=Cargo.toml
+[workspace]
+members = ["src-tauri"]
+```
+
+在繼續之前，請確認你的專案已完全載入。如果 Cargo 工具視窗顯示了 workspace 的所有模組與目標，那就沒問題了。
+
+## 設定執行設定
+
+你需要設定兩個分開的 Run/Debug 設定：
+
+- 一個用於以除錯模式啟動 Tauri 應用程式，
+- 另一個用於執行你所選擇的前端開發伺服器。
+
+### Tauri 應用程式
+
+1. 在主選單中，前往 **Run | Edit Configurations**。
+2. 在 **Run/Debug Configurations** 對話方塊中：
+
+- 若要建立新設定，請按一下工具列上的 **+**，然後選取 **Cargo**。
+
+![新增 Run/Debug 設定](@assets/develop/Debug/rustrover/add-cargo-config-light.png)
+{/* ![Add Run/Debug Configuration](@assets/develop/Debug/rustrover/add-cargo-config-dark.png#gh-dark-mode-only) */}
+
+建立完成後，我們需要設定 RustRover，讓它指示 Cargo 在不啟用任何預設功能的情況下建置我們的應用程式。這會告訴 Tauri 使用你的開發伺服器，而不是從磁碟讀取資源。通常這個旗標是由 Tauri CLI 傳入的，但由於我們在此完全繞過了它，因此需要手動傳入這個旗標。
+
+![加入 `--no-default-features` 旗標](@assets/develop/Debug/rustrover/set-no-default-features-light.png)
+{/* ![Add `--no-default-features` flag](@assets/develop/Debug/rustrover/set-no-default-features-dark.png#gh-dark-mode-only) */}
+
+現在我們可以選擇將 Run/Debug 設定重新命名為比較好記的名稱；在這個範例中，我們將它命名為「Run Tauri App」，但你可以任意命名。
+
+![重新命名設定](@assets/develop/Debug/rustrover/rename-configuration-light.png)
+{/* ![Rename Configuration](@assets/develop/Debug/rustrover/rename-configuration-dark.png#gh-dark-mode-only) */}
+
+### 開發伺服器
+
+上述設定會直接使用 Cargo 來建置 Rust 應用程式，並將除錯器附加到它上面。這表示我們完全繞過了 Tauri CLI，因此像 `beforeDevCommand` 與 `beforeBuildCommand` 這類功能將**不會**被執行。我們需要透過手動執行開發伺服器來處理這件事。
+
+若要建立對應的 Run 設定，你需要檢查實際使用的開發伺服器。請尋找 `src-tauri/tauri.conf.json` 檔案，並找到以下這一行：
+
+```json
+    "beforeDevCommand": "pnpm dev"
+```
+
+對於 `npm`、`pnpm` 或 `yarn`，你可以使用 **npm** Run 設定，例如：
+
+![NPM 設定](@assets/develop/Debug/rustrover/npm-configuration-light.png)
+{/* ![NPM Configuration](@assets/develop/Debug/rustrover/npm-configuration-dark.png#gh-dark-mode-only) */}
+
+請確認 **Command**、**Scripts** 與 **Package Manager** 欄位中的值正確無誤。
+
+如果你的開發伺服器是供以 Rust 為基礎的 WebAssembly 前端框架使用的 `trunk`，你可以使用通用的 **Shell Script** Run 設定：
+
+![Trunk Serve 設定](@assets/develop/Debug/rustrover/trunk-configuration-light.png)
+{/* ![Trunk Serve Configuration](@assets/develop/Debug/rustrover/trunk-configuration-dark.png#gh-dark-mode-only) */}
+
+## 啟動除錯工作階段
+
+若要啟動除錯工作階段，你需要先執行開發伺服器，然後按一下 Run 設定切換器旁邊的 **Debug** 按鈕來開始除錯 Tauri 應用程式。RustRover 會自動辨識放在專案任何 Rust 檔案中的中斷點，並在命中第一個中斷點時停止。
+
+![除錯工作階段](@assets/develop/Debug/rustrover/debug-session-light.png)
+{/* ![Debug Session](@assets/develop/Debug/rustrover/debug-session-dark.png#gh-dark-mode-only) */}
+
+從這一點開始，你可以探索變數的值、進一步逐步執行程式碼，並詳細檢查執行階段正在發生什麼事。
+
+[core process of your tauri app]: ../../../../../concept/process-model#the-core-process

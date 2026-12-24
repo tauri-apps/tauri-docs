@@ -1,0 +1,395 @@
+---
+title: 系統匣
+sidebar:
+  order: 1
+tableOfContents:
+  maxHeadingLevel: 4
+i18nReady: true
+---
+
+import { Icon } from '@astrojs/starlight/components';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Tauri 讓你能為應用程式建立並自訂系統匣。
+這可以透過提供常用動作的快速存取，提升使用者體驗。
+
+## 設定
+
+首先，更新你的 `Cargo.toml`，加入系統匣所需的 feature。
+
+```toml title="src-tauri/Cargo.toml"
+tauri = { version = "2.0.0", features = [ "tray-icon" ] }
+```
+
+## 使用方式
+
+系統匣 API 可在 JavaScript 與 Rust 中使用。
+
+### 建立系統匣圖示
+
+<Tabs synckey="language">
+<TabItem label="JavaScript">
+使用 [`TrayIcon.new`] 靜態函式建立新的系統匣圖示：
+
+```javascript
+import { TrayIcon } from '@tauri-apps/api/tray';
+
+const options = {
+  // here you can add a tray menu, title, tooltip, event handler, etc
+};
+
+const tray = await TrayIcon.new(options);
+```
+
+有關自訂選項的更多資訊，請見 [`TrayIconOptions`]。
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::tray::TrayIconBuilder;
+
+tauri::Builder::default()
+    .setup(|app| {
+        let tray = TrayIconBuilder::new().build(app)?;
+        Ok(())
+    })
+
+```
+
+有關自訂選項的更多資訊，請見 [`TrayIconBuilder`]。
+
+</TabItem>
+</Tabs>
+
+### 變更系統匣圖示
+
+建立系統匣時，你可以使用應用程式圖示作為系統匣圖示：
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```javascript
+import { TrayIcon } from '@tauri-apps/api/tray';
+import { defaultWindowIcon } from '@tauri-apps/api/app';
+
+const options = {
+  icon: await defaultWindowIcon(),
+};
+
+const tray = await TrayIcon.new(options);
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+# use tauri::tray::TrayIconBuilder;
+# fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+let tray = TrayIconBuilder::new()
+  .icon(app.default_window_icon().unwrap().clone())
+  .build(app)?;
+# Ok(())
+# }
+```
+
+</TabItem>
+</Tabs>
+
+### 加入選單
+
+若要附加在點按系統匣時顯示的選單，你可以使用 `menu` 選項。
+
+:::note
+預設情況下，選單會在左鍵與右鍵點按時都顯示。
+
+若要防止選單在左鍵點按時彈出，請呼叫 [`show_menu_on_left_click(false)`][TrayIconBuilder::show_menu_on_left_click] Rust 函式，
+或將 [`showMenuOnLeftClick`] JavaScript 選項設定為 `false`。
+:::
+
+{/* TODO: link to the menu plugin documentation page */}
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```javascript
+import { TrayIcon } from '@tauri-apps/api/tray';
+import { Menu } from '@tauri-apps/api/menu';
+
+const menu = await Menu.new({
+  items: [
+    {
+      id: 'quit',
+      text: 'Quit',
+    },
+  ],
+});
+
+const options = {
+  menu,
+  showMenuOnLeftClick: true,
+};
+
+const tray = await TrayIcon.new(options);
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::{
+  menu::{Menu, MenuItem},
+  tray::TrayIconBuilder,
+};
+
+# fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+let quit_i = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+let menu = Menu::with_items(app, &[&quit_i])?;
+
+let tray = TrayIconBuilder::new()
+  .menu(&menu)
+  .show_menu_on_left_click(true)
+  .build(app)?;
+# Ok(())
+# }
+```
+
+</TabItem>
+</Tabs>
+
+#### 監聽選單事件
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+在 JavaScript 上，你可以直接將選單點按事件監聽器附加到選單項目：
+
+- 使用共用的選單點按處理常式
+
+  ```javascript
+  import { Menu } from '@tauri-apps/api/menu';
+
+  function onTrayMenuClick(itemId) {
+    // itemId === 'quit'
+  }
+
+  const menu = await Menu.new({
+    items: [
+      {
+        id: 'quit',
+        text: 'Quit',
+        action: onTrayMenuClick,
+      },
+    ],
+  });
+  ```
+
+- 使用專屬的選單點按處理常式
+
+  ```javascript
+  import { Menu } from '@tauri-apps/api/menu';
+
+  const menu = await Menu.new({
+    items: [
+      {
+        id: 'quit',
+        text: 'Quit',
+        action: () => {
+          console.log('quit pressed');
+        },
+      },
+    ],
+  });
+  ```
+
+</TabItem>
+
+<TabItem label="Rust">
+使用 [`TrayIconBuilder::on_menu_event`] 方法附加系統匣選單點按事件監聽器：
+
+```rust
+use tauri::tray::TrayIconBuilder;
+
+# fn tray<R: tauri::Runtime>() -> TrayIconBuilder<R> {
+TrayIconBuilder::new()
+  .on_menu_event(|app, event| match event.id.as_ref() {
+    "quit" => {
+      println!("quit menu item was clicked");
+      app.exit(0);
+    }
+    _ => {
+      println!("menu item {:?} not handled", event.id);
+    }
+  })
+# }
+```
+
+</TabItem>
+</Tabs>
+
+### 監聽系統匣事件
+
+系統匣圖示會為以下滑鼠事件發出事件：
+
+- 點按：當游標收到單次左鍵、右鍵或中鍵點按時觸發，包括滑鼠按下是否已放開的資訊
+- 連按兩下：當游標收到左鍵、右鍵或中鍵連按兩下時觸發
+- 進入：當游標進入系統匣圖示區域時觸發
+- 移動：當游標在系統匣圖示區域周圍移動時觸發
+- 離開：當游標離開系統匣圖示區域時觸發
+
+:::note
+Linux：不支援。即使圖示顯示且仍會在右鍵點按時顯示內容選單，事件也不會發出。
+:::
+
+<Tabs>
+<TabItem label="JavaScript">
+
+```javascript
+import { TrayIcon } from '@tauri-apps/api/tray';
+
+const options = {
+  action: (event) => {
+    switch (event.type) {
+      case 'Click':
+        console.log(
+          `mouse ${event.button} button pressed, state: ${event.buttonState}`
+        );
+        break;
+      case 'DoubleClick':
+        console.log(`mouse ${event.button} button pressed`);
+        break;
+      case 'Enter':
+        console.log(
+          `mouse hovered tray at ${event.rect.position.x}, ${event.rect.position.y}`
+        );
+        break;
+      case 'Move':
+        console.log(
+          `mouse moved on tray at ${event.rect.position.x}, ${event.rect.position.y}`
+        );
+        break;
+      case 'Leave':
+        console.log(
+          `mouse left tray at ${event.rect.position.x}, ${event.rect.position.y}`
+        );
+        break;
+    }
+  },
+};
+
+const tray = await TrayIcon.new(options);
+```
+
+有關事件酬載的更多資訊，請見 [`TrayIconEvent`][js TrayIconEvent]。
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::{
+    Manager,
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
+};
+
+# fn tray<R: tauri::Runtime>() -> TrayIconBuilder<R> {
+TrayIconBuilder::new()
+  .on_tray_icon_event(|tray, event| match event {
+    TrayIconEvent::Click {
+      button: MouseButton::Left,
+      button_state: MouseButtonState::Up,
+      ..
+    } => {
+      println!("left click pressed and released");
+      // in this example, let's show and focus the main window when the tray is clicked
+      let app = tray.app_handle();
+      if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+      }
+    }
+    _ => {
+      println!("unhandled event {event:?}");
+    }
+  })
+# }
+```
+
+有關事件類型的更多資訊，請見 [`TrayIconEvent`][rust TrayIconEvent]。
+
+</TabItem>
+</Tabs>
+
+### 在執行期間更新系統匣
+
+若要在建立系統匣後變更它，請在建立時給它一個 id，
+然後以該 id 再次取得它，並更新其圖示、工具提示、標題或選單。
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```javascript
+import { TrayIcon } from '@tauri-apps/api/tray';
+import { Menu } from '@tauri-apps/api/menu';
+
+// when creating the tray
+await TrayIcon.new({ id: 'main-tray' });
+
+// later, anywhere in your frontend
+const tray = await TrayIcon.getById('main-tray');
+if (tray) {
+  await tray.setTooltip('3 unread messages'); // not supported on Linux
+  await tray.setTitle('3'); // not supported on Windows
+  await tray.setMenu(await Menu.new({ items: [{ id: 'quit', text: 'Quit' }] }));
+}
+```
+
+[`setIcon`][js TrayIcon.setIcon] 變更圖示本身。將圖片路徑
+或位元組傳遞給它需要 `tauri` crate 的 `image-png` 或 `image-ico` feature。
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri::tray::TrayIconBuilder;
+
+# fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+// when creating the tray
+TrayIconBuilder::with_id("main-tray")
+  .icon(app.default_window_icon().unwrap().clone())
+  .build(app)?;
+
+// later, anywhere you have access to the app or an `AppHandle`
+if let Some(tray) = app.tray_by_id("main-tray") {
+  tray.set_icon(Some(tauri::include_image!("./icons/icon.png")))?;
+  tray.set_tooltip(Some("3 unread messages"))?; // not supported on Linux
+  tray.set_title(Some("3"))?; // not supported on Windows
+}
+# Ok(())
+# }
+```
+
+有關你可以變更的所有內容，請見 [`TrayIcon`][rust TrayIcon]。
+
+</TabItem>
+</Tabs>
+
+若要改為變更單一選單項目的文字、圖示或啟用狀態，請保留
+該項目的參照並更新它，如[變更選單狀態](/zh-tw/learn/window-menu/#變更選單狀態)所示。
+
+有關建立選單的詳細資訊，包括選單項目、子選單與動態更新，請見[視窗選單](/zh-tw/learn/window-menu/)文件。
+
+[`TrayIcon.new`]: /zh-tw/reference/javascript/api/namespacetray/#new
+[`TrayIconOptions`]: /zh-tw/reference/javascript/api/namespacetray/#trayiconoptions
+[`TrayIconBuilder`]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html
+[TrayIconBuilder::show_menu_on_left_click]: https://docs.rs/tauri/latest/tauri/tray/struct.TrayIconBuilder.html#method.show_menu_on_left_click
+[`showMenuOnLeftClick`]: /zh-tw/reference/javascript/api/namespacetray/#properties-1
+[`TrayIconBuilder::on_menu_event`]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html#method.on_menu_event
+[js TrayIconEvent]: /zh-tw/reference/javascript/api/namespacetray/#trayiconevent
+[rust TrayIconEvent]: https://docs.rs/tauri/2.0.0/tauri/tray/enum.TrayIconEvent.html
+[js TrayIcon.setIcon]: /zh-tw/reference/javascript/api/namespacetray/#seticon
+[rust TrayIcon]: https://docs.rs/tauri/latest/tauri/tray/struct.TrayIcon.html

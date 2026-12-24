@@ -1,0 +1,372 @@
+---
+title: 通知
+description: 向使用者傳送原生通知。
+i18nReady: true
+plugin: notification
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+使用通知外掛向你的使用者傳送原生通知。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝通知外掛即可開始。
+
+<Tabs>
+    <TabItem label="自動">
+
+        使用你專案的套件管理器來新增相依性：
+
+        <CommandTabs npm="npm run tauri add notification"
+            yarn="yarn run tauri add notification"
+            pnpm="pnpm tauri add notification"
+            bun="bun tauri add notification"
+            deno="deno task tauri add notification"
+            cargo="cargo tauri add notification" />
+
+    </TabItem>
+    <TabItem label="手動">
+        <Steps>
+
+        1. 在 `src-tauri` 資料夾中執行以下命令，將外掛新增到專案在 `Cargo.toml` 中的相依性：
+
+           ```sh frame=none
+           cargo add tauri-plugin-notification
+           ```
+
+        2. 修改 `lib.rs` 以初始化外掛：
+
+           ```rust title="src-tauri/src/lib.rs" ins={4}
+           #[cfg_attr(mobile, tauri::mobile_entry_point)]
+           pub fn run() {
+               tauri::Builder::default()
+                   .plugin(tauri_plugin_notification::init())
+                   .run(tauri::generate_context!())
+                   .expect("error while running tauri application");
+           }
+           ```
+
+        3. 如果你想在 JavaScript 中使用通知，也請安裝 npm 套件：
+
+            <CommandTabs
+                npm="npm install @tauri-apps/plugin-notification"
+                yarn="yarn add @tauri-apps/plugin-notification"
+                pnpm="pnpm add @tauri-apps/plugin-notification"
+                deno="deno add npm:@tauri-apps/plugin-notification"
+                bun="bun add @tauri-apps/plugin-notification"
+            />
+
+        </Steps>
+    </TabItem>
+
+</Tabs>
+
+## 使用方式
+
+以下是使用通知外掛的幾個範例：
+
+- [向使用者傳送通知](#傳送通知)
+- [為通知新增動作](#動作)
+- [為通知新增附件](#附件)
+- [在特定頻道中傳送通知](#頻道)
+
+通知外掛同時提供 JavaScript 和 Rust 版本。
+
+### 傳送通知
+
+依照以下步驟傳送通知：
+
+<Steps>
+
+1. 檢查是否已授予權限
+
+2. 若尚未授予，則請求權限
+
+3. 傳送通知
+
+</Steps>
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```javascript
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from '@tauri-apps/plugin-notification';
+// when using `"withGlobalTauri": true`, you may use
+// const { isPermissionGranted, requestPermission, sendNotification, } = window.__TAURI__.notification;
+
+// Do you have permission to send a notification?
+let permissionGranted = await isPermissionGranted();
+
+// If not we need to request it
+if (!permissionGranted) {
+  const permission = await requestPermission();
+  permissionGranted = permission === 'granted';
+}
+
+// Once permission has been granted we can send the notification
+if (permissionGranted) {
+  sendNotification({ title: 'Tauri', body: 'Tauri is awesome!' });
+}
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+tauri::Builder::default()
+    .plugin(tauri_plugin_notification::init())
+    .setup(|app| {
+        use tauri_plugin_notification::NotificationExt;
+        app.notification()
+            .builder()
+            .title("Tauri")
+            .body("Tauri is awesome")
+            .show()
+            .unwrap();
+        Ok(())
+    })
+    .run(tauri::generate_context!())
+    .expect("error while running tauri application");
+```
+
+</TabItem>
+
+</Tabs>
+
+### 動作
+
+:::caution[僅限行動裝置]
+
+動作 API 僅在行動平台上可用。
+
+:::
+
+動作可為通知新增互動式按鈕和輸入欄位。使用它們為你的使用者打造具回應性的體驗。
+
+#### 註冊動作類型
+
+註冊動作類型以定義互動元素：
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```javascript
+import { registerActionTypes } from '@tauri-apps/plugin-notification';
+
+await registerActionTypes([
+  {
+    id: 'messages',
+    actions: [
+      {
+        id: 'reply',
+        title: 'Reply',
+        input: true,
+        inputButtonTitle: 'Send',
+        inputPlaceholder: 'Type your reply...',
+      },
+      {
+        id: 'mark-read',
+        title: 'Mark as Read',
+        foreground: false,
+      },
+    ],
+  },
+]);
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+use tauri_plugin_notification::{Action, ActionType, NotificationExt};
+
+#[cfg(mobile)]
+{
+    let action_type = ActionType::builder("messages")
+        .actions(vec![
+            Action::builder("reply", "Reply")
+                .input(true)
+                .input_button_title("Send")
+                .input_placeholder("Type your reply...")
+                .build(),
+            Action::builder("mark-read", "Mark as Read")
+                .foreground(false)
+                .build(),
+        ])
+        .build();
+
+    app.notification()
+        .register_action_types(vec![action_type])
+        .unwrap();
+}
+```
+
+</TabItem>
+
+</Tabs>
+
+#### 動作屬性
+
+| 屬性                     | 說明                           |
+| ------------------------ | ------------------------------ |
+| `id`                     | 動作的唯一識別碼               |
+| `title`                  | 動作按鈕的顯示文字             |
+| `requiresAuthentication` | 需要裝置驗證                   |
+| `foreground`             | 觸發時將應用程式帶到前景       |
+| `destructive`            | 在 iOS 上以紅色顯示動作        |
+| `input`                  | 啟用文字輸入                   |
+| `inputButtonTitle`       | 輸入送出按鈕的文字             |
+| `inputPlaceholder`       | 輸入欄位的預留位置文字         |
+
+#### 監聽動作
+
+監聽使用者與通知動作的互動。
+
+`onAction` 酬載會提供使用者所選的 `actionId`，以及他們輸入到 `inputValue` 中的任何文字。若可取得，它也會包含觸發該動作的原始 `notification`。
+
+```javascript
+import { onAction } from '@tauri-apps/plugin-notification';
+
+await onAction((notification) => {
+  console.log('Action performed:', notification.actionId);
+  if (notification.inputValue) {
+    console.log('User entered:', notification.inputValue);
+  }
+  if (notification.notification) {
+    console.log('Source notification ID:', notification.notification.id);
+  }
+});
+```
+
+:::tip
+
+在 Android 上，如果使用者在你的應用程式載入並註冊 `onAction` 之前就與某個動作互動（例如在背景狀態下冷啟動時），原生層會將該事件排入佇列，並在 `onAction` 註冊時重新播放。
+
+:::
+
+### 附件
+
+附件可為通知新增媒體內容。支援程度因平台而異。
+
+```javascript
+import { sendNotification } from '@tauri-apps/plugin-notification';
+
+sendNotification({
+  title: 'New Image',
+  body: 'Check out this picture',
+  attachments: [
+    {
+      id: 'image-1',
+      url: 'asset:///notification-image.jpg',
+    },
+  ],
+});
+```
+
+#### 附件屬性
+
+| 屬性  | 說明                                          |
+| ----- | --------------------------------------------- |
+| `id`  | 唯一識別碼                                    |
+| `url` | 使用 asset:// 或 file:// 通訊協定的內容 URL   |
+
+注意：請在你的目標平台上測試附件，以確保相容性。
+
+### 頻道
+
+頻道可將通知整理成具有不同行為的類別。雖然主要用於 Android，但它們在各平台上提供一致的 API。
+
+#### 建立頻道
+
+```javascript
+import {
+  createChannel,
+  Importance,
+  Visibility,
+} from '@tauri-apps/plugin-notification';
+
+await createChannel({
+  id: 'messages',
+  name: 'Messages',
+  description: 'Notifications for new messages',
+  importance: Importance.High,
+  visibility: Visibility.Private,
+  lights: true,
+  lightColor: '#ff0000',
+  vibration: true,
+  sound: 'notification_sound',
+});
+```
+
+#### 頻道屬性
+
+| 屬性          | 說明                                       |
+| ------------- | ------------------------------------------ |
+| `id`          | 唯一識別碼                                 |
+| `name`        | 顯示名稱                                   |
+| `description` | 用途說明                                   |
+| `importance`  | 優先順序層級（None、Min、Low、Default、High） |
+| `visibility`  | 隱私設定（Secret、Private、Public）         |
+| `lights`      | 啟用通知 LED（Android）                    |
+| `lightColor`  | LED 顏色（Android）                        |
+| `vibration`   | 啟用震動                                   |
+| `sound`       | 自訂音效檔案名稱                           |
+
+#### 管理頻道
+
+列出現有頻道：
+
+```javascript
+import { channels } from '@tauri-apps/plugin-notification';
+
+const existingChannels = await channels();
+```
+
+移除頻道：
+
+```javascript
+import { removeChannel } from '@tauri-apps/plugin-notification';
+
+await removeChannel('messages');
+```
+
+#### 使用頻道
+
+使用頻道傳送通知：
+
+```javascript
+import { sendNotification } from '@tauri-apps/plugin-notification';
+
+sendNotification({
+  title: 'New Message',
+  body: 'You have a new message',
+  channelId: 'messages',
+});
+```
+
+注意：在傳送參照頻道的通知之前，請先建立頻道。無效的頻道 ID 會導致通知無法顯示。
+
+## 安全考量
+
+除了使用者輸入的一般清理程序之外，目前沒有已知的安全考量。
+
+<PluginPermissions plugin={frontmatter.plugin} />

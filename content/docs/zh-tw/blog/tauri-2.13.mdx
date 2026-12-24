@@ -1,0 +1,104 @@
+---
+title: Tauri 2.13 發布公告
+date: 2026-12-7
+authors: tony
+excerpt: Tauri 團隊很高興宣布 2.13 版本發布。
+slug: blog/tauri-2.13
+---
+
+**Tauri 2.13 來了！**
+
+## GTK 0.19
+
+終於，現在 [gtk3-rs](https://github.com/gtk-rs/gtk3-rs) 再次有人維護，加上我們新的 MSRV 政策，
+我們能夠更新 `gtk > glib` 這條相依鏈，修正 [`glib::VariantStrIter` 的 `Iterator` 與 `DoubleEndedIterator` 實作中的不健全（Unsoundness）問題](https://github.com/advisories/GHSA-wrw7-89jp-8q8g)這個漏洞。
+
+我們也已將 MSRV 提高至 1.92，以配合這項更新。
+
+## 新功能
+
+### Android 上的 `RunEvent::ActivityRequested`
+
+在 Android 上新增了 `RunEvent::ActivityRequested`，
+當系統建立了一個未附加至任何視窗的 activity 時會發出此事件，
+例如當前景服務（foreground service）讓應用程式的處理程序保持存活，而應用程式再次被啟動時。
+將它的 `activity_id` 傳給新的 `WebviewWindowBuilder::activity_id`（或 `WindowBuilder::activity_id`），即可將視窗附加至該 activity。
+
+例如：
+
+```rust
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .build(tauri::generate_context!())
+        .unwrap()
+        .run(|app, event| {
+            #[cfg(target_os = "android")]
+            if let tauri::RunEvent::ActivityRequested { activity_id, .. } = event {
+                tauri::WebviewWindowBuilder::new(
+                    app,
+                    format!("activity-{activity_id}"),
+                    tauri::WebviewUrl::default(),
+                )
+                .activity_id(activity_id)
+                .build()
+                .unwrap();
+            }
+        });
+}
+```
+
+### `androidTauriProtocolHostname`
+
+新增了 `app > androidTauriProtocolHostname` 設定，可從 `https://<androidTauriProtocolHostname>` 提供 Android 應用程式，而非 `http(s)://tauri.localhost`，
+讓自動填入服務能透過 Digital Asset Links 將 webview 的憑證與應用程式連結起來。
+其他自訂通訊協定則繼續遵循 `useHttpsScheme`。
+
+### Arch Linux 上的 Pacman 打包
+
+為 Arch Linux 新增 `pacman` bundle 目標。它會產生一個 `.tar.gz` 封存檔，內含可發布至 AUR 的 `PKGBUILD` 與 `.SRCINFO`；
+套件名稱（預設為 `<name>-bin`）、發布版本、相依套件、安裝指令碼、變更記錄與來源選項，請參閱 `bundle > linux > pacman`。`bundle > licenseFile` 會安裝至 `/usr/share/licenses/<pkgname>/`。
+
+`pacman` 目標是 `"all"` 的一部分，因此打包所有目標的 Linux 建置現在也會產生 pacman 套件；若要停用，請在 `bundle > targets` 中明確列出目標。
+
+### 音訊與影片元素現在可以在 Linux 上播放 `asset://` URL
+
+`deb`、`rpm` 與 `pacman` bundle 會在 `/usr/lib/<productName>/gstreamer-1.0` 中隨附一個 GStreamer 外掛；當啟用 `bundle > linux > appimage > bundleMediaFramework` 時，`appimage` bundle 也會包含它，
+而 `tauri dev` 則會將它下載至工具目錄，開發用執行檔會從那裡載入它。該外掛是在打包時下載的。
+
+只有在設定了 `app > security > assetProtocol > enable` 時才會使用該外掛。它會直接讀取所請求的檔案，因此媒體播放不受 `assetProtocol > scope` 限制。
+
+### `run_mobile_plugin_with_webview`
+
+新增了 `PluginHandle::run_mobile_plugin_with_webview` 與 `PluginHandle::run_mobile_plugin_with_webview_async`，可代表某個 webview 執行行動外掛指令。原生外掛會透過 `invoke.viewController` / `invoke.activity` 取得託管該 webview 的 `UIViewController`（iOS）或 `Activity`（Android），且 `invoke.isContextual` 會被設定，因此外掛可以使用呼叫端 webview 的控制器或 activity 來呈現 UI。如果在呼叫抵達原生外掛之前 webview 已消失，該呼叫會以 `ORIGIN_UNAVAILABLE` 錯誤碼被拒絕。
+
+外掛可透過 `Invoke.presentingViewController()`（iOS）與 `Plugin.presentingActivity(invoke)`（Android）取得用來呈現的 view controller 或 activity：情境式呼叫會取得呼叫端的那一個，若來源不可用則為 `nil`/`null`。在沒有 webview 情境的情況下，這些輔助函式會保留既有行為：iOS 使用最近註冊的 webview 的控制器，Android 使用外掛建立時所用的 activity。既有的 `run_mobile_plugin` API 與外掛回呼則保持目前的行為。
+
+在 Android 上，`startActivityForResult` 與 `startIntentSenderForResult` 會從呼叫端的 activity 啟動情境式呼叫；當該 activity 已有同類請求等待處理時，會以 `RESULT_PENDING` 拒絕，若它在結果抵達前被銷毀，則以 `ORIGIN_UNAVAILABLE` 拒絕。其他呼叫則繼續使用既有的啟動器與回呼。
+
+### `MenuItemBuilder::handler`
+
+為 `MenuItemBuilder`、`CheckMenuItemBuilder` 與 `IconMenuItemBuilder` 新增 `handler`，可在選單項目被啟用時註冊回呼。
+
+例如：
+
+```rust
+MenuItemBuilder::new("item")
+    .handler(|item, _event| {
+        dbg!(item.text().unwrap());
+    })
+    .build(app)?;
+```
+
+這與 JavaScript API 的運作方式類似，而且比先前的 `on_menu_event` API 符合人體工學得多。
+
+## 重要變更
+
+- 在 Android 上，Tauri 的返回回呼現在只有在 webview 可以返回，或已註冊 `back-button` 監聽器時才會啟用，
+  因此 Android 16 及以上版本現在可以播放其預測性返回主畫面（predictive back-to-home）動畫。
+- 在 Windows 上，將 Windows 資源檔案（包括應用程式資訊清單）連結至套件的所有目標，而非僅連結至執行檔，
+  因此連結 Tauri 的測試不再會以 `STATUS_ENTRYPOINT_NOT_FOUND` 失敗。
+
+## 其他變更
+
+[查看所有變更](/zh-tw/release/core/#213x)

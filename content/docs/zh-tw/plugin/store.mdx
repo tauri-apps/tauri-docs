@@ -1,0 +1,194 @@
+---
+title: 儲存
+description: 持久性的鍵值儲存。
+plugin: store
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+此外掛提供了一個持久性的鍵值儲存空間（key-value store）。這是處理您應用程式狀態的眾多選項之一。如需有關其他選項的更多資訊，請參閱[狀態管理概覽](/zh-tw/develop/state-management/)。
+
+這個儲存空間將讓您把狀態持久化到一個檔案中，該檔案可以依需求儲存和載入，包括在應用程式重新啟動之間。請注意，這個過程是非同步的，因此需要在您的程式碼中加以處理。它可以在 webview 中使用，也可以在 Rust 中使用。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 store 外掛即可開始使用。
+
+<Tabs>
+    <TabItem label="自動">
+
+    使用您專案的套件管理器來新增相依性：
+
+    <CommandTabs npm="npm run tauri add store"
+    yarn="yarn run tauri add store"
+    pnpm="pnpm tauri add store"
+    deno="deno task tauri add store"
+    bun="bun tauri add store"
+    cargo="cargo tauri add store" />
+
+    </TabItem>
+    <TabItem label="手動">
+        <Steps>
+        1. 在 `src-tauri` 資料夾中執行以下指令，將外掛加入專案在 `Cargo.toml` 中的相依性：
+
+            ```sh frame=none
+            cargo add tauri-plugin-store
+            ```
+
+        2.  修改 `lib.rs` 以初始化外掛：
+
+            ```rust title="src-tauri/src/lib.rs" ins={4}
+            #[cfg_attr(mobile, tauri::mobile_entry_point)]
+            pub fn run() {
+                tauri::Builder::default()
+                    .plugin(tauri_plugin_store::Builder::new().build())
+                    .run(tauri::generate_context!())
+                    .expect("error while running tauri application");
+            }
+            ```
+
+        3.  使用您偏好的 JavaScript 套件管理器安裝 JavaScript Guest 繫結：
+
+            <CommandTabs
+            npm = "npm install @tauri-apps/plugin-store"
+            yarn = "yarn add @tauri-apps/plugin-store"
+            pnpm = "pnpm add @tauri-apps/plugin-store"
+            deno = "deno add npm:@tauri-apps/plugin-store"
+            bun = "bun add @tauri-apps/plugin-store"
+            />
+        </Steps>
+    </TabItem>
+
+</Tabs>
+
+## 使用方式
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```typescript
+import { load } from '@tauri-apps/plugin-store';
+// when using `"withGlobalTauri": true`, you may use
+// const { load } = window.__TAURI__.store;
+
+// Create a new store or load the existing one,
+// note that the options will be ignored if a `Store` with that path has already been created
+const store = await load('store.json', { autoSave: false });
+
+// Set a value.
+await store.set('some-key', { value: 5 });
+
+// Get a value.
+const val = await store.get<{ value: number }>('some-key');
+console.log(val); // { value: 5 }
+
+// You can manually save the store after making changes.
+// Otherwise, it will save upon graceful exit
+// And if you set `autoSave` to a number or left empty,
+// it will save the changes to disk after a debounce delay, 100ms by default.
+await store.save();
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="src-tauri/src/lib.rs"
+use tauri::Wry;
+use tauri_plugin_store::StoreExt;
+use serde_json::json;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .setup(|app| {
+            // Create a new store or load the existing one
+            // this also put the store in the app's resource table
+            // so your following `store` calls (from both Rust and JS)
+            // will reuse the same store.
+            let store = app.store("store.json")?;
+
+            // Note that values must be serde_json::Value instances,
+            // otherwise, they will not be compatible with the JavaScript bindings.
+            store.set("some-key", json!({ "value": 5 }));
+
+            // Get a value from the store.
+            let value = store.get("some-key").expect("Failed to get value from store");
+            println!("{}", value); // {"value":5}
+
+            // Remove the store from the resource table
+            store.close_resource();
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+</TabItem>
+</Tabs>
+
+### LazyStore
+
+還有一個高階的 JavaScript API `LazyStore`，它只會在第一次存取時才載入儲存空間。
+
+```typescript
+import { LazyStore } from '@tauri-apps/plugin-store';
+
+const store = new LazyStore('settings.json');
+```
+
+## 從 v1 和 v2 beta/rc 遷移
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```diff
+- import { Store } from '@tauri-apps/plugin-store';
++ import { LazyStore } from '@tauri-apps/plugin-store';
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```diff
+- with_store(app.handle().clone(), stores, path, |store| {
+-     store.insert("some-key".to_string(), json!({ "value": 5 }))?;
+-     Ok(())
+- });
++ let store = app.store(path)?;
++ store.set("some-key".to_string(), json!({ "value": 5 }));
+```
+
+</TabItem>
+</Tabs>
+
+## 權限
+
+預設情況下，所有可能危險的外掛指令和範圍都會被封鎖而無法存取。您必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+如需更多資訊，請參閱 [Capabilities 概覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4}
+{
+  "permissions": [
+    ...,
+    "store:default",
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

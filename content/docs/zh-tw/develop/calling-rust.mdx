@@ -1,0 +1,761 @@
+---
+title: 從前端呼叫 Rust
+i18nReady: true
+---
+
+import { Content as FrontendListen } from './_sections/frontend-listen.mdx';
+
+本文件包含如何從應用程式前端與 Rust 程式碼溝通的指南。
+若要了解如何從 Rust 程式碼與前端溝通，請參閱[從 Rust 呼叫前端]。
+
+Tauri 提供[命令](#命令)原語（primitive），讓你以型別安全的方式存取 Rust 函式，
+同時也提供更動態的[事件系統](#事件系統)。
+
+## 命令
+
+Tauri 提供簡單但強大的 `command` 系統，用於從 Web 應用程式呼叫 Rust 函式。
+命令可以接受引數並傳回值。它們也可以傳回錯誤，並且可以是 `async`。
+
+### 基本範例
+
+命令可以在你的 `src-tauri/src/lib.rs` 檔案中定義。
+若要建立命令，只需新增一個函式並用 `#[tauri::command]` 標註它：
+
+```rust title="src-tauri/src/lib.rs"
+#[tauri::command]
+fn my_custom_command() {
+	println!("I was invoked from JavaScript!");
+}
+```
+
+:::note
+命令名稱必須唯一。
+:::
+
+:::note
+由於膠水程式碼（glue code）產生的限制，定義在 `lib.rs` 檔案中的命令不能標記為 `pub`。
+如果你將它標記為公開函式，會看到如下錯誤：
+
+```
+error[E0255]: the name `__cmd__command_name` is defined multiple times
+  --> src/lib.rs:28:8
+   |
+27 | #[tauri::command]
+   | ----------------- previous definition of the macro `__cmd__command_name` here
+28 | pub fn x() {}
+   |        ^ `__cmd__command_name` reimported here
+   |
+   = note: `__cmd__command_name` must be defined only once in the macro namespace of this module
+```
+
+:::
+
+你必須像這樣將命令清單提供給 builder 函式：
+
+```rust title="src-tauri/src/lib.rs" ins={4}
+# #[tauri::command]
+# fn my_custom_command() {}
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+	tauri::Builder::default()
+		.invoke_handler(tauri::generate_handler![my_custom_command])
+		.run(tauri::generate_context!())
+		.expect("error while running tauri application");
+}
+```
+
+現在，你可以從 JavaScript 程式碼呼叫該命令：
+
+```javascript
+// When using the Tauri API npm package:
+import { invoke } from '@tauri-apps/api/core';
+
+// When using the Tauri global script (if not using the npm package)
+// Be sure to set `app.withGlobalTauri` in `tauri.conf.json` to true
+// const invoke = window.__TAURI__.core.invoke;
+
+// Invoke the command
+invoke('my_custom_command');
+```
+
+#### 在獨立模組中定義命令
+
+如果你的應用程式定義了許多元件，或它們可以分組，
+你可以在獨立模組中定義命令，而不是讓 `lib.rs` 檔案變得臃腫。
+
+舉例來說，讓我們在 `src-tauri/src/commands.rs` 檔案中定義一個命令：
+
+```rust title="src-tauri/src/commands.rs"
+#[tauri::command]
+pub fn my_custom_command() {
+	println!("I was invoked from JavaScript!");
+}
+```
+
+:::note
+在獨立模組中定義命令時，應將它們標記為 `pub`。
+:::
+
+:::note
+命令名稱不以模組為範圍，因此即使在不同模組之間也必須唯一。
+:::
+
+在 `lib.rs` 檔案中，定義模組並相應地提供命令清單；
+
+```rust title="src-tauri/src/lib.rs" ins={6} ignore
+mod commands;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+	tauri::Builder::default()
+		.invoke_handler(tauri::generate_handler![commands::my_custom_command])
+		.run(tauri::generate_context!())
+		.expect("error while running tauri application");
+}
+```
+
+請注意命令清單中的 `commands::` 前綴，它表示命令函式的完整路徑。
+
+此範例中的命令名稱是 `my_custom_command`，因此你仍然可以透過在前端執行 `invoke("my_custom_command")`
+來呼叫它，`commands::` 前綴會被忽略。
+
+#### WASM
+
+當使用 Rust 前端在不帶引數的情況下呼叫 `invoke()` 時，你需要如下調整前端程式碼。
+原因是 Rust 不支援選擇性引數。
+
+```rust ins={4-5}
+# use wasm_bindgen::prelude::*;
+#[wasm_bindgen]
+extern "C" {
+    // invoke without arguments
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"], js_name = invoke)]
+    async fn invoke_without_args(cmd: &str) -> JsValue;
+
+    // invoke with arguments (default)
+    #[wasm_bindgen(js_namespace = ["window", "__TAURI__", "core"])]
+    async fn invoke(cmd: &str, args: JsValue) -> JsValue;
+
+    // They need to have different names!
+}
+```
+
+如果命令可能傳回錯誤，`invoke()` 傳回的 promise 會被拒絕（reject），而沒有 `catch` 的繫結會 panic。
+加上 `catch` 屬性，改為以 `Result` 形式取得錯誤：
+
+```rust
+# use wasm_bindgen::prelude::*;
+#[wasm_bindgen]
+extern "C" {
+    // invoke a command that can return an error
+    #[wasm_bindgen(catch, js_namespace = ["window", "__TAURI__", "core"], js_name = invoke)]
+    async fn try_invoke(cmd: &str, args: JsValue) -> Result<JsValue, JsValue>;
+}
+
+# async fn login(args: JsValue) {
+match try_invoke("login", args).await {
+    Ok(message) => { /* the command returned `Ok` */ }
+    Err(error) => { /* the command returned `Err` */ }
+}
+# }
+```
+
+### 傳遞引數
+
+你的命令處理常式可以接受引數：
+
+```rust
+#[tauri::command]
+fn my_custom_command(invoke_message: String) {
+	println!("I was invoked from JavaScript, with this message: {}", invoke_message);
+}
+```
+
+引數應以具有 camelCase 鍵的 JSON 物件形式傳遞：
+
+```javascript
+import { invoke } from '@tauri-apps/api/core';
+// ---cut---
+invoke('my_custom_command', { invokeMessage: 'Hello!' });
+```
+
+:::note
+你可以使用 `rename_all` 屬性為引數使用 `snake_case`：
+
+```rust
+#[tauri::command(rename_all = "snake_case")]
+fn my_custom_command(invoke_message: String) {}
+```
+
+對應的 JavaScript：
+
+```javascript
+import { invoke } from '@tauri-apps/api/core';
+// ---cut---
+invoke('my_custom_command', { invoke_message: 'Hello!' });
+```
+
+:::
+
+引數可以是任何型別，只要它們實作 [`serde::Deserialize`]。
+
+### 傳回資料
+
+命令處理常式也可以傳回資料：
+
+```rust
+#[tauri::command]
+fn my_custom_command() -> String {
+	"Hello from Rust!".into()
+}
+```
+
+`invoke` 函式傳回一個 promise，它會以傳回值解析（resolve）：
+
+```javascript
+import { invoke } from '@tauri-apps/api/core';
+// ---cut---
+invoke('my_custom_command').then((message) => console.log(message));
+```
+
+傳回的資料可以是任何型別，只要它實作 [`serde::Serialize`]。
+
+#### 傳回 ArrayBuffer
+
+實作 [`serde::Serialize`] 的傳回值在回應傳送到前端時會序列化為 JSON。
+如果你嘗試傳回大型資料（例如檔案或下載的 HTTP 回應），這可能會拖慢應用程式。
+若要以最佳化方式傳回 array buffer，請使用 [`tauri::ipc::Response`]：
+
+```rust
+use tauri::ipc::Response;
+#[tauri::command]
+fn read_file() -> Response {
+	let data = std::fs::read("/path/to/file").unwrap();
+	tauri::ipc::Response::new(data)
+}
+```
+
+### 錯誤處理
+
+如果你的處理常式可能失敗且需要能夠傳回錯誤，請讓函式傳回 `Result`：
+
+```rust
+#[tauri::command]
+fn login(user: String, password: String) -> Result<String, String> {
+	if user == "tauri" && password == "tauri" {
+		// resolve
+		Ok("logged_in".to_string())
+	} else {
+		// reject
+		Err("invalid credentials".to_string())
+	}
+}
+```
+
+如果命令傳回錯誤，promise 會被拒絕，否則它會解析：
+
+```javascript
+import { invoke } from '@tauri-apps/api/core';
+// ---cut---
+invoke('login', { user: 'tauri', password: '0j4rijw8=' })
+  .then((message) => console.log(message))
+  .catch((error) => console.error(error));
+```
+
+如上所述，從命令傳回的所有內容都必須實作 [`serde::Serialize`]，包括錯誤。
+如果你使用 Rust 標準函式庫或外部 crate 的錯誤型別，這可能會有問題，因為大多數錯誤型別並未實作它。
+在簡單情況下，你可以使用 `map_err` 將這些錯誤轉換為 `String`：
+
+```rust
+#[tauri::command]
+fn my_custom_command() -> Result<(), String> {
+	std::fs::File::open("path/to/file").map_err(|err| err.to_string())?;
+	// Return `null` on success
+	Ok(())
+}
+```
+
+由於這不太符合慣用法，你可能想建立自己的錯誤型別並實作 `serde::Serialize`。
+在以下範例中，我們使用 [`thiserror`] crate 來協助建立錯誤型別。
+它允許你透過衍生 `thiserror::Error` trait，將 enum 轉換為錯誤型別。
+你可以查閱其文件以了解更多詳情。
+
+```rust
+// create the error type that represents all errors possible in our program
+#[derive(Debug, thiserror::Error)]
+enum Error {
+	#[error(transparent)]
+	Io(#[from] std::io::Error)
+}
+
+// we must manually implement serde::Serialize
+impl serde::Serialize for Error {
+	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+	where
+		S: serde::ser::Serializer,
+	{
+		serializer.serialize_str(self.to_string().as_ref())
+	}
+}
+
+#[tauri::command]
+fn my_custom_command() -> Result<(), Error> {
+	// This will return an error
+	std::fs::File::open("path/that/does/not/exist")?;
+	// Return `null` on success
+	Ok(())
+}
+```
+
+自訂錯誤型別的優點是讓所有可能的錯誤都變得明確，以便讀者能快速識別可能發生哪些錯誤。
+這能在日後檢視與重構程式碼時，為其他人（以及你自己）節省大量時間。<br/>
+它還讓你完全控制錯誤型別的序列化方式。
+在上面的範例中，我們只是將錯誤訊息作為字串傳回，但你可以為每個錯誤指派一個代碼，
+以便更輕鬆地將其對應到類似的 TypeScript 錯誤 enum，例如：
+
+```rust
+#[derive(Debug, thiserror::Error)]
+enum Error {
+  #[error(transparent)]
+  Io(#[from] std::io::Error),
+  #[error("failed to parse as string: {0}")]
+  Utf8(#[from] std::str::Utf8Error),
+}
+
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", content = "message")]
+#[serde(rename_all = "camelCase")]
+enum ErrorKind {
+  Io(String),
+  Utf8(String),
+}
+
+impl serde::Serialize for Error {
+  fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+  where
+    S: serde::ser::Serializer,
+  {
+    let error_message = self.to_string();
+    let error_kind = match self {
+      Self::Io(_) => ErrorKind::Io(error_message),
+      Self::Utf8(_) => ErrorKind::Utf8(error_message),
+    };
+    error_kind.serialize(serializer)
+  }
+}
+
+#[tauri::command]
+fn read() -> Result<Vec<u8>, Error> {
+  let data = std::fs::read("/path/to/file")?;
+	Ok(data)
+}
+```
+
+在前端，你現在會取得一個 `{ kind: 'io' | 'utf8', message: string }` 錯誤物件：
+
+```ts
+import { invoke } from '@tauri-apps/api/core';
+// ---cut---
+type ErrorKind = {
+  kind: 'io' | 'utf8';
+  message: string;
+};
+
+invoke('read').catch((e: ErrorKind) => {});
+```
+
+### 非同步命令
+
+在 Tauri 中，偏好使用非同步命令以不造成 UI 凍結或變慢的方式執行繁重工作。
+
+:::note
+
+非同步命令會使用 [`async_runtime::spawn`] 在獨立的非同步任務上執行。
+沒有 _async_ 關鍵字的命令會在主執行緒上執行，除非以 _#[tauri::command(async)]_ 定義。
+
+:::
+
+**如果你的命令需要非同步執行，只需將它宣告為 `async`。**
+
+:::caution
+
+使用 Tauri 建立非同步函式時需要小心。
+目前，你不能直接在非同步函式的簽章中包含借用（borrowed）引數。
+這類型的一些常見範例是 `&str` 與 `State<'_, Data>`。
+此限制在這裡追蹤：https://github.com/tauri-apps/tauri/issues/2533，解決方法如下所示。
+
+:::
+
+處理借用型別時，你必須做額外的變更。以下是你的兩個主要選項：
+
+**選項 1**：轉換型別，例如將 `&str` 轉換為未借用的類似型別，例如 `String`。
+這可能不適用於所有型別，例如 `State<'_, Data>`。
+
+_範例：_
+
+```rust
+# async fn some_async_function() {}
+// Declare the async function using String instead of &str, as &str is borrowed and thus unsupported
+#[tauri::command]
+async fn my_custom_command(value: String) -> String {
+	// Call another async function and wait for it to finish
+	some_async_function().await;
+	value
+}
+```
+
+**選項 2**：將傳回型別包裝在 [`Result`] 中。這種方法實作起來稍微困難一些，但適用於所有型別。
+
+使用傳回型別 `Result<a, b>`，將 `a` 替換為你想傳回的型別，或在想傳回 `null` 時使用 `()`；將 `b` 替換為出錯時要傳回的錯誤型別，或在不想傳回選擇性錯誤時使用 `()`。例如：
+
+- `Result<String, ()>` 用於傳回 String，且不傳回錯誤。
+- `Result<(), ()>` 用於傳回 `null`。
+- `Result<bool, Error>` 用於傳回布林值或錯誤，如上方[錯誤處理](#錯誤處理)章節所示。
+
+_範例：_
+
+```rust
+# async fn some_async_function() {}
+// Return a Result<String, ()> to bypass the borrowing issue
+#[tauri::command]
+async fn my_custom_command(value: &str) -> Result<String, ()> {
+	// Call another async function and wait for it to finish
+	some_async_function().await;
+	// Note that the return value must be wrapped in `Ok()` now.
+	Ok(format!("{}", value))
+}
+```
+
+##### 從 JavaScript 呼叫
+
+由於從 JavaScript 呼叫命令本來就會傳回 promise，它的運作方式與任何其他命令相同：
+
+```javascript
+import { invoke } from '@tauri-apps/api/core';
+// ---cut---
+invoke('my_custom_command', { value: 'Hello, Async!' }).then(() =>
+  console.log('Completed!')
+);
+```
+
+### 通道
+
+Tauri 通道是將串流資料（例如串流 HTTP 回應）傳送到前端的建議機制。
+以下範例讀取檔案，並以 4096 位元組的區塊通知前端進度：
+
+```rust
+use tokio::io::AsyncReadExt;
+
+#[tauri::command]
+async fn load_image(path: std::path::PathBuf, reader: tauri::ipc::Channel<&[u8]>) {
+  // for simplicity this example does not include error handling
+  let mut file = tokio::fs::File::open(path).await.unwrap();
+
+  let mut chunk = vec![0; 4096];
+
+  loop {
+    let len = file.read(&mut chunk).await.unwrap();
+    if len == 0 {
+      // Length of zero means end of file.
+      break;
+    }
+    reader.send(&chunk).unwrap();
+  }
+}
+```
+
+更多資訊請參閱[通道文件]。
+
+### 在命令中存取 WebviewWindow
+
+命令可以存取呼叫該訊息的 `WebviewWindow` 執行個體：
+
+```rust title="src-tauri/src/lib.rs"
+#[tauri::command]
+async fn my_custom_command(webview_window: tauri::WebviewWindow) {
+	println!("WebviewWindow: {}", webview_window.label());
+}
+```
+
+### 在命令中存取 AppHandle
+
+命令可以存取 `AppHandle` 執行個體：
+
+```rust title="src-tauri/src/lib.rs"
+#[tauri::command]
+async fn my_custom_command(app_handle: tauri::AppHandle) {
+	use tauri::Manager;
+	use tauri_plugin_global_shortcut::GlobalShortcutExt;
+	let app_dir = app_handle.path().app_data_dir();
+	app_handle.global_shortcut().register("CTRL + U");
+}
+```
+
+:::tip
+
+`AppHandle` 與 `WebviewWindow` 都接受泛型參數 `R: Runtime`，
+當 `tauri` 中啟用 `wry` 功能時（預設啟用），
+我們會將泛型預設為 `Wry` 執行期，因此你可以直接使用它，
+但如果你想使用不同的執行期，例如 [mock 執行期]，
+你需要像這樣撰寫函式
+
+```rust title="src-tauri/src/lib.rs" ins="<R: Runtime>" ins="<R>"
+use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+#[tauri::command]
+async fn my_custom_command<R: Runtime>(app_handle: AppHandle<R>, webview_window: WebviewWindow<R>) {
+  let app_dir = app_handle.path().app_data_dir();
+  app_handle
+    .global_shortcut()
+    .register("CTRL + U");
+  println!("WebviewWindow: {}", webview_window.label());
+}
+```
+
+:::
+
+### 存取受管理的狀態
+
+Tauri 可以使用 `tauri::Builder` 上的 `manage` 函式來管理狀態。
+狀態可以在命令上使用 `tauri::State` 存取：
+
+```rust title="src-tauri/src/lib.rs"
+struct MyState(String);
+
+#[tauri::command]
+fn my_custom_command(state: tauri::State<MyState>) {
+	assert_eq!(state.0 == "some state value", true);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+	tauri::Builder::default()
+		.manage(MyState("some state value".into()))
+		.invoke_handler(tauri::generate_handler![my_custom_command])
+		.run(tauri::generate_context!())
+		.expect("error while running tauri application");
+}
+```
+
+### 存取原始請求
+
+Tauri 命令也可以存取完整的 [`tauri::ipc::Request`] 物件，其中包含原始主體酬載與請求標頭。
+
+```rust
+#[derive(Debug, thiserror::Error)]
+enum Error {
+  #[error("unexpected request body")]
+  RequestBodyMustBeRaw,
+  #[error("missing `{0}` header")]
+  MissingHeader(&'static str),
+}
+
+impl serde::Serialize for Error {
+  fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+  where
+    S: serde::ser::Serializer,
+  {
+    serializer.serialize_str(self.to_string().as_ref())
+  }
+}
+
+#[tauri::command]
+fn upload(request: tauri::ipc::Request) -> Result<(), Error> {
+  let tauri::ipc::InvokeBody::Raw(upload_data) = request.body() else {
+    return Err(Error::RequestBodyMustBeRaw);
+  };
+  let Some(authorization_header) = request.headers().get("Authorization") else {
+    return Err(Error::MissingHeader("Authorization"));
+  };
+
+  // upload...
+
+  Ok(())
+}
+```
+
+在前端，你可以透過在酬載引數上提供 ArrayBuffer 或 Uint8Array 來呼叫 invoke() 傳送原始請求主體，
+並在第三個引數中包含請求標頭：
+
+```js
+const data = new Uint8Array([1, 2, 3]);
+await window.__TAURI__.core.invoke('upload', data, {
+  headers: {
+    Authorization: 'apikey',
+  },
+});
+```
+
+### 建立多個命令
+
+`tauri::generate_handler!` 巨集接受一個命令陣列。若要註冊
+多個命令，你不能多次呼叫 invoke_handler。只有最後一次
+呼叫會被使用。你必須將每個命令傳遞給單一次
+`tauri::generate_handler!` 呼叫。
+
+```rust title="src-tauri/src/lib.rs"
+#[tauri::command]
+fn cmd_a() -> String {
+	"Command a".into()
+}
+#[tauri::command]
+fn cmd_b() -> String {
+	"Command b".into()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+	tauri::Builder::default()
+		.invoke_handler(tauri::generate_handler![cmd_a, cmd_b])
+		.run(tauri::generate_context!())
+		.expect("error while running tauri application");
+}
+```
+
+### 完整範例
+
+上述任何或全部功能都可以組合使用：
+
+```rust title="src-tauri/src/lib.rs"
+struct Database;
+
+#[derive(serde::Serialize)]
+struct CustomResponse {
+	message: String,
+	other_val: usize,
+}
+
+async fn some_other_function() -> Option<String> {
+	Some("response".into())
+}
+
+#[tauri::command]
+async fn my_custom_command(
+	window: tauri::WebviewWindow,
+	number: usize,
+	database: tauri::State<'_, Database>,
+) -> Result<CustomResponse, String> {
+	println!("Called from {}", window.label());
+	let result: Option<String> = some_other_function().await;
+	if let Some(message) = result {
+		Ok(CustomResponse {
+			message,
+			other_val: 42 + number,
+		})
+	} else {
+		Err("No result".into())
+	}
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+	tauri::Builder::default()
+		.manage(Database {})
+		.invoke_handler(tauri::generate_handler![my_custom_command])
+		.run(tauri::generate_context!())
+		.expect("error while running tauri application");
+}
+```
+
+```javascript
+import { invoke } from '@tauri-apps/api/core';
+
+// Invocation from JavaScript
+invoke('my_custom_command', {
+  number: 42,
+})
+  .then((res) =>
+    console.log(`Message: ${res.message}, Other Val: ${res.other_val}`)
+  )
+  .catch((e) => console.error(e));
+```
+
+## 事件系統
+
+事件系統是前端與 Rust 之間較簡單的溝通機制。
+與命令不同，事件不具型別安全、一律是非同步的、不能傳回值，且只支援 JSON 酬載。
+
+### 全域事件
+
+若要觸發全域事件，可以使用 [event.emit] 或 [WebviewWindow#emit] 函式：
+
+```js
+import { emit } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+
+// emit(eventName, payload)
+emit('file-selected', '/path/to/file');
+
+const appWebview = getCurrentWebviewWindow();
+appWebview.emit('route-changed', { url: window.location.href });
+```
+
+:::note
+全域事件會傳遞給**所有**監聽器
+:::
+
+### Webview 事件
+
+若要觸發事件給特定 webview 註冊的監聽器，可以使用 [event.emitTo] 或 [WebviewWindow#emitTo] 函式：
+
+```js
+import { emitTo } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+
+// emitTo(webviewLabel, eventName, payload)
+emitTo('settings', 'settings-update-requested', {
+  key: 'notification',
+  value: 'all',
+});
+
+const appWebview = getCurrentWebviewWindow();
+appWebview.emitTo('editor', 'file-changed', {
+  path: '/path/to/file',
+  contents: 'file contents',
+});
+```
+
+:::note
+特定 webview 的事件**不會**觸發給一般的全域事件監聽器。
+若要監聽**任何**事件，你必須向 [event.listen] 函式提供 `{ target: { kind: 'Any' } }` 選項，
+這會將監聽器定義為所發出事件的全面接收者（catch-all）：
+
+```js
+import { listen } from '@tauri-apps/api/event';
+listen(
+  'state-changed',
+  (event) => {
+    console.log('got state changed event', event);
+  },
+  {
+    target: { kind: 'Any' },
+  }
+);
+```
+
+:::
+
+### 監聽事件
+
+<FrontendListen />
+
+若要了解如何從 Rust 程式碼監聽事件與發出事件，請參閱 [Rust 事件系統文件]。
+
+[從 Rust 呼叫前端]: /zh-tw/develop/calling-frontend/
+[`async_runtime::spawn`]: https://docs.rs/tauri/2.0.0/tauri/async_runtime/fn.spawn.html
+[`serde::serialize`]: https://docs.serde.rs/serde/trait.Serialize.html
+[`serde::deserialize`]: https://docs.serde.rs/serde/trait.Deserialize.html
+[`tauri::ipc::Response`]: https://docs.rs/tauri/2.0.0/tauri/ipc/struct.Response.html
+[`tauri::ipc::Request`]: https://docs.rs/tauri/2.0.0/tauri/ipc/struct.Request.html
+[`thiserror`]: https://github.com/dtolnay/thiserror
+[`result`]: https://doc.rust-lang.org/std/result/index.html
+[event.emit]: /zh-tw/reference/javascript/api/namespaceevent/#emit
+[event.listen]: /zh-tw/reference/javascript/api/namespaceevent/#listen
+[WebviewWindow#emit]: /zh-tw/reference/javascript/api/namespacewebviewwindow/#emit
+[event.emitTo]: /zh-tw/reference/javascript/api/namespaceevent/#emitto
+[WebviewWindow#emitTo]: /zh-tw/reference/javascript/api/namespacewebviewwindow/#emitto
+[Rust 事件系統文件]: /zh-tw/develop/calling-frontend/#事件系統
+[通道文件]: /zh-tw/develop/calling-frontend/#通道
+[從前端呼叫 Rust]: /zh-tw/develop/calling-rust/
+[mock 執行期]: https://docs.rs/tauri/2.0.0/tauri/test/struct.MockRuntime.html

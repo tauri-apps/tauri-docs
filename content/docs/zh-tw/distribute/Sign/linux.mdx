@@ -1,0 +1,82 @@
+---
+title: Linux 程式碼簽署
+sidebar:
+  label: Linux
+  order: 13
+i18nReady: true
+---
+
+本指南提供 Linux 套件程式碼簽署的資訊。
+雖然在 Linux 上部署應用程式並不需要簽署產物，
+但它可以用來提高對您所部署應用程式的信任。
+簽署二進位檔可讓終端使用者驗證它們是正版的，且未被其他不受信任的實體修改。
+
+## 簽署 AppImage
+
+AppImage 可以使用 gpg 或 gpg2 簽署。
+
+### 先決條件
+
+必須準備一把用於簽署的金鑰。可以使用以下方式產生新的金鑰：
+
+```shell
+gpg2 --full-gen-key
+```
+
+如需更多資訊，請參閱 gpg 或 gpg2 文件。
+您應格外小心，將私密金鑰與公開金鑰備份在安全的位置。
+
+### 簽署
+
+您可以透過設定以下環境變數，在 AppImage 中嵌入簽章：
+
+- **SIGN**：設定為 `1` 以簽署 AppImage。
+- **SIGN_KEY**：選用變數，用於使用特定的 GPG Key ID 進行簽署。
+- **APPIMAGETOOL_SIGN_PASSPHRASE**：簽署金鑰密碼。如果未設定，gpg 會顯示對話框讓您輸入。在 CI/CD 平台上建置時必須設定此項。
+- **APPIMAGETOOL_FORCE_SIGN**：預設即使簽署失敗也會產生 AppImage。若要在發生錯誤時結束，您可以將此變數設定為 `1`。
+
+您可以執行以下命令來顯示嵌入在 AppImage 中的簽章：
+
+```shell
+./src-tauri/target/release/bundle/appimage/$APPNAME_$VERSION_amd64.AppImage --appimage-signature
+```
+
+請注意，您需要根據您的設定將 $APPNAME 與 $VERSION 值變更為正確的值。
+
+:::caution
+
+**簽章不會被驗證**
+
+AppImage 不會驗證簽章，因此您不能依賴它來檢查檔案是否被竄改。
+使用者必須使用 AppImage validate 工具手動驗證簽章。
+這需要您在經過驗證的管道（例如透過 TLS 提供服務的網站）上發布您的 key ID，
+以便終端使用者檢視與驗證。
+
+如需更多資訊，請參閱[官方 AppImage 文件]。
+
+:::
+
+[官方 AppImage 文件]: https://docs.appimage.org/packaging-guide/optional/signatures.html
+
+### 驗證簽章
+
+AppImage validate 工具可以從[這裡](https://github.com/AppImageCommunity/AppImageUpdate/releases/tag/continuous)下載。
+選取其中一個 `validate-$PLATFORM.AppImage` 檔案。
+
+執行以下命令來驗證簽章：
+
+```shell
+chmod +x validate-$PLATFORM.AppImage
+./validate-$PLATFORM.AppImage $TAURI_OUTPUT.AppImage
+```
+
+如果簽章有效，輸出將為：
+
+```
+Validation result: validation successful
+Signatures found with key fingerprints: $KEY_ID
+====================
+Validator report:
+Signature checked for key with fingerprint $KEY_ID:
+Validation successful
+```

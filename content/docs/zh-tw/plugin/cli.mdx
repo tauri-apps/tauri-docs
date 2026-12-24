@@ -1,0 +1,286 @@
+---
+title: 命令列介面（CLI）
+description: 解析命令列介面的引數。
+plugin: cli
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+Tauri 讓你的應用程式能透過 [clap](https://github.com/clap-rs/clap)（一個強健的命令列引數解析器）擁有 CLI。只要在你的 `tauri.conf.json` 檔案中進行簡單的 CLI 定義，你就能定義介面，並在 JavaScript 和／或 Rust 中讀取其引數比對對應表。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+- Windows
+  - 由於作業系統的限制，正式版應用程式預設無法將文字寫回呼叫它的主控台。請查看 [tauri#8305](https://github.com/tauri-apps/tauri/issues/8305#issuecomment-1826871949) 以了解替代做法。{/* TODO: Inline the instructions into this guide */}
+
+## 設定
+
+安裝 CLI 外掛即可開始。
+
+<Tabs>
+	<TabItem label="自動">
+
+    	使用你專案的套件管理器來新增相依性：
+
+    	<CommandTabs
+            npm="npm run tauri add cli"
+            yarn="yarn run tauri add cli"
+            pnpm="pnpm tauri add cli"
+            deno="deno task tauri add cli"
+            bun="bun tauri add cli"
+            cargo="cargo tauri add cli"
+    	/>
+
+  	</TabItem>
+    <TabItem label="手動">
+    	<Steps>
+
+        1. 在 `src-tauri` 資料夾中執行以下命令，將外掛新增到專案在 `Cargo.toml` 中的相依性：
+
+            ```sh frame=none
+            cargo add tauri-plugin-cli --target 'cfg(any(target_os = "macos", windows, target_os = "linux"))'
+            ```
+
+    		2.	修改 `lib.rs` 以初始化外掛：
+
+            ```rust title="src-tauri/src/lib.rs" ins={5-6}
+            #[cfg_attr(mobile, tauri::mobile_entry_point)]
+            pub fn run() {
+                tauri::Builder::default()
+                    .setup(|app| {
+                        #[cfg(desktop)]
+                        app.handle().plugin(tauri_plugin_cli::init());
+                        Ok(())
+                    })
+                    .run(tauri::generate_context!())
+                    .expect("error while running tauri application");
+            }
+            ```
+
+    		3.	使用你偏好的 JavaScript 套件管理器安裝 JavaScript Guest 綁定：
+
+            <CommandTabs
+                npm="npm install @tauri-apps/plugin-cli"
+                yarn="yarn add @tauri-apps/plugin-cli"
+                pnpm="pnpm add @tauri-apps/plugin-cli"
+                deno="deno add npm:@tauri-apps/plugin-cli"
+                bun="bun add @tauri-apps/plugin-cli"
+            />
+
+    	</Steps>
+    </TabItem>
+
+</Tabs>
+
+## 基本設定
+
+在 `tauri.conf.json` 中，你可以使用以下結構來設定介面：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "plugins": {
+    "cli": {
+      "description": "Tauri CLI Plugin Example",
+      "args": [
+        {
+          "short": "v",
+          "name": "verbose",
+          "description": "Verbosity level"
+        }
+      ],
+      "subcommands": {
+        "run": {
+          "description": "Run the application",
+          "args": [
+            {
+              "name": "debug",
+              "description": "Run application in debug mode"
+            },
+            {
+              "name": "release",
+              "description": "Run application in release mode"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+```
+
+:::note
+
+此處的所有 JSON 設定都只是範例，為了清楚起見，省略了許多其他欄位。
+
+:::
+
+## 新增引數
+
+`args` 陣列代表其命令或子命令所接受的引數清單。
+
+{/* TODO: List available configuration */}
+
+### 位置引數
+
+位置引數是透過它在引數清單中的位置來識別的。使用以下設定：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "args": [
+    {
+      "name": "source",
+      "index": 1,
+      "takesValue": true
+    },
+    {
+      "name": "destination",
+      "index": 2,
+      "takesValue": true
+    }
+  ]
+}
+```
+
+使用者可以將你的應用程式以 `./app tauri.txt dest.txt` 方式執行，而引數比對對應表會將 `source` 定義為 `"tauri.txt"`，並將 `destination` 定義為 `"dest.txt"`。
+
+### 具名引數
+
+具名引數是（鍵、值）配對，其中鍵用來識別值。使用以下設定：
+
+```json title="tauri-src/tauri.conf.json"
+{
+  "args": [
+    {
+      "name": "type",
+      "short": "t",
+      "takesValue": true,
+      "multiple": true,
+      "possibleValues": ["foo", "bar"]
+    }
+  ]
+}
+```
+
+使用者可以將你的應用程式以 `./app --type foo bar`、`./app -t foo -t bar` 或 `./app --type=foo,bar` 方式執行，而引數比對對應表會將 `type` 定義為 `["foo", "bar"]`。
+
+### 旗標引數
+
+旗標引數是獨立的鍵，其存在與否可為你的應用程式提供資訊。使用以下設定：
+
+```json title="tauri-src/tauri.conf.json"
+{
+  "args": [
+    {
+      "name": "verbose",
+      "short": "v"
+    }
+  ]
+}
+```
+
+使用者可以將你的應用程式以 `./app -v -v -v`、`./app --verbose --verbose --verbose` 或 `./app -vvv` 方式執行，而引數比對對應表會將 `verbose` 定義為 `true`，且 `occurrences = 3`。
+
+## 子命令
+
+有些 CLI 應用程式具有作為子命令的額外介面。例如，`git` CLI 有 `git branch`、`git commit` 和 `git push`。你可以使用 `subcommands` 陣列來定義額外的巢狀介面：
+
+```json title="tauri-src/tauri.conf.json"
+{
+  "cli": {
+    ...
+    "subcommands": {
+      "branch": {
+        "args": []
+      },
+      "push": {
+        "args": []
+      }
+    }
+  }
+}
+```
+
+它的設定與根應用程式設定相同，包含 `description`、`longDescription`、`args` 等。
+
+## 使用方式
+
+CLI 外掛同時提供 JavaScript 和 Rust 版本。
+
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
+
+```javascript
+import { getMatches } from '@tauri-apps/plugin-cli';
+// when using `"withGlobalTauri": true`, you may use
+// const { getMatches } = window.__TAURI__.cli;
+
+const matches = await getMatches();
+if (matches.subcommand?.name === 'run') {
+  // `./your-app run $ARGS` was executed
+  const args = matches.subcommand.matches.args;
+  if (args.debug?.value === true) {
+    // `./your-app run --debug` was executed
+  }
+  if (args.release?.value === true) {
+    // `./your-app run --release` was executed
+  }
+}
+```
+
+  </TabItem>
+  <TabItem label="Rust">
+
+```rust title="src-tauri/src/lib.rs" {1, 6-18}
+use tauri_plugin_cli::CliExt;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+   tauri::Builder::default()
+       .plugin(tauri_plugin_cli::init())
+       .setup(|app| {
+           match app.cli().matches() {
+               // `matches` here is a Struct with { args, subcommand }.
+               // `args` is `HashMap<String, ArgData>` where `ArgData` is a struct with { value, occurrences }.
+               // `subcommand` is `Option<Box<SubcommandMatches>>` where `SubcommandMatches` is a struct with { name, matches }.
+               Ok(matches) => {
+                   println!("{:?}", matches)
+               }
+               Err(_) => {}
+           }
+           Ok(())
+       })
+       .run(tauri::generate_context!())
+       .expect("error while running tauri application");
+}
+```
+
+  </TabItem>
+</Tabs>
+
+## 權限
+
+預設情況下，所有可能危險的外掛命令和範圍都會被封鎖，無法存取。你必須修改 `capabilities` 設定中的權限來啟用這些功能。
+
+如需更多資訊，請參閱 [capabilities 概覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={6}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": ["cli:default"]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

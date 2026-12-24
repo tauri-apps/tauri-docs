@@ -1,0 +1,125 @@
+---
+title: 作業系統資訊
+description: 讀取作業系統相關資訊。
+plugin: os
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+使用作業系統資訊外掛讀取作業系統相關資訊。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝作業系統資訊外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用你專案的套件管理器加入相依套件：
+
+    <CommandTabs npm="npm run tauri add os"
+          yarn="yarn run tauri add os"
+          pnpm="pnpm tauri add os"
+          deno="deno task tauri add os"
+          bun="bun tauri add os"
+          cargo="cargo tauri add os" />
+
+  </TabItem>
+  <TabItem label="手動">
+    <Steps>
+
+    1. 在 `src-tauri` 資料夾中執行以下指令，將外掛加入專案在 `Cargo.toml` 中的相依套件：
+
+        ```sh frame=none
+        cargo add tauri-plugin-os
+        ```
+
+    2.  修改 `lib.rs` 以初始化外掛：
+
+        ```rust title="src-tauri/src/lib.rs" ins={4}
+        #[cfg_attr(mobile, tauri::mobile_entry_point)]
+        pub fn run() {
+            tauri::Builder::default()
+                .plugin(tauri_plugin_os::init())
+                .run(tauri::generate_context!())
+                .expect("error while running tauri application");
+        }
+        ```
+
+    3.  如果你想在 JavaScript 中使用，也請安裝 npm 套件：
+
+        <CommandTabs
+            npm="npm install @tauri-apps/plugin-os"
+            yarn="yarn add @tauri-apps/plugin-os"
+            pnpm="pnpm add @tauri-apps/plugin-os"
+            deno="deno add npm:@tauri-apps/plugin-os"
+            bun="bun add @tauri-apps/plugin-os"
+        />
+
+    </Steps>
+  </TabItem>
+</Tabs>
+
+## 使用方式
+
+透過此外掛，你可以查詢目前作業系統的多項資訊。所有可用函式請參閱 [JavaScript API](/zh-tw/reference/javascript/os/) 或 [Rust API](https://docs.rs/tauri-plugin-os/) 參考文件。
+
+{/* TODO: Link to which language to use, frontend vs. backend guide when it's made */}
+
+#### 範例：作業系統平台
+
+`platform` 會回傳一個描述目前使用中之特定作業系統的字串。該值在編譯時設定。可能的值有 `linux`、`macos`、`ios`、`freebsd`、`dragonfly`、`netbsd`、`openbsd`、`solaris`、`android`、`windows`。
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```javascript
+import { platform } from '@tauri-apps/plugin-os';
+// when using `"withGlobalTauri": true`, you may use
+// const { platform } = window.__TAURI__.os;
+
+const currentPlatform = platform();
+console.log(currentPlatform);
+// Prints "windows" to the console
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let platform = tauri_plugin_os::platform();
+println!("Platform: {}", platform);
+// Prints "windows" to the terminal
+```
+
+</TabItem>
+</Tabs>
+
+## 權限
+
+預設情況下，所有可能危險的外掛指令與範圍都會被封鎖且無法存取。你必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+如需更多資訊，請參閱 [capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4}
+{
+  "permissions": [
+    ...,
+    "os:default"
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

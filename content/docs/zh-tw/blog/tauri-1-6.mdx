@@ -1,0 +1,45 @@
+---
+title: Tauri 1.6.0 發布公告
+date: 2024-02-19
+authors: lucasfernog
+excerpt: Tauri 團隊很高興宣布 1.6.0 版本發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+Tauri 團隊很高興宣布 1.6 版本發布。此版本包含數項新功能與重要的錯誤修正，例如 macOS 上改進的程式碼簽署、更新程式的增強，以及所有平台上的事件迴圈當機問題。
+
+## 升級
+
+請確保將 NPM 與 Cargo 相依套件都更新至 1.6.0 版本。你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn upgrade @tauri-apps/cli @tauri-apps/api --latest"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+  cargo="cargo update"
+/>
+
+## 1.6.0 的內容
+
+### 事件迴圈當機
+
+我們終於取得了良好的堆疊追蹤，並修復了所有平台上一個存在已久的當機問題。
+這個當機問題很難修復，因為它只會在應用程式長時間執行時發生，
+因此我們感謝每一位確認修復有效的人。
+
+### 程式碼簽署改進
+
+Tauri 現在會偵測 macOS 應用程式套件（app bundle）內巢狀的 dylib、app、xpc 與 framework，並對它們逐一進行程式碼簽署。這能確保你的應用程式可以使用一些外部函式庫，並完成程式碼簽署與公證。
+
+### 更新程式增強
+
+自動更新程式現在會在 Windows 上保留命令列引數。
+
+### 其他變更
+
+查看完整的變更清單：
+
+- [tauri](https://github.com/tauri-apps/tauri/releases/tag/tauri-v1.6.0)
+- [tauri-cli](https://github.com/tauri-apps/tauri/releases/tag/tauri-cli-v1.5.10)
+- [tauri-bundler](https://github.com/tauri-apps/tauri/releases/tag/tauri-bundler-v1.5.0)

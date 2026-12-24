@@ -1,0 +1,245 @@
+---
+title: HTTP 標頭
+author: 39zde <git@39zde>
+sidebar:
+  order: 7
+i18nReady: true
+---
+
+import SinceVersion from '../../../../components/SinceVersion.astro';
+
+<SinceVersion version="2.1.0" />
+
+在設定中定義的標頭會隨回應一併傳送至 webview。
+這不包括 IPC 訊息與錯誤回應。
+更具體地說，透過
+<a href="https://github.com/tauri-apps/tauri/blob/8e8312bb8201ccc609e4bbc1a990bdc314daa00f/crates/tauri/src/protocol/tauri.rs#L103" target="_blank">crates/tauri/src/protocol/tauri.rs ↗</a>
+中的 `get_response` 函式傳送的每個回應，都會包含這些標頭。
+
+### 標頭名稱
+
+標頭名稱僅限於：
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Credentials" target="_blank">Access-Control-Allow-Credentials ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Headers" target="_blank">Access-Control-Allow-Headers ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Methods" target="_blank">Access-Control-Allow-Methods ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Expose-Headers" target="_blank">Access-Control-Expose-Headers ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Max-Age" target="_blank">Access-Control-Max-Age ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy" target="_blank">Cross-Origin-Embedder-Policy ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Opener-Policy" target="_blank">Cross-Origin-Opener-Policy ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Resource-Policy" target="_blank">Cross-Origin-Resource-Policy ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy" target="_blank">Permissions-Policy ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Service-Worker-Allowed" target="_blank">Service-Worker-Allowed ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Timing-Allow-Origin" target="_blank">Timing-Allow-Origin ↗</a>
+- <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options" target="_blank">X-Content-Type-Options ↗</a>
+- Tauri-Custom-Header
+
+:::note
+`Tauri-Custom-Header` 並非供正式環境使用。
+:::
+
+:::note
+<a href="../csp/">Content-Security-Policy（CSP）</a>不在此處定義。
+:::
+
+### 如何設定標頭
+
+- 使用字串
+- 使用字串陣列
+- 使用物件／鍵值對，其中值必須是字串
+- 使用 null
+
+標頭值在實際回應中一律會轉換為字串。視設定檔案的寫法而定，某些標頭值需要組合而成。
+以下是組合方式的規則：
+
+- `string`：產生的標頭值維持不變
+- `array`：各項目以 `, ` 連接，形成產生的標頭值
+- `key-value`：各項目由「鍵 + 空格 + 值」組成，之後再以 `; ` 連接，形成產生的標頭值
+- `null`：該標頭將被忽略
+
+### 範例
+
+```jsonc title="src-tauri/tauri.conf.json"
+{
+ //...
+  "app":{
+    //...
+    "security": {
+      //...
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp",
+        "Timing-Allow-Origin": [
+          "https://developer.mozilla.org",
+          "https://example.com",
+        ],
+        "X-Content-Type-Options": null, // gets ignored
+        "Access-Control-Expose-Headers": "Tauri-Custom-Header",
+        "Tauri-Custom-Header": {
+          "key1": "'value1' 'value2'",
+          "key2": "'value3'"
+        }
+      },
+      // notice how the CSP is not defined under headers
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost",
+    }
+  }
+}
+```
+
+:::note
+`Tauri-Custom-Header` 並非供正式環境使用。
+測試時：請記得相應設定 `Access-Control-Expose-Headers`。
+:::
+
+在此範例中，`Cross-Origin-Opener-Policy` 與 `Cross-Origin-Embedder-Policy` 的設定是為了
+允許使用 <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer" target="_blank">`SharedArrayBuffer ↗`</a>。
+`Timing-Allow-Origin` 允許從所列網站載入的指令碼，透過 <a href="https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/Resource_timing" target="_blank">Resource Timing API ↗</a> 存取詳細的網路計時資料。
+
+對於 helloworld 範例，此設定產生的結果如下：
+
+```http
+access-control-allow-origin:  http://tauri.localhost
+access-control-expose-headers: Tauri-Custom-Header
+content-security-policy: default-src 'self'; connect-src ipc: http://ipc.localhost; script-src 'self' 'sha256-Wjjrs6qinmnr+tOry8x8PPwI77eGpUFR3EEGZktjJNs='
+content-type: text/html
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+tauri-custom-header: key1 'value1' 'value2'; key2 'value3'
+timing-allow-origin: https://developer.mozilla.org, https://example.com
+```
+
+### 框架
+
+某些開發環境需要額外設定，以模擬正式環境。
+
+:::note
+為了讓標頭在這些框架中正常運作，你可能需要在框架的設定（開發模式）與 Tauri 設定（建置模式）兩處都定義它們。原因如下：
+- 框架在建置時不會包含其設定檔案中定義的標頭。
+- Tauri 無法將標頭注入框架的開發伺服器——它只能將標頭注入最終的建置輸出。
+:::
+
+#### JavaScript/TypeScript
+
+對於使用建置工具 **Vite** 的設定（包括 **Qwik、React、Solid、Svelte 與 Vue**），請將所需的標頭加入 `vite.config.ts`。
+```typescript title=vite.config.ts
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  // ...
+  server: {
+      // ...
+      headers: {
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+        'Timing-Allow-Origin': 'https://developer.mozilla.org, https://example.com',
+        'Access-Control-Expose-Headers': 'Tauri-Custom-Header',
+        'Tauri-Custom-Header': "key1 'value1' 'value2'; key2 'value3'"
+      },
+    },
+})
+```
+有時 `vite.config.ts` 會整合進框架的設定檔案中，但設定方式維持不變。
+若是 **Angular**，請將它們加入 `angular.json`。
+```json title=angular.json
+{
+  //...
+  "projects":{
+    //...
+    "insert-project-name":{
+      //...
+      "architect":{
+        //...
+        "serve":{
+          //...
+          "options":{
+            //...
+            "headers":{
+              "Cross-Origin-Opener-Policy": "same-origin",
+              "Cross-Origin-Embedder-Policy": "require-corp",
+              "Timing-Allow-Origin": "https://developer.mozilla.org, https://example.com",
+              "Access-Control-Expose-Headers": "Tauri-Custom-Header",
+              "Tauri-Custom-Header": "key1 'value1' 'value2'; key2 'value3'"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+若是 **Nuxt**，則加入 `nuxt.config.ts`。
+```typescript title=nuxt.config.ts
+export default defineNuxtConfig({
+  //...
+  vite: {
+    //...
+    server: {
+      //...
+      headers:{
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+        'Timing-Allow-Origin': 'https://developer.mozilla.org, https://example.com',
+        'Access-Control-Expose-Headers': 'Tauri-Custom-Header',
+        'Tauri-Custom-Header': "key1 'value1' 'value2'; key2 'value3'"
+      }
+    },
+  },
+});
+```
+**Next.js** 不依賴 **Vite**，因此做法不同。
+更多資訊請參閱 <a href="https://nextjs.org/docs/pages/api-reference/next-config-js/headers" target="_blank">此處 ↗</a>。
+標頭定義於 `next.config.js` 中。
+```javascript title=next.config.js
+module.exports = {
+  //...
+  async headers() {
+    return [
+      {
+        source: '/*',
+        headers: [
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin',
+          },
+          {
+            key: 'Cross-Origin-Embedder-Policy',
+            value: 'require-corp',
+          },
+          {
+            key: 'Timing-Allow-Origin',
+            value: 'https://developer.mozilla.org, https://example.com',
+          },
+          {
+            key: 'Access-Control-Expose-Headers',
+            value: 'Tauri-Custom-Header',
+          },
+          {
+            key: 'Tauri-Custom-Header',
+            value: "key1 'value1' 'value2'; key2 'value3'",
+          },
+        ],
+      },
+    ]
+  },
+}
+```
+
+
+#### Rust
+
+對於 **Yew** 與 **Leptos**，請將標頭加入 `Trunk.toml`
+
+```toml title=Trunk.toml
+#...
+[serve]
+#...
+headers = { 
+  "Cross-Origin-Opener-Policy" = "same-origin",
+  "Cross-Origin-Embedder-Policy" = "require-corp",
+  "Timing-Allow-Origin" = "https://developer.mozilla.org, https://example.com",
+  "Access-Control-Expose-Headers" = "Tauri-Custom-Header",
+  "Tauri-Custom-Header" = "key1 'value1' 'value2'; key2 'value3'"
+}
+
+```
+
