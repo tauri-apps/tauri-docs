@@ -35,3 +35,8 @@ figure > img {
 .text-center {
   text-align: center;
 }
+
+// Code reads left-to-right in RTL locales too, otherwise long lines start scrolled to their end
+.expressive-code {
+  direction: ltr;
+}
