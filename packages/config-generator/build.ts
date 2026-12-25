@@ -129,6 +129,7 @@ async function generatePageFromSchema(
   # - https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-utils/src/config.rs
 
   title: ${pageTitle}
+  lastUpdated: false
   sidebar:
     order: ${sidebarOrder}\n---`,
   ];
