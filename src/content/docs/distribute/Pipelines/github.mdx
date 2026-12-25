@@ -89,7 +89,7 @@ jobs:
             args: '--target x86_64-apple-darwin'
           - platform: 'ubuntu-22.04'
             args: ''
-          - platform: 'ubuntu-22.04-arm' # Only available in public repos.
+          - platform: 'ubuntu-22.04-arm' # for Arm based Linux.
             args: ''
           - platform: 'windows-latest'
             args: ''
@@ -149,7 +149,9 @@ Carefully read through the [Usage limits, billing, and administration](https://d
 ## Arm Runner Compilation
 
 :::note[August 2025 Update]
-Github has [released](https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/#get-started) publicly available `ubuntu-22.04-arm` and `ubuntu-24.04-arm` runners. You can use these to build your app for Arm64 in public repos with the workflow example above.
+Github has [released](https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/#get-started) publicly available `ubuntu-22.04-arm` and `ubuntu-24.04-arm` runners. You can use these to build your app for Arm64 with the workflow example above. Since January 2026 they are also [available in private repositories](https://github.blog/changelog/2026-01-29-arm64-standard-runners-are-now-available-in-private-repositories/).
+
+Some third-party runner providers also offer native Arm64 Linux machines. To use one, set `platform` to its runner label and add the same label to the `if` condition of the dependency step.
 :::
 
 This workflow uses [`pguyot/arm-runner-action`](https://github.com/pguyot/arm-runner-action) to compile directly on an emulated Arm runner. This bridges the gap for missing cross-architecture build support in the AppImage tooling.
