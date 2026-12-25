@@ -214,6 +214,36 @@ const updateResult = await db.execute(
   </TabItem>
 </Tabs>
 
+## Reading Data
+
+The `Database` class has two functions to run a statement, and they differ in what they return, not in the kind of statement they accept:
+
+- `execute()` returns the number of affected rows (`rowsAffected`) and, on SQLite and MySQL, the last inserted id (`lastInsertId`). It never returns rows from the database.
+- `select()` returns the rows produced by the statement as an array of objects keyed by column name.
+
+Use `select()` for any statement that produces rows, which includes `SELECT` queries and statements with a `RETURNING` clause. On PostgreSQL `lastInsertId` is not set, so use `select()` with `RETURNING` to get the id of an inserted row:
+
+```typescript
+import Database from '@tauri-apps/plugin-sql';
+const db = await Database.load('sqlite:test.db');
+// ---cut---
+// returns the matching rows
+const todos = await db.select<{ id: number; title: string }[]>(
+  'SELECT id, title FROM todos WHERE status = $1',
+  ['done']
+);
+
+// returns the inserted row's id instead of only the number of affected rows
+const inserted = await db.select<{ id: number }[]>(
+  'INSERT INTO todos (title, status) VALUES ($1, $2) RETURNING id',
+  ['Todo', 'done']
+);
+```
+
+The `RETURNING` clause is only available if the database engine supports it. The placeholder syntax of the examples above is described in [Syntax](#syntax).
+
+`select()` is checked against the `sql:allow-select` permission and `execute()` against `sql:allow-execute`, see [Permissions](#permissions). `select()` runs any statement it receives, so granting only `sql:allow-select` does not make the database read-only.
+
 ## Migrations
 
 This plugin supports database migrations, allowing you to manage database schema evolution over time.
