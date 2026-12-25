@@ -70,11 +70,7 @@ if (!targetTriple) {
   process.exit(1);
 }
 
-const extension =
-  process.env.TAURI_ENV_PLATFORM === 'windows' ||
-  targetTriple.includes('windows')
-    ? '.exe'
-    : '';
+const extension = targetTriple.includes('windows') ? '.exe' : '';
 
 fs.renameSync(
   `src-tauri/binaries/sidecar${extension}`,
@@ -84,7 +80,7 @@ fs.renameSync(
 
 :::note[Cross-compiling and CI/CD runners]
 
-Avoid using Node's `process.platform` or `process.architecture`, or falling back unconditionally to `rustc --print host-tuple`, when cross-compiling (for example, targeting Intel macOS `x86_64-apple-darwin` from an Apple Silicon `arm64` CI runner). Those values inspect the host runner rather than the build target.
+Avoid using Node's `process.platform` or `process.arch`, or falling back unconditionally to `rustc --print host-tuple`, when cross-compiling (for example, targeting Intel macOS `x86_64-apple-darwin` from an Apple Silicon `arm64` CI runner). Those values inspect the host runner rather than the build target. The script only renames the file, so the sidecar itself must also be built for that target.
 
 - When this script runs via Tauri's [`beforeBuildCommand`](/reference/config/#beforebuildcommand) or `beforeDevCommand` hook, Tauri automatically sets [`TAURI_ENV_TARGET_TRIPLE`](/reference/environment-variables/#tauri-cli-hook-commands) and [`TAURI_ENV_PLATFORM`](/reference/environment-variables/#tauri-cli-hook-commands) to match the target being built.
 - When running this script as a standalone step before invoking `tauri build`, pass the target triple explicitly via an argument (such as `--target`) or environment variable, and make sure the sidecar executable itself is compiled for that target architecture.

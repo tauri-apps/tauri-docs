@@ -130,11 +130,7 @@ Without the plugin being initialized and configured the example won't work.
       process.exit(1);
     }
 
-    const ext =
-      process.env.TAURI_ENV_PLATFORM === 'windows' ||
-      targetTriple.includes('windows')
-        ? '.exe'
-        : '';
+    const ext = targetTriple.includes('windows') ? '.exe' : '';
 
     // TODO: create `src-tauri/binaries` dir
     fs.renameSync(
@@ -144,7 +140,7 @@ Without the plugin being initialized and configured the example won't work.
     ```
 
     :::note
-    When running this script via [`beforeBuildCommand`](/reference/config/#beforebuildcommand), Tauri populates [`TAURI_ENV_TARGET_TRIPLE`](/reference/environment-variables/#tauri-cli-hook-commands) for cross-compilation targets (for example `x86_64-apple-darwin` on an Apple Silicon runner). The `--print host-tuple` fallback was added in Rust 1.84.0; if you're using an older version, parse `rustc -Vv` instead:
+    When this script runs through a Tauri hook such as [`beforeBuildCommand`](/reference/config/#beforebuildcommand), Tauri sets [`TAURI_ENV_TARGET_TRIPLE`](/reference/environment-variables/#tauri-cli-hook-commands) to the target being built, for example `x86_64-apple-darwin` on an Apple Silicon runner. `pkg` still builds for the host unless you pass `--targets`, so build the sidecar for the same target. The `--print host-tuple` fallback was added in Rust 1.84.0; if you're using an older version, parse `rustc -Vv` instead:
 
     ```js
     import { execSync } from 'node:child_process';
