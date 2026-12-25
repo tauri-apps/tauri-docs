@@ -24,12 +24,12 @@ concurrency:
 
 jobs:
   typescript:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - run: git submodule update --init packages/tauri packages/plugins-workspace
+      - run: git submodule update --init --depth 1 --jobs 2 packages/tauri packages/plugins-workspace
 
       - uses: pnpm/action-setup@v6
 
@@ -73,7 +73,7 @@ jobs:
           echo "Rust blocks to check: $blocks"
           echo "blocks=$blocks" >> "$GITHUB_OUTPUT"
 
-      - run: git submodule update --init packages/tauri packages/plugins-workspace
+      - run: git submodule update --init --depth 1 --jobs 2 packages/tauri packages/plugins-workspace
         if: steps.scope.outputs.blocks != '0'
 
       # a checkout gives every file a new timestamp, which makes cargo rebuild the submodule crates.

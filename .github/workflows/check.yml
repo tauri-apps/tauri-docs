@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   format:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Check out code using Git
