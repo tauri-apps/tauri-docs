@@ -26,5 +26,10 @@
   "pt-br": {
     "label": "Português (Brasil)",
     "lang": "pt-BR"
+  },
+  "fa": {
+    "label": "فارسی",
+    "lang": "fa",
+    "dir": "rtl"
   }
 }
