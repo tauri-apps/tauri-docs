@@ -73,6 +73,35 @@ This is not a complete reference over all available options, merely the ones tha
   - `-Cdebuginfo=0`: Whether debuginfo symbols should be included in the build.
   - `-Zthreads=8`: Increases the number of threads used during compilation.
 
+## Reduce Development Build Size
+
+During development, the `src-tauri/target` folder can grow to several gigabytes. This doesn't change the size of the app you distribute.
+
+By default, Cargo generates full debug information for your app and all of its dependencies. If you don't need to inspect variables in a debugger, generate less of it. If your `Cargo.toml` already has a `[profile.dev]` section, add the `debug` line to it instead of creating a second one:
+
+```toml
+# src-tauri/Cargo.toml
+[profile.dev]
+debug = "line-tables-only" # Keeps file names and line numbers in backtraces.
+
+[profile.dev.package."*"]
+debug = false # Generates no debug information for dependencies.
+```
+
+On Windows, this reduces the `target` folder of a new Tauri app from 3.9 GB to 1.7 GB after the first `cargo build`, and also makes rebuilds faster.
+
+If you have already built your project, run `cargo clean` once after you change these settings. Otherwise Cargo keeps the old output of your dependencies next to the new one, and the folder grows.
+
+:::note
+With these settings, a debugger can't show the values of variables. To debug your app, remove them or set `debug = true`.
+:::
+
+Cargo also keeps the build output of earlier configurations of your app. To remove it without compiling the dependencies again, run this command in `src-tauri` with the package name from your `Cargo.toml`:
+
+```sh
+cargo clean -p my-app
+```
+
 ## Remove Unused Commands
 
 In Pull Request [`feat: add a new option to remove unused commands`](https://github.com/tauri-apps/tauri/pull/12890), we added in a new option in the tauri config file
