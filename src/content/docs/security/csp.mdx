@@ -49,6 +49,18 @@ example of Tauri, but every application developer needs to tailor this to their 
 }
 ```
 
+:::caution
+Tauri adds nonces and hashes to `style-src` and `script-src`.
+When a directive lists a nonce or a hash, browsers [ignore `'unsafe-inline'`](https://w3c.github.io/webappsec-csp/#allow-all-inline) in it,
+so the `'unsafe-inline'` in the example above no longer has any effect, and neither would one in `script-src`.
+Styles and scripts that your app or its libraries add at run time, such as new `<style>` or inline `<script>` elements, are then blocked.
+This often shows up only in the built app ([tauri#3427](https://github.com/tauri-apps/tauri/issues/3427)).
+
+If you need `'unsafe-inline'`, set [`dangerousDisableAssetCspModification`](/reference/config/#dangerousdisableassetcspmodification)
+to the directives Tauri should leave as you wrote them: `["style-src"]`, `["script-src"]`, or both.
+Tauri still adds its nonces and hashes to any directive you leave out.
+:::
+
 :::tip
 When using Rust to develop your frontend, or if your frontend otherwise uses WebAssembly, remember
 to include `'wasm-unsafe-eval'` as a `script-src`.

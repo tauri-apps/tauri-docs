@@ -580,7 +580,8 @@ how to handle the update by either waiting until the user manually restarts the 
 On Windows the application is automatically exited when the install step is executed due to a limitation of Windows installers.
 :::
 
-When checking and downloading updates it is possible to define a custom request timeout, a proxy and request headers.
+When checking for updates it is possible to define a custom request timeout, a proxy and request headers.
+The proxy and headers are also used to download the update, but the timeout only applies to the update check.
 
 <Tabs syncKey="lang">
 <TabItem label="JavaScript">
@@ -618,6 +619,8 @@ let update = app
 
   </TabItem>
 </Tabs>
+
+The download has no timeout by default. To set one, pass `timeout` to `download` or `downloadAndInstall` in JavaScript, or set the `timeout` field of the `Update` in Rust. It covers the whole download, so allow enough time for large updates on slow connections.
 
 ### Runtime Configuration
 
