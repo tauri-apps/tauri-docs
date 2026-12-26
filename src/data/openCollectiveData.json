@@ -505,15 +505,6 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "Bitcoin Contributions",
-    "id": "Bitcoin Contributions",
-    "avatarUrl": "https://images.opencollective.com/bitcoin-contributions/0745f16/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/bitcoin-contributions",
-    "socialLinks": {},
-    "tier": "silver",
-    "type": "ORGANIZATION"
-  },
-  {
     "name": "Jan",
     "id": "Jan",
     "avatarUrl": "https://images.opencollective.com/jan50/avatar/256.jpg",
@@ -521,6 +512,15 @@
     "socialLinks": {},
     "tier": "silver",
     "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Bitcoin Contributions",
+    "id": "Bitcoin Contributions",
+    "avatarUrl": "https://images.opencollective.com/bitcoin-contributions/0745f16/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/bitcoin-contributions",
+    "socialLinks": {},
+    "tier": "silver",
+    "type": "ORGANIZATION"
   },
   {
     "name": "Alex Michael Berry",

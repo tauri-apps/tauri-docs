@@ -58,8 +58,8 @@ const avatarSrc = sponsor.avatarUrl ?? fallbackImage.src;
         loading={'lazy'}
         src={avatarSrc}
         alt={sponsor.name}
-        width={OC_IMAGE_DIMENSION}
-        height={OC_IMAGE_DIMENSION}
+        width={sponsor.tier === 'silver' ? OC_IMAGE_DIMENSION / 2 : OC_IMAGE_DIMENSION}
+        height={sponsor.tier === 'silver' ? OC_IMAGE_DIMENSION / 2 : OC_IMAGE_DIMENSION}
         class={`image ${sponsor.tier} ${roundingStyle[sponsor.type]}`}
       />
     </a>

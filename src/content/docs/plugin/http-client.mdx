@@ -124,6 +124,17 @@ The HTTP plugin is available in both Rust as a [reqwest](https://docs.rs/reqwest
 
     :::
 
+    :::note
+
+    The `proxy` option of `fetch` accepts `http://` and `https://` proxy URLs by default. To use a SOCKS proxy such as `socks5://127.0.0.1:1080`, enable the `socks` feature flag:
+
+    ```toml title="src-tauri/Cargo.toml"
+    [dependencies]
+    tauri-plugin-http = { version = "2", features = ["socks"] }
+    ```
+
+    :::
+
 </Steps>
 
 ### Rust
