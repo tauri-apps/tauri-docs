@@ -1,0 +1,49 @@
+---
+title: Dioxus
+---
+
+## Hot Reload on Android
+
+During Android development, the app is served from `http://tauri.localhost`,
+and the Dioxus hot-reload WebSocket fails to reach `dx serve`. This workaround
+redirects the socket to the development server.
+
+Create `index.template.html` next to your frontend's `Cargo.toml`:
+
+```html
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>My App</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      if (location.hostname === "tauri.localhost") {
+        const NativeWS = window.WebSocket;
+        window.WebSocket = class extends NativeWS {
+          constructor(url, protocols) {
+            super(String(url).replace("tauri.localhost", "__DEV_HOST__:1420"), protocols);
+          }
+        };
+      }
+    </script>
+  </head>
+  <body>
+    <div id="main"></div>
+  </body>
+</html>
+```
+
+Update the `build` section of `tauri.conf.json` to generate `index.html`:
+
+```json
+{
+  "build": {
+    "beforeDevCommand": "sed \"s/__DEV_HOST__/${TAURI_DEV_HOST:-localhost}/\" index.template.html > index.html && dx serve --port 1420 --addr 0.0.0.0 --interactive false",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "rm -f index.html && dx build --release"
+  }
+}
+```
+
+Add `index.html` to your `.gitignore`. These commands need a Unix shell.
