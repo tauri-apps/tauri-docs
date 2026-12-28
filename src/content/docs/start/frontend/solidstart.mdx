@@ -1,0 +1,87 @@
+---
+title: SolidStart
+i18nReady: true
+sidebar:
+  badge:
+    text: New
+    variant: tip
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This guide uses SolidStart 2.2.6 with Nitro 3 to build a single-page desktop app with Tauri.
+If you use Solid without SolidStart, follow the [Vite guide](/start/frontend/vite/).
+
+## Checklist
+
+- Disable server-side rendering (SSR) and prerender `/` to generate an `index.html` that loads the app in the web view.
+- Bundle only `.output/public`. Tauri doesn't run Nitro, so SolidStart server functions and API routes won't be available in the packaged app. Use [Tauri commands](/develop/calling-rust/) or a separate API for server-side work.
+
+## Example Configuration
+
+<Steps>
+
+1.  ##### Create a SolidStart App
+
+    Install the [Tauri prerequisites](/start/prerequisites/) and Node.js 24 or later.
+    If you already have a SolidStart 2 project with Nitro and Tauri, skip to the next step.
+
+    ```sh
+    npm create solid@latest my-app -- --solidstart --v2 --template basic --ts
+    cd my-app
+    npm install
+    npm install -D @tauri-apps/cli@2
+    npx tauri init --ci
+    ```
+
+1.  ##### Configure SolidStart
+
+    Set `ssr: false` to render routes on the client. Nitro prerenders the app shell at build time.
+    Use `strictPort` so Vite exits if the port in Tauri's `devUrl` is busy.
+
+    ```ts title="vite.config.ts" ignore
+    import { defineConfig } from 'vite';
+    import { nitro } from 'nitro/vite';
+    import { solidStart } from '@solidjs/start/config';
+
+    export default defineConfig({
+      plugins: [solidStart({ ssr: false }), nitro()],
+      nitro: {
+        prerender: { routes: ['/'] },
+      },
+      server: {
+        port: 5173,
+        strictPort: true,
+        watch: { ignored: ['**/src-tauri/**'] },
+      },
+    });
+    ```
+
+1.  ##### Configure Tauri
+
+    In `src-tauri/tauri.conf.json`, replace the default `com.tauri.dev` identifier with a unique identifier for your app.
+    Set the following `build` options and keep the rest of your configuration. The `frontendDist` path is relative to `src-tauri`.
+
+    ```json title="src-tauri/tauri.conf.json"
+    {
+      "build": {
+        "beforeDevCommand": "npm run dev",
+        "devUrl": "http://localhost:5173",
+        "beforeBuildCommand": "npm run build",
+        "frontendDist": "../.output/public"
+      }
+    }
+    ```
+
+    If you use `tsc` with the basic template, add `"exclude": ["src-tauri"]` at the top level of `tsconfig.json`.
+    This keeps TypeScript from parsing compressed assets in `src-tauri/target` as JavaScript.
+
+1.  ##### Test the App
+
+    Run `npx tauri dev`. In the basic template, select **About** and reload the window.
+    SolidStart's file router handles `/about` on the client. Tauri falls back to `index.html` when a route has no matching file.
+
+    Stop the development server and run `npx tauri build`. The template's `build` script runs `vite build`.
+    Check that `.output/public/index.html` and `.output/public/_build/` exist before testing the same route in the built app.
+
+</Steps>
