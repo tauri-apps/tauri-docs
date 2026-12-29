@@ -474,12 +474,8 @@ pub unsafe extern "C" fn free_hello_result_ffi(result: *mut c_char) {
 
 ## Android 16KB Memory Pages
 
-Google is moving to make 16KB memory pages a requirement in all new Android app submissions. Building with an NDK version 28 or higher should automatically generate bundles that meet this requirement, but in the event an older NDK version must be used or generated files aren't 16KB aligned, the following can be added to `.cargo/config.toml` to flag this to `rustc`:
-
-```toml
-[target.aarch64-linux-android]
-rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
-```
+Google Play requires apps that target Android 15 (API 35) or higher to support 16 KB memory pages on 64-bit devices.
+Building with NDK 28 or later aligns shared libraries for 16 KB pages by default; when an older NDK must be used, add the linker flags described in the [Google Play guide](/distribute/google-play/#16-kb-memory-pages).
 
 ## Permissions
 
