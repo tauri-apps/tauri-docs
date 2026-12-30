@@ -9,7 +9,7 @@ tableOfContents:
 import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 import CommandTabs from '@components/CommandTabs.astro';
 
-SvelteKit is a meta framework for Svelte. Learn more about SvelteKit at https://svelte.dev/. This guide is accurate as of SvelteKit 2.20.4 / Svelte 5.25.8.
+SvelteKit is a meta framework for Svelte. Learn more about SvelteKit at https://svelte.dev/. This guide is accurate as of SvelteKit 3.4.1 / Svelte 5.59.2.
 
 ## Checklist
 
@@ -102,24 +102,20 @@ SvelteKit is a meta framework for Svelte. Learn more about SvelteKit at https://
 
 1.  ##### Update SvelteKit configuration:
 
-    ```js title="svelte.config.js" {1}
+    ```ts title="vite.config.ts" {1,8-10}
     import adapter from '@sveltejs/adapter-static';
-    import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+    import { sveltekit } from '@sveltejs/kit/vite';
+    import { defineConfig } from 'vite';
 
-    /** @type {import('@sveltejs/kit').Config} */
-    const config = {
-      // Consult https://svelte.dev/docs/kit/integrations#preprocessors
-      // for more information about preprocessors
-      preprocess: vitePreprocess(),
-
-      kit: {
-        adapter: adapter({
-          fallback: 'index.html',
+    export default defineConfig({
+      plugins: [
+        sveltekit({
+          adapter: adapter({
+            fallback: 'index.html',
+          }),
         }),
-      },
-    };
-
-    export default config;
+      ],
+    });
     ```
 
 1.  ##### Disable SSR
@@ -131,7 +127,7 @@ SvelteKit is a meta framework for Svelte. Learn more about SvelteKit at https://
     export const ssr = false;
     ```
 
-    Note that `static-adapter` doesn't require you to disable SSR for the whole app but it makes it possible to use APIs that depend on the global window object (like Tauri's API) without [Client-side checks](https://svelte.dev/docs/kit/faq#how-do-i-use-x-with-sveltekit-how-do-i-use-a-client-side-only-library-that-depends-on-document-or-window).
+    Note that `static-adapter` doesn't require you to disable SSR for the whole app but it makes it possible to use APIs that depend on the global window object (like Tauri's API) without [Client-side checks](https://svelte.dev/docs/kit/faq#How-do-I-use-a-client-side-library-accessing-document-or-window).
 
     Furthermore, if you prefer Static Site Generation (SSG) over Single-Page Application (SPA) mode, you can change the adapter configurations and `+layout.ts` according to the [adapter docs](https://svelte.dev/docs/kit/adapter-static).
 

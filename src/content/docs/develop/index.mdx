@@ -32,6 +32,27 @@ Please refer to your framework's documentation to learn more and determine the c
 
 :::
 
+:::note[Where the command runs]
+
+`beforeDevCommand`, `beforeBuildCommand` and `beforeBundleCommand` are run by a shell (`sh -c` on Linux and macOS, `cmd /S /C` on Windows).
+By default their working directory is your frontend folder: the folder you run the Tauri CLI from if it contains a `package.json`,
+otherwise the first subfolder (up to two levels deep, such as `apps/web`) that contains one. If no `package.json` is found, the parent folder of `src-tauri` is used.
+
+To run a command in another folder, use the object form and set `cwd`. A relative `cwd` is resolved from the `src-tauri` folder (the folder that contains `tauri.conf.json`):
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../frontend"
+    }
+  }
+}
+```
+
+:::
+
 Otherwise, if you are not using a UI framework or module bundler, you can point Tauri to your frontend source code
 and the Tauri CLI will start a development server for you:
 
@@ -44,6 +65,19 @@ and the Tauri CLI will start a development server for you:
 ```
 
 Note that in this example, the `src` folder must include an `index.html` file along with any other assets loaded by your frontend.
+
+:::note[Absolute paths on Windows]
+
+`frontendDist` accepts either a URL or a path. An absolute Windows path such as `D:\dist` or `D:/dist` is parsed as a URL with the scheme `d` instead of a directory.
+To use an absolute path, add the extended-length prefix `\\?\`. In `tauri.conf.json` the backslashes must be escaped:
+
+```json
+"frontendDist": "\\\\?\\D:\\path\\to\\dist"
+```
+
+With this prefix Windows does not normalize `/`, so use backslashes only. Relative paths like `../dist` work as usual.
+
+:::
 
 :::caution[Plain/Vanilla Dev Server Security]
 
@@ -100,6 +134,11 @@ The development server on mobile works similarly to the desktop one, but if you 
 you must configure it to listen to a particular address provided by the Tauri CLI, defined in the `TAURI_DEV_HOST` environment variable.
 This address is either a public network address (which is the default behavior) or the actual iOS device TUN address — which is more secure, but currently
 needs Xcode to connect to the device.
+
+:::note
+By default, a physical iOS device reaches the development server through your machine's local network address, so both must be on the same network.
+The first time the app connects, iOS asks for permission to find devices on the local network; allow it, otherwise the app cannot load the development server.
+:::
 
 To use the iOS device's address you must open Xcode before running the dev command and ensure your device
 is connected via network in the Window > Devices and Simulators menu.

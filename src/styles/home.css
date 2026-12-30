@@ -12,16 +12,6 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  transition:
-    transform 0.2s ease,
-    filter 0.2s ease;
-}
-
-/* Hover effects */
-.card-link:hover {
-  transform: translateY(-4px);
-  filter: brightness(1.1);
-  cursor: pointer;
 }
 
 /* Ensure the inner Card component stretches to fill the link height */
@@ -29,6 +19,31 @@
   flex: 1;
   width: 100%;
   margin-top: 0 !important;
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease;
+}
+
+/*
+ * Hover effects
+ * Only on devices that can hover: touch screens emulate :hover on tap and keep
+ * it applied, so cards would light up and lift while the page is scrolled.
+ */
+@media (hover: hover) {
+  .card-link:hover > .card {
+    filter: brightness(1.1);
+  }
+
+  /*
+   * Lift the inner card rather than the link itself: moving the hovered element
+   * shifts its hit area away from the pointer, which toggles :hover on and off
+   * near the card edges and makes the card bounce.
+   * Skip the lift on a keyboard-focused card, since the browser's focus ring is
+   * drawn on the link and would separate from the lifted card.
+   */
+  .card-link:hover:not(:focus-visible) > .card {
+    transform: translateY(-4px);
+  }
 }
 
 /**
@@ -67,11 +82,6 @@
 @media (min-width: 50rem) {
   .stagger > .card-link:nth-child(2n) {
     transform: translateY(var(--stagger-height, 5rem));
-  }
-
-  /* Combine the stagger offset with the hover lift effect */
-  .stagger > .card-link:nth-child(2n):hover {
-    transform: translateY(calc(var(--stagger-height, 5rem) - 4px));
   }
 }
 

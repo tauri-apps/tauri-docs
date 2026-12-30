@@ -1,0 +1,244 @@
+---
+title: Criar um projeto
+sidebar:
+  order: 3
+i18nReady: true
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+import Cta from '@fragments/cta.mdx';
+
+Uma das coisas que tornam o Tauri tão flexível é que ele funciona com praticamente qualquer framework de frontend. Criamos o utilitário [`create-tauri-app`](https://github.com/tauri-apps/create-tauri-app) para ajudar você a criar um novo projeto Tauri usando um dos templates de framework mantidos oficialmente.
+
+Atualmente, o `create-tauri-app` inclui templates para vanilla (HTML, CSS e JavaScript sem framework), [Vue.js](https://vuejs.org), [Svelte](https://svelte.dev), [React](https://reactjs.org/), [SolidJS](https://www.solidjs.com/), [Angular](https://angular.io/), [Preact](https://preactjs.com/), [Yew](https://yew.rs/), [Leptos](https://github.com/leptos-rs/leptos) e [Sycamore](https://sycamore.dev/). Você também pode encontrar ou adicionar templates e frameworks da comunidade no [repositório Awesome Tauri](https://github.com/tauri-apps/awesome-tauri).
+
+{/* TODO: redirect to integrate to existing front-end project specific docs */}
+Outra opção é [adicionar o Tauri a um projeto existente](#configuração-manual-tauri-cli) para transformar rapidamente o seu código atual em um aplicativo Tauri.
+
+## Usando `create-tauri-app`
+
+Para começar a usar o `create-tauri-app`, execute um dos comandos abaixo na pasta onde você quer criar o projeto. Se não tiver certeza de qual comando usar, recomendamos o comando Bash no Linux e no macOS e o comando PowerShell no Windows.
+
+<Cta />
+
+Siga as perguntas para escolher o nome do projeto, a linguagem do frontend, o gerenciador de pacotes, o framework de frontend e as opções do framework, se houver.
+
+:::tip[Não sabe o que escolher?]
+
+Recomendamos começar com o template vanilla (HTML, CSS e JavaScript sem framework de frontend). Você sempre pode [integrar um framework de frontend](/pt-br/start/frontend/) depois.
+
+- Choose which language to use for your frontend: `TypeScript / JavaScript`
+- Choose your package manager: `pnpm`
+- Choose your UI template: `Vanilla`
+- Choose your UI flavor: `TypeScript`
+
+:::
+
+#### Criar a estrutura de um novo projeto
+
+<Steps>
+
+1. Escolha um nome e um bundle identifier (identificador único do seu aplicativo):
+   ```
+   ? Project name (tauri-app) ›
+   ? Identifier (com.tauri-app.app) ›
+   ```
+2. Escolha o tipo de frontend. Primeiro, a linguagem:
+   ```
+   ? Choose which language to use for your frontend ›
+   Rust  (cargo)
+   TypeScript / JavaScript  (pnpm, yarn, npm, bun)
+   .NET  (dotnet)
+   ```
+3. Escolha um gerenciador de pacotes (se houver mais de um disponível):
+
+   Opções para **TypeScript / JavaScript**:
+
+   ```
+   ? Choose your package manager ›
+   pnpm
+   yarn
+   npm
+   bun
+   ```
+
+4. Escolha um template de interface e a variante (se houver mais de uma disponível):
+
+   Opções para **Rust**:
+
+   ```
+   ? Choose your UI template ›
+   Vanilla
+   Yew
+   Leptos
+   Sycamore
+   ```
+
+   Opções para **TypeScript / JavaScript**:
+
+   ```
+   ? Choose your UI template ›
+   Vanilla
+   Vue
+   Svelte
+   React
+   Solid
+   Angular
+   Preact
+
+   ? Choose your UI flavor ›
+   TypeScript
+   JavaScript
+   ```
+
+   Opções para **.NET**:
+
+   ```
+   ? Choose your UI template ›
+   Blazor  (https://dotnet.microsoft.com/en-us/apps/aspnet/web-apps/blazor/)
+   ```
+
+</Steps>
+
+Ao terminar, o utilitário informa que o template foi criado e mostra como executá-lo com o gerenciador de pacotes escolhido. Se detectar dependências faltando no seu sistema, ele exibe uma lista de pacotes e mostra como instalá-los.
+
+{/* TODO: Can CTA offer to install the deps? */}
+
+#### Iniciar o servidor de desenvolvimento
+
+Depois que o `create-tauri-app` terminar, entre na pasta do projeto, instale as dependências e use a [Tauri CLI](/pt-br/reference/cli/) para iniciar o servidor de desenvolvimento:
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+<CommandTabs
+  npm="cd tauri-app
+    npm install
+    npm run tauri dev"
+  yarn="cd tauri-app
+    yarn install
+    yarn tauri dev"
+  pnpm="cd tauri-app
+    pnpm install
+    pnpm tauri dev"
+  deno="cd tauri-app
+    deno install
+    deno task tauri dev"
+  bun="cd tauri-app
+    bun install
+    bun tauri dev
+  "
+  cargo='cd tauri-app
+    cargo install tauri-cli --version "^2.0.0" --locked
+    cargo tauri dev'
+/>
+
+Agora você vai ver uma nova janela abrir com o seu aplicativo rodando.
+
+**Parabéns!** Você criou seu aplicativo Tauri! 🚀
+
+## Configuração manual (Tauri CLI)
+
+Se você já tem um frontend ou prefere configurá-lo por conta própria, pode usar a Tauri CLI para inicializar o backend do seu projeto separadamente.
+
+:::note
+O exemplo a seguir supõe que você está criando um projeto novo. Se você já inicializou o frontend do seu aplicativo, pode pular o primeiro passo.
+:::
+
+<Steps>
+
+    1. Crie uma nova pasta para o projeto e inicialize o frontend. Você pode usar HTML, CSS e JavaScript puros, ou qualquer framework que preferir, como Next.js, Nuxt, Svelte, Yew ou Leptos. Você só precisa de uma forma de servir o aplicativo no navegador. Apenas como exemplo, é assim que você criaria um aplicativo Vite simples:
+
+        <CommandTabs
+            npm="mkdir tauri-app
+                cd tauri-app
+                npm create vite@latest ."
+            yarn="mkdir tauri-app
+                cd tauri-app
+                yarn create vite ."
+            pnpm="mkdir tauri-app
+                cd tauri-app
+                pnpm create vite ."
+            deno="mkdir tauri-app
+                cd tauri-app
+                deno run -A npm:create-vite ."
+            bun="mkdir tauri-app
+                cd tauri-app
+                bun create vite"
+        />
+
+    2. Depois, instale a ferramenta de CLI do Tauri com o gerenciador de pacotes que preferir. Se você usar o `cargo` para instalar a Tauri CLI, vai precisar instalá-la globalmente.
+
+        <CommandTabs
+            npm="npm install -D @tauri-apps/cli@latest"
+            yarn="yarn add -D @tauri-apps/cli@latest"
+            pnpm="pnpm add -D @tauri-apps/cli@latest"
+            deno="deno add -D npm:@tauri-apps/cli@latest"
+            bun="bun add -D @tauri-apps/cli@latest"
+            cargo='cargo install tauri-cli --version "^2.0.0" --locked'
+        />
+
+    3. Descubra a URL do servidor de desenvolvimento do seu frontend. É essa URL que o Tauri vai usar para carregar o seu conteúdo. Por exemplo, se você usa o Vite, a URL padrão é `http://localhost:5173`.
+
+    4. Na pasta do projeto, inicialize o Tauri:
+
+        <CommandTabs
+            npm="npx tauri init"
+            yarn="yarn tauri init"
+            pnpm="pnpm tauri init"
+            deno="deno task tauri init"
+            bun="bun tauri init"
+            cargo="cargo tauri init"
+        />
+
+        Depois de executar o comando, ele vai fazer algumas perguntas sobre as opções do projeto:
+
+        ```sh frame=none
+        ✔ What is your app name? tauri-app
+        ✔ What should the window title be? tauri-app
+        ✔ Where are your web assets located? ..
+        ✔ What is the url of your dev server? http://localhost:5173
+        ✔ What is your frontend dev command? pnpm run dev
+        ✔ What is your frontend build command? pnpm run build
+        ```
+
+        Isso vai criar uma pasta `src-tauri` no seu projeto com os arquivos de configuração necessários do Tauri.
+
+    5. Configure a opção `server.watch.ignored` no `vite.config.ts` para impedir que o Vite observe a pasta `src-tauri`:
+
+        ```js title="vite.config.ts"
+        import { defineConfig } from "vite";
+
+        export default defineConfig({
+          server: {
+            watch: {
+              ignored: ["**/src-tauri/**"],
+            },
+          },
+        });
+        ```
+
+    6. Verifique se o seu aplicativo Tauri está funcionando iniciando o servidor de desenvolvimento:
+
+        <CommandTabs
+            npm="npx tauri dev"
+            yarn="yarn tauri dev"
+            pnpm="pnpm tauri dev"
+            deno="deno task tauri dev"
+            bun="bun tauri dev"
+            cargo="cargo tauri dev"
+        />
+
+        Esse comando vai compilar o código Rust e abrir uma janela com o seu conteúdo web.
+
+</Steps>
+
+**Parabéns!** Você criou um novo projeto Tauri usando a Tauri CLI! 🚀
+
+## Próximos passos
+
+- [Conheça a estrutura do projeto e o que cada arquivo faz](/pt-br/start/project-structure/)
+- [Adicione e configure um framework de frontend](/pt-br/start/frontend/)
+- [Referência da interface de linha de comando (CLI) do Tauri](/pt-br/reference/cli/)
+- [Aprenda a desenvolver seu aplicativo Tauri](/pt-br/develop/)
+- [Descubra recursos adicionais para ampliar o Tauri](/pt-br/plugin/)

@@ -13,6 +13,15 @@
     "type": "ORGANIZATION"
   },
   {
+    "name": "Conductor",
+    "id": "Conductor",
+    "avatarUrl": "https://images.opencollective.com/conductor/e11ad42/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/conductor",
+    "socialLinks": {},
+    "tier": "platinum",
+    "type": "INDIVIDUAL"
+  },
+  {
     "name": "Lightfinder",
     "id": "Lightfinder",
     "avatarUrl": "https://images.opencollective.com/lightfinder/b41bd05/logo/256.jpg",
@@ -20,15 +29,6 @@
     "socialLinks": {},
     "tier": "gold",
     "type": "ORGANIZATION"
-  },
-  {
-    "name": "Conductor",
-    "id": "Conductor",
-    "avatarUrl": "https://images.opencollective.com/conductor/e11ad42/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/conductor",
-    "socialLinks": {},
-    "tier": "gold",
-    "type": "INDIVIDUAL"
   },
   {
     "name": "VPS Server",
@@ -113,15 +113,6 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "Matt Campbell",
-    "id": "Matt Campbell",
-    "avatarUrl": "https://images.opencollective.com/matt-campbell1/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/matt-campbell1",
-    "socialLinks": {},
-    "tier": "gold",
-    "type": "INDIVIDUAL"
-  },
-  {
     "name": "Controla",
     "id": "Controla",
     "avatarUrl": "https://images.opencollective.com/controla/29fe5ee/logo/256.jpg",
@@ -132,6 +123,15 @@
     },
     "tier": "gold",
     "type": "ORGANIZATION"
+  },
+  {
+    "name": "Matt Campbell",
+    "id": "Matt Campbell",
+    "avatarUrl": "https://images.opencollective.com/matt-campbell1/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/matt-campbell1",
+    "socialLinks": {},
+    "tier": "gold",
+    "type": "INDIVIDUAL"
   },
   {
     "name": "Thad Guidry",
@@ -445,6 +445,19 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Archon Systems Inc.",
+    "id": "Archon Systems Inc.",
+    "avatarUrl": "https://images.opencollective.com/archon-systems-inc/d9e1429/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/archon-systems-inc",
+    "socialLinks": {
+      "website": "https://www.archonsystems.com/",
+      "twitter": "https://twitter.com/archonsystems",
+      "github": "https://github.com/archonSystemsInc"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
     "name": "Noah Corona",
     "id": "Noah Corona",
     "avatarUrl": "https://images.opencollective.com/noah-corona1/1dcecb9/avatar/256.jpg",
@@ -472,19 +485,6 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "Archon Systems Inc.",
-    "id": "Archon Systems Inc.",
-    "avatarUrl": "https://images.opencollective.com/archon-systems-inc/d9e1429/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/archon-systems-inc",
-    "socialLinks": {
-      "website": "https://www.archonsystems.com/",
-      "twitter": "https://twitter.com/archonsystems",
-      "github": "https://github.com/archonSystemsInc"
-    },
-    "tier": "silver",
-    "type": "ORGANIZATION"
-  },
-  {
     "name": "MasterDarius",
     "id": "MasterDarius",
     "avatarUrl": "https://images.opencollective.com/masterdarius/beb8521/avatar/256.jpg",
@@ -500,6 +500,15 @@
     "id": "Danny Williams",
     "avatarUrl": "https://images.opencollective.com/danny-williams/619b5d3/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/danny-williams",
+    "socialLinks": {},
+    "tier": "silver",
+    "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Jan",
+    "id": "Jan",
+    "avatarUrl": "https://images.opencollective.com/jan50/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/jan50",
     "socialLinks": {},
     "tier": "silver",
     "type": "INDIVIDUAL"
@@ -619,15 +628,6 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "Jan",
-    "id": "Jan",
-    "avatarUrl": "https://images.opencollective.com/jan50/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/jan50",
-    "socialLinks": {},
-    "tier": "silver",
-    "type": "INDIVIDUAL"
-  },
-  {
     "name": "Seth Lowie",
     "id": "Seth Lowie",
     "avatarUrl": "https://images.opencollective.com/seth-lowie/avatar/256.jpg",
@@ -642,6 +642,18 @@
     "avatarUrl": "https://images.opencollective.com/jacob7/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/jacob7",
     "socialLinks": {},
+    "tier": "silver",
+    "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Alexander Eden",
+    "id": "Alexander Eden",
+    "avatarUrl": "https://images.opencollective.com/alex-eden/31765a1/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/alex-eden",
+    "socialLinks": {
+      "website": "https://github.com/alexeden",
+      "github": "https://github.com/alexeden"
+    },
     "tier": "silver",
     "type": "INDIVIDUAL"
   },
@@ -690,18 +702,6 @@
     "avatarUrl": "https://images.opencollective.com/thong-tran/be5f073/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/thong-tran",
     "socialLinks": {},
-    "tier": "silver",
-    "type": "INDIVIDUAL"
-  },
-  {
-    "name": "Alexander Eden",
-    "id": "Alexander Eden",
-    "avatarUrl": "https://images.opencollective.com/alex-eden/31765a1/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/alex-eden",
-    "socialLinks": {
-      "website": "https://github.com/alexeden",
-      "github": "https://github.com/alexeden"
-    },
     "tier": "silver",
     "type": "INDIVIDUAL"
   },
@@ -810,6 +810,15 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Waypad",
+    "id": "Waypad",
+    "avatarUrl": "https://images.opencollective.com/waypad/3c62964/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/waypad",
+    "socialLinks": {},
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
     "name": "praxr",
     "id": "praxr",
     "avatarUrl": "https://images.opencollective.com/praxr1/logo/256.jpg",
@@ -840,6 +849,28 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Daniele Dellafiore",
+    "id": "Daniele Dellafiore",
+    "avatarUrl": "https://images.opencollective.com/daniele-dellafiore/44370c2/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/daniele-dellafiore",
+    "socialLinks": {
+      "website": "https://linktr.ee/ildella"
+    },
+    "tier": "silver",
+    "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Marek Stapff",
+    "id": "Marek Stapff",
+    "avatarUrl": "https://images.opencollective.com/marek-stapff/d820a55/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/marek-stapff",
+    "socialLinks": {
+      "website": "https://www.marek-stapff.de/"
+    },
+    "tier": "silver",
+    "type": "INDIVIDUAL"
+  },
+  {
     "name": "Sentry",
     "id": "Sentry",
     "avatarUrl": "https://images.opencollective.com/sentry/9620d33/logo/256.jpg",
@@ -853,15 +884,26 @@
     "type": "FUND"
   },
   {
-    "name": "Daniele Dellafiore",
-    "id": "Daniele Dellafiore",
-    "avatarUrl": "https://images.opencollective.com/daniele-dellafiore/44370c2/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/daniele-dellafiore",
+    "name": "INSTABOOST.COM",
+    "id": "INSTABOOST.COM",
+    "avatarUrl": "https://images.opencollective.com/instaboostcom/21a930b/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/instaboostcom",
     "socialLinks": {
-      "website": "https://linktr.ee/ildella"
+      "website": "https://instaboost.com/"
     },
     "tier": "silver",
-    "type": "INDIVIDUAL"
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "INSTABOOST",
+    "id": "INSTABOOST",
+    "avatarUrl": "https://images.opencollective.com/instaboostme/9ee9506/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/instaboostme",
+    "socialLinks": {
+      "website": "https://instaboost.me/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
   },
   {
     "name": "James Carlson",
@@ -937,6 +979,65 @@
     "socialLinks": {},
     "tier": "silver",
     "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Acquisity",
+    "id": "Acquisity",
+    "avatarUrl": "https://images.opencollective.com/acquisity/64f8224/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/acquisity",
+    "socialLinks": {
+      "website": "https://www.acquisity.ai/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "Fanout",
+    "id": "Fanout",
+    "avatarUrl": "https://images.opencollective.com/fanout/ff84674/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/fanout",
+    "socialLinks": {
+      "website": "https://fanout.sh/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "Recess",
+    "id": "Recess",
+    "avatarUrl": "https://images.opencollective.com/recess/a816daa/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/recess",
+    "socialLinks": {
+      "website": "https://recess.gg/"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "Kite",
+    "id": "Kite",
+    "avatarUrl": "https://images.opencollective.com/kite-9c625da7/b1aff92/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/kite-9c625da7",
+    "socialLinks": {
+      "website": "https://kite.new/",
+      "twitter": "https://x.com/itsloukman",
+      "github": "https://github.com/kitedotnew"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
+  },
+  {
+    "name": "Coreload",
+    "id": "Coreload",
+    "avatarUrl": "https://images.opencollective.com/coreload/7162546/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/coreload",
+    "socialLinks": {
+      "website": "https://coreload.com/",
+      "github": "https://github.com/coreloadhq",
+      "twitter": "https://x.com/coreloadhq"
+    },
+    "tier": "silver",
+    "type": "ORGANIZATION"
   },
   {
     "name": "Jonathan Dahan",
@@ -1045,6 +1146,17 @@
     "type": "INDIVIDUAL"
   },
   {
+    "name": "Ставки на спорт",
+    "id": "Ставки на спорт",
+    "avatarUrl": "https://images.opencollective.com/stavki-na-sport-ua/3c02929/logo/256.jpg",
+    "profileUrl": "https://opencollective.com/stavki-na-sport-ua",
+    "socialLinks": {
+      "website": "https://betking.com.ua/sports-book/"
+    },
+    "tier": "bronze",
+    "type": "ORGANIZATION"
+  },
+  {
     "name": "bigbeno37",
     "id": "bigbeno37",
     "avatarUrl": "https://images.opencollective.com/bigbeno37/avatar/256.jpg",
@@ -1142,17 +1254,6 @@
     "socialLinks": {},
     "tier": "bronze",
     "type": "INDIVIDUAL"
-  },
-  {
-    "name": "Ставки на спорт",
-    "id": "Ставки на спорт",
-    "avatarUrl": "https://images.opencollective.com/stavki-na-sport-ua/ecee984/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/stavki-na-sport-ua",
-    "socialLinks": {
-      "website": "https://betking.com.ua/sports-book/"
-    },
-    "tier": "bronze",
-    "type": "ORGANIZATION"
   },
   {
     "name": "Daniel Nehls",
@@ -1283,14 +1384,14 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "Dennis Schubert",
-    "id": "Dennis Schubert",
-    "avatarUrl": "https://images.opencollective.com/denschub/2ea7016/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/denschub",
+    "name": "Sky Schubert",
+    "id": "Sky Schubert",
+    "avatarUrl": "https://images.opencollective.com/skyschub/2ea7016/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/skyschub",
     "socialLinks": {
       "website": "https://overengineer.dev/",
-      "github": "https://github.com/denschub",
-      "mastodon": "https://mastodon.schub.social/@denschub"
+      "github": "https://github.com/skyschub",
+      "mastodon": "https://mastodon.schub.social/@sky"
     },
     "tier": "bronze",
     "type": "INDIVIDUAL"
@@ -1341,26 +1442,6 @@
     "avatarUrl": "https://images.opencollective.com/guest-db3a0b10/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/guest-db3a0b10",
     "socialLinks": {},
-    "tier": "bronze",
-    "type": "INDIVIDUAL"
-  },
-  {
-    "name": "Waypad",
-    "id": "Waypad",
-    "avatarUrl": "https://images.opencollective.com/waypad/3c62964/logo/256.jpg",
-    "profileUrl": "https://opencollective.com/waypad",
-    "socialLinks": {},
-    "tier": "bronze",
-    "type": "ORGANIZATION"
-  },
-  {
-    "name": "Marek Stapff",
-    "id": "Marek Stapff",
-    "avatarUrl": "https://images.opencollective.com/marek-stapff/d820a55/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/marek-stapff",
-    "socialLinks": {
-      "website": "https://www.marek-stapff.de/"
-    },
     "tier": "bronze",
     "type": "INDIVIDUAL"
   },
@@ -1747,6 +1828,15 @@
     "id": "Davey",
     "avatarUrl": "https://images.opencollective.com/guest-c64a4e57/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/guest-c64a4e57",
+    "socialLinks": {},
+    "tier": "bronze",
+    "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Samuel Roland",
+    "id": "Samuel Roland",
+    "avatarUrl": "https://images.opencollective.com/samuelroland/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/samuelroland",
     "socialLinks": {},
     "tier": "bronze",
     "type": "INDIVIDUAL"
@@ -2448,7 +2538,7 @@
     "avatarUrl": "https://images.opencollective.com/crutchcorn/23b5381/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/crutchcorn",
     "socialLinks": {
-      "website": "https://crutchcorn.dev",
+      "website": "https://crutchcorn.dev/",
       "twitter": "https://twitter.com/crutchcorn",
       "github": "https://github.com/crutchcorn"
     },
@@ -3334,6 +3424,17 @@
     "avatarUrl": "https://images.opencollective.com/guest-1d8879dc/avatar/256.jpg",
     "profileUrl": "https://opencollective.com/guest-1d8879dc",
     "socialLinks": {},
+    "tier": "bronze",
+    "type": "INDIVIDUAL"
+  },
+  {
+    "name": "Dictation Daddy",
+    "id": "Dictation Daddy",
+    "avatarUrl": "https://images.opencollective.com/dictation-daddy/4b68856/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/dictation-daddy",
+    "socialLinks": {
+      "website": "https://dictationdaddy.com/"
+    },
     "tier": "bronze",
     "type": "INDIVIDUAL"
   },

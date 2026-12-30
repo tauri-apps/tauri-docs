@@ -90,7 +90,7 @@ In June 2022 we released Tauri 1.0 with a great impact on the desktop operating 
 
 In the end of 2022 we released our initial alpha version of 2.0 to get initial feedback and to test out how mobile interaction should be defined.
 
-After the initial alpha we spent close to two years refining and changing the architecture of Tauri in public. After we saw the broad picture clear enough ourselves we released the beta in Februrary this year. At the same time we collaborated and worked with external security auditors to check our decisions, architecture changes and much more.
+After the initial alpha we spent close to two years refining and changing the architecture of Tauri in public. After we saw the broad picture clear enough ourselves we released the beta in February this year. At the same time we collaborated and worked with external security auditors to check our decisions, architecture changes and much more.
 
 This August we published the release candidate version of 2.0 to iron out major bugs and to get more feedback from productive use. At the same time the external audit was concluded and made public.
 
@@ -222,7 +222,7 @@ Additionally, we hardened our iFrame API exposure, fixed scope validation and re
 
 With the rewrite of our IPC layer we now support a long wished feature of Raw Payloads and generally changed how it works under the hood.
 
-Previously **all** IPC payloads were json serialized and deserialized which caused an overhead. This was noticeable once more than a few kilobytes were transfered between frontend and backend.
+Previously **all** IPC payloads were json serialized and deserialized which caused an overhead. This was noticeable once more than a few kilobytes were transferred between frontend and backend.
 
 The new system supports [Raw Requests](https://v2.tauri.app/develop/calling-rust/#accessing-raw-request). These speed up the transfer of large data from backend to frontend and vice versa, where you can either use raw bytes directly or use your own (de)serialization process (eg. bson, protobuf, avro and others).
 
@@ -326,9 +326,9 @@ This section contains all changes going from 1.x in a concise list.
 - Fix can not prevent closing a window from another webview.
 - On Windows, fix decorated window not transparent initially until resized.
 - Resolve symlinks on the filesystem scope check.
-- Fix the JS `basename(path, 'ext')` API implementation removing all occurances of `ext` where it should only remove the last one.
+- Fix the JS `basename(path, 'ext')` API implementation removing all occurrences of `ext` where it should only remove the last one.
 - Fix window white flashing on exit on Windows
-- Apply `minWidth`, `minHieght`, `maxWidth` and `maxHeight` constraints separately, which fixes a long standing bug where these constraints were never applied unless width and height were constrained together.
+- Apply `minWidth`, `minHeight`, `maxWidth` and `maxHeight` constraints separately, which fixes a long standing bug where these constraints were never applied unless width and height were constrained together.
 
 ### Changed
 

@@ -1,0 +1,74 @@
+---
+title: 手動セットアップ
+description: WebdriverIO の Tauri サービスを使わずに tauri-driver を直接操作する
+sidebar:
+  order: 15
+i18nReady: true
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+このページでは、[`@wdio/tauri-service`] を使わずに [`tauri-driver`] を直接操作する方法を説明します。Node.js を使っていない場合や、[Selenium] を使いたい場合、あるいは独自のテスト・ハーネスに WebDriver を組み込みたい場合にご利用ください。ほとんどのプロジェクトでは、サービスを使う方が簡単です。サービスは以下の手順をすべて自動化し、さらに macOS にも対応しています。まずサービスから始めたい場合は、[WebDriver の概要] をご覧ください。
+
+`tauri-driver` を直接操作する場合、デスクトップでサポートされるのは Windows と Linux のみです。macOS では WKWebView 用のドライバー・ツールが利用できないためです。iOS と Android は Appium 2 を通じて動作しますが、現在のところ、そのプロセスは簡素化されていません。
+
+## システムの依存関係
+
+次のコマンドを実行して、最新の [`tauri-driver`] をインストールするか、既存のインストールを更新します：
+
+```shell
+cargo install tauri-driver --locked
+```
+
+Tauri は、現在、各プラットフォームのネイティブ [WebDriver] サーバーを利用しているため、サポートされているプラットフォームで [`tauri-driver`] を実行するには、いくつかの前提条件があります。
+
+### Linux の場合
+
+Linux プラットフォームでは `WebKitWebDriver` を使用します。`which WebKitWebDriver` コマンドを実行して、このバイナリが既にシステム内にあるかどうかを確認してください。ディストリビューションによっては、このバイナリが通常の WebKit パッケージにバンドルされているためです。他のプラットフォームでは、たとえば Debian ベースのディストリビューションの `webkit2gtk-driver` のように、別のパッケージが用意されている場合があります。
+
+### Windows の場合
+
+アプリケーションをビルドおよびテストしている Windows Edge のバージョンと一致する [Microsoft Edge Driver] のバージョンを必ず取得してください。そのバージョンは、最新の状態に保たれた Windows のインストールでは、ほぼ常に最新の安定版になるはずです。この二つのバージョンが一致しない場合は、接続しようとする際に WebDriver テスト・スイートがハングする可能性があります。
+
+適切な Microsoft Edge Driver をダウンロードするには、[msedgedriver-tool](https://github.com/chippers/msedgedriver-tool) が利用できます：
+
+```powershell
+cargo install --git https://github.com/chippers/msedgedriver-tool
+& "$HOME/.cargo/bin/msedgedriver-tool.exe"
+```
+
+ダウンロードには `msedgedriver.exe` というバイナリが含まれています。[`tauri-driver`] は `$PATH` でそのバイナリを検索するので、パス上でアクセス可能になっていることを確認するか、[`tauri-driver`] で `--native-driver` オプションを使用してください。Windows の CI マシン上で Edge と Edge Driver のバージョンが確実に同期するようにするために、CI セットアップ・プロセスの一環として、このダウンロードを自動化したいと思うかもしれません。その方法に関するガイドは、後日追加される可能性があります。
+
+## アプリケーション事例
+
+以下は、WebDriver でテストされる最小限のアプリケーション事例を作成する方法を示す、ステップ・バイ・ステップのガイドです。
+
+ガイドの完成形を先に見て、それを利用した最小限のコードベースを確認したい場合は、https://github.com/tauri-apps/webdriver-example をご覧ください。
+
+<CardGrid>
+  <LinkCard
+    title="Selenium"
+    href="/ja/develop/tests/webdriver/example/selenium/"
+  />
+  <LinkCard
+    title="WebdriverIO"
+    href="/ja/develop/tests/webdriver/example/webdriverio/"
+  />
+</CardGrid>
+
+## 継続的インテグレーション（CI）
+
+上記の事例には、GitHub Actions でテストするための CI スクリプトも含まれていますが、概念をもう少し詳しく説明している以下の WebDriver CI ガイドにも興味があるかもしれません。
+
+<LinkCard
+  title="継続的インテグレーション（CI）"
+  href="/ja/develop/tests/webdriver/ci/"
+/>
+
+[webdriver]: https://www.w3.org/TR/webdriver/
+[WebDriver の概要]: /ja/develop/tests/webdriver/
+[`@wdio/tauri-service`]: https://webdriver.io/docs/desktop-testing/tauri
+[selenium]: /ja/develop/tests/webdriver/example/selenium/
+[`tauri-driver`]: https://crates.io/crates/tauri-driver
+[tauri-driver]: https://crates.io/crates/tauri-driver
+[microsoft edge driver]: https://developer.microsoft.com/en-us/microsoft-edge/tools/webdriver/

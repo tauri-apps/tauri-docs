@@ -109,7 +109,7 @@ let tray = TrayIconBuilder::new()
 デフォルトでは、このメニューは左クリックでも右クリックでも表示されます。
 
 左クリックでメニューが表示されないようにするには、Rust 関数の [`menu_on_left_click(false)`][TrayIconBuilder::menu_on_left_click] を呼び出すか、
-JavaScript オプションの [`menuOnLeftClick`] を `false` に設定してください。
+JavaScript オプションの [`showMenuOnLeftClick`] を `false` に設定してください。
 :::
 
 {/* TODO: link to the menu plugin documentation page */}
@@ -132,7 +132,7 @@ const menu = await Menu.new({
 
 const options = {
   menu,
-  menuOnLeftClick: true,
+  showMenuOnLeftClick: true,
 };
 
 const tray = await TrayIcon.new(options);
@@ -318,7 +318,7 @@ TrayIconBuilder::new()
 [`TrayIconOptions`]: /reference/javascript/api/namespacetray/#trayiconoptions
 [`TrayIconBuilder`]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html
 [TrayIconBuilder::menu_on_left_click]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html#method.menu_on_left_click
-[`menuOnLeftClick`]: /reference/javascript/api/namespacetray/#properties-1
+[`showMenuOnLeftClick`]: /reference/javascript/api/namespacetray/#properties-1
 [`TrayIconBuilder::on_menu_event`]: https://docs.rs/tauri/2.0.0/tauri/tray/struct.TrayIconBuilder.html#method.on_menu_event
 [js TrayIconEvent]: /reference/javascript/api/namespacetray/#trayiconevent
 [rust TrayIconEvent]: https://docs.rs/tauri/2.0.0/tauri/tray/enum.TrayIconEvent.html

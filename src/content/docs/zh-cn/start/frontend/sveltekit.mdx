@@ -9,11 +9,12 @@ tableOfContents:
 import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 import CommandTabs from '@components/CommandTabs.astro';
 
-SvelteKit 是一个用于 Svelte 的元框架。了解更多关于 SvelteKit 的信息，请访问 https://svelte.dev/ 。本指南适用于 SvelteKit 2.5.7 / Svelte 4.2.15 版本。
+SvelteKit 是一个用于 Svelte 的元框架。了解更多关于 SvelteKit 的信息，请访问 https://svelte.dev/ 。本指南适用于 SvelteKit 3.4.1 / Svelte 5.59.2 版本。
 
 ## 清单
 
-- Tauri 不支持基于服务器的解决方案。请通过 `static-adapter` 使用 [SSG](https://svelte.dev/docs/kit/adapter-static) 或者 [SPA](https://svelte.dev/docs/kit/single-page-apps) via `static-adapter`。
+- Tauri 不支持基于服务器的解决方案。请通过 `static-adapter` 使用 [SSG](https://svelte.dev/docs/kit/adapter-static) 和 [SPA](https://svelte.dev/docs/kit/single-page-apps)。
+- 如果使用**带预渲染**的 SSG，请注意 `load` 函数在应用的构建过程中无法访问 Tauri API。推荐使用 SPA 模式（不进行预渲染），因为这样 `load` 函数只会在可以访问 Tauri API 的 webview 中运行。
 - 在 `tauri.conf.json` 中将 `frontendDist` 设置为 `build/` 。
 
 ## 示例配置
@@ -98,36 +99,33 @@ SvelteKit 是一个用于 Svelte 的元框架。了解更多关于 SvelteKit 的
 
 3.  ##### 更新 SvelteKit 配置
 
-    ```js title="svelte.config.js" {1}
+    ```ts title="vite.config.ts" {1,8-10}
     import adapter from '@sveltejs/adapter-static';
-    import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+    import { sveltekit } from '@sveltejs/kit/vite';
+    import { defineConfig } from 'vite';
 
-    /** @type {import('@sveltejs/kit').Config} */
-    const config = {
-      // Consult https://svelte.dev/docs/kit/integrations#preprocessors
-      // for more information about preprocessors
-      preprocess: vitePreprocess(),
-
-      kit: {
-        adapter: adapter(),
-      },
-    };
-
-    export default config;
+    export default defineConfig({
+      plugins: [
+        sveltekit({
+          adapter: adapter({
+            fallback: 'index.html',
+          }),
+        }),
+      ],
+    });
     ```
 
 4.  ##### 禁用 SSR
 
-    最后，我们需要通过添加一个名为 `+layout.ts` 文件（如果您不使用 TypeScript，则为 `+layout.js`）并包含以下内容来禁用 SSR 并启用预渲染。
+    最后，我们需要通过添加一个名为 `+layout.ts` 文件（如果您不使用 TypeScript，则为 `+layout.js`）并包含以下内容来禁用 SSR。
 
     ```ts
     // src/routes/+layout.ts
-    export const prerender = true;
     export const ssr = false;
     ```
 
     请注意，`static-adapter` 不需要您禁用整个应用程序的 SSR，但它使得使用依赖于全局 window 对象的 API（例如 Tauri 的 API）成为可能，而无需进行[客户端检查](https://svelte.dev/docs/kit/faq#how-do-i-use-x-with-sveltekit-how-do-i-use-a-client-side-only-library-that-depends-on-document-or-window)。
 
-    此外，如果您更喜欢单页面应用（SPA）模式而不是 SSG，您可以根据[适配器文档](https://svelte.dev/docs/kit/single-page-apps)更改适配器配置和 `+layout.ts`。
+    此外，如果您更喜欢静态站点生成（SSG）而不是单页面应用（SPA）模式，您可以根据[适配器文档](https://svelte.dev/docs/kit/adapter-static)更改适配器配置和 `+layout.ts`。
 
 </Steps>
