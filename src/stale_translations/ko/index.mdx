@@ -8,31 +8,20 @@ template: splash
 tableOfContents: false
 prev: false
 next: false
-hero:
-  tagline: 가볍고 빠르고 안전한 크로스 플랫폼 애플리케이션 제작
-  image:
-    file: ../../../assets/logo-outline.svg
-  actions:
-    - text: 시작하기
-      link: /ko/start/
-      icon: right-arrow
-      variant: primary
-    - text: Tauri 1.0 문서
-      link: https://v1.tauri.app/ko/
-      icon: external
-      variant: minimal
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
 import Cta from '@fragments/cta.mdx';
+import Hero from '@components/Hero.astro';
+import 'src/styles/home.css';
 
-<div class="hero-bg">
-  <div class="bg-logo"></div>
-  <div class="bg-grad"></div>
-  <div class="bg-grad-red"></div>
-</div>
+<Hero
+  tagline="가볍고 빠르고 안전한 크로스 플랫폼 애플리케이션 제작"
+  getStarted="시작하기"
+  v1Docs="Tauri 1.0 문서"
+/>
 
-<div class="lp-cta-card">
+<div>
   <Card title="프로젝트 시작" icon="rocket">
     <Cta />
   </Card>
