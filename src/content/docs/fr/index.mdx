@@ -7,31 +7,21 @@ editUrl: false
 lastUpdated: false
 prev: false
 next: false
-hero:
-  tagline: Créez des applications légères, rapides, sécurisées et multiplatformes
-  image:
-    file: ../../../assets/logo-outline.svg
-  actions:
-    - text: Commencer
-      link: /fr/start/
-      icon: right-arrow
-      variant: primary
-    - text: Documentation de Tauri 1.0
-      link: https://v1.tauri.app/fr/
-      icon: external
-      variant: minimal
+tableOfContents: false
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 import Cta from '@fragments/cta.mdx';
+import Hero from '@components/Hero.astro';
+import 'src/styles/home.css';
 
-<div class="hero-bg">
-  <div class="bg-logo"></div>
-  <div class="bg-grad"></div>
-  <div class="bg-grad-red"></div>
-</div>
+<Hero
+  tagline="Créez des applications légères, rapides, sécurisées et multiplatformes"
+  getStarted="Commencer"
+  v1Docs="Documentation de Tauri 1.0"
+/>
 
-<div class="lp-cta-card">
+<div>
   <Card title="Créer un projet" icon="rocket">
     <Cta />
   </Card>
