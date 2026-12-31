@@ -10,7 +10,7 @@ export default function Component() {
     const destroy = docsearch({
       host: 'https://ms-4ebb96f179f0-1619.fra.meilisearch.io',
       apiKey:
-        '3eb6db150af1abefe000f00386e149dfb5a006932cab55d1ccd810b8672a4e12',
+        '190ec9871bcfd542c04c540febdf9c00b48b18d1e8e3d07f999daf9ac6425ed2',
       indexUid: 'docs-v1',
       container: '#docsearch',
       searchParams: { filter: [`lang = ${lang}`] },
