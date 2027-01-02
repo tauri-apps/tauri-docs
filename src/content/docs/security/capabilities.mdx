@@ -185,6 +185,51 @@ security implications for your targeted operating system in the reference sectio
 
 :::
 
+## Adding Capabilities at Runtime
+
+Capabilities can also be added while the app is running, with the
+[`Manager::add_capability`] function. This is useful when a window is
+created at runtime, or when a permission should only be granted after
+something happens in your app, for example after the user turned on a feature.
+
+You can build the capability in Rust with [`CapabilityBuilder`]:
+
+```rust
+use tauri::{ipc::CapabilityBuilder, Manager};
+
+# fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+app.add_capability(
+  CapabilityBuilder::new("editor-capability")
+    .window("editor")
+    .permission("core:window:allow-set-title"),
+)?;
+# Ok(())
+# }
+```
+
+Or pass the content of a capability file:
+
+```rust
+# use tauri::Manager;
+# fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+app.add_capability(include_str!("../capabilities-runtime/editor.json"))?;
+# Ok(())
+# }
+```
+
+:::note
+
+- Every file in the `src-tauri/capabilities` folder is enabled automatically,
+  so keep the capability files you only add at runtime in another folder,
+  like `src-tauri/capabilities-runtime` in the example above.
+- Only permissions that your app knows about at build time can be used:
+  core permissions, your app's own permissions and the permissions of the
+  plugins it depends on. An unknown permission makes the call panic.
+- `add_capability` needs the `dynamic-acl` feature of the `tauri` crate,
+  which is enabled by default.
+
+:::
+
 ## Security Boundaries
 
 _What does it protect against?_
@@ -249,3 +294,6 @@ away whenever possible and simple to understand.
 ## Core Permissions
 
 A list of all core permissions can be found on the [Core Permissions](/reference/acl/core-permissions/) page.
+
+[`Manager::add_capability`]: https://docs.rs/tauri/latest/tauri/trait.Manager.html#method.add_capability
+[`CapabilityBuilder`]: https://docs.rs/tauri/latest/tauri/ipc/struct.CapabilityBuilder.html
