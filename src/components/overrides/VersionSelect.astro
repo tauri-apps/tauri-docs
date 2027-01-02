@@ -1,12 +1,13 @@
 ---
 import Select from '@astrojs/starlight/components/Select.astro';
 import { current, versions } from '../../docs-version.ts';
+import { isReleasePage } from '../../release-config.mjs';
 
 const here = Astro.url.pathname;
 
 function target(entry: (typeof versions)[number]) {
   if (entry.major === current.major) return here;
-  return entry.keepPath ? entry.site + here : entry.site + '/';
+  return entry.keepPath && !isReleasePage(here) ? entry.site + here : entry.site + '/';
 }
 ---
 
