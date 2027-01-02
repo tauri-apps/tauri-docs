@@ -114,6 +114,20 @@ Without the plugin being initialized and configured the example won't work.
 
     This will create the `sidecar-app/my-sidecar` binary on Linux and macOS, and a `sidecar-app/my-sidecar.exe` executable on Windows.
 
+    :::tip
+    If your app fails after packaging because it uses dynamic `import()` or loads files that `pkg` cannot detect, you can use [Banderole] instead.
+    It ships the whole project with a stock Node.js binary:
+
+    ```json title="sidecar-app/package.json"
+    {
+      "scripts": {
+        "build": "npx banderole-cli bundle . --output my-sidecar"
+      }
+    }
+    ```
+
+    :::
+
     For sidecar applications, we need to ensure that the binary is named in the correct pattern, for more information read [Embedding External Binaries](/develop/sidecar/)
     To rename this file to the expected Tauri sidecar filename and also move to our Tauri project, we can use the following Node.js script as a starting example:
 
@@ -271,4 +285,5 @@ Without the plugin being initialized and configured the example won't work.
 [process.argv]: https://nodejs.org/docs/latest/api/process.html#processargv
 [console.log]: https://nodejs.org/api/console.html#consolelogdata-args
 [pkg]: https://github.com/yao-pkg/pkg
+[Banderole]: https://github.com/zhom/banderole
 [`bundle > externalBin`]: /reference/config/#externalbin
