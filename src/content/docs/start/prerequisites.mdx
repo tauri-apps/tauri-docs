@@ -350,6 +350,10 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 Selecting "Show Package Details" in the SDK Manager enables the installation of older package versions. Only install older versions if necessary, as they may introduce compatibility issues or security risks.
 
+:::note
+Use NDK version 28 or later. Google Play requires apps that target Android 15 (API 35) or higher to support 16 KB memory pages, which NDK 28 and later align by default. NDK 27 and earlier need extra linker flags, see [16 KB memory pages](/distribute/google-play/#16-kb-memory-pages).
+:::
+
 4. Set `ANDROID_HOME` and `NDK_HOME` environment variables.
 
 <Tabs syncKey="prereqs">

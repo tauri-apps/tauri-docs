@@ -133,6 +133,40 @@ If your app must execute on a newer Android version, you can configure [`tauri.c
 }
 ```
 
+## 16 KB Memory Pages
+
+Google Play requires apps that target Android 15 (API 35) or higher to support 16 KB memory pages on 64-bit devices.
+Android 15 devices can be configured with a 16 KB page size instead of the traditional 4 KB, and native libraries that are only aligned to 4 KB do not load on these devices.
+The Play Console flags a bundle containing such a library with **App must support 16 KB memory page sizes**.
+
+Tauri compiles the app's native library with the Android NDK, so the alignment depends on the NDK version used for the build:
+
+- **NDK 28 or later** aligns shared libraries for 16 KB pages by default, so no extra configuration is required. Make sure `NDK_HOME` points to it, see [Android prerequisites](/start/prerequisites/#android).
+- **NDK 27 or earlier** requires the `-Wl,-z,max-page-size=16384` and `-Wl,-z,common-page-size=16384` linker flags on the 64-bit Android targets.
+  Add them to your Cargo configuration:
+
+```toml title=".cargo/config.toml"
+[target.aarch64-linux-android]
+rustflags = [
+  "-C",
+  "link-arg=-Wl,-z,max-page-size=16384",
+  "-C",
+  "link-arg=-Wl,-z,common-page-size=16384",
+]
+
+[target.x86_64-linux-android]
+rustflags = [
+  "-C",
+  "link-arg=-Wl,-z,max-page-size=16384",
+  "-C",
+  "link-arg=-Wl,-z,common-page-size=16384",
+]
+```
+
+To verify a build, run `llvm-readelf -l` from the NDK toolchain on the `lib<app>.so` library inside the generated AAB: every `LOAD` segment must report `Align 0x4000`.
+You can also install the app on an Android 15 emulator with a 16 KB page size system image, where `adb shell getconf PAGE_SIZE` prints `16384`.
+See the [Android documentation] for more information.
+
 ## Upload
 
 After building your app and generating the Android App Bundle file,
@@ -150,3 +184,4 @@ but it is a work in progress.
 [release checklist]: https://play.google.com/console/about/guides/releasewithconfidence/
 [`tauri.conf.json > version`]: /reference/config/#version
 [Google Play Developer API]: https://developers.google.com/android-publisher/api-ref/rest
+[Android documentation]: https://developer.android.com/guide/practices/page-sizes
