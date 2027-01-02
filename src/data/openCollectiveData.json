@@ -295,15 +295,6 @@
     "type": "INDIVIDUAL"
   },
   {
-    "name": "James Bartlett",
-    "id": "James Bartlett",
-    "avatarUrl": "https://images.opencollective.com/james-bartlett1/avatar/256.jpg",
-    "profileUrl": "https://opencollective.com/james-bartlett1",
-    "socialLinks": {},
-    "tier": "silver",
-    "type": "INDIVIDUAL"
-  },
-  {
     "name": "Gyuri Lajos",
     "id": "Gyuri Lajos",
     "avatarUrl": "https://images.opencollective.com/gyuri-lajos/81517f9/avatar/256.jpg",
@@ -313,6 +304,15 @@
       "twitter": "https://twitter.com/TrailMarks",
       "github": "https://github.com/gyuri-lajos"
     },
+    "tier": "silver",
+    "type": "INDIVIDUAL"
+  },
+  {
+    "name": "James Bartlett",
+    "id": "James Bartlett",
+    "avatarUrl": "https://images.opencollective.com/james-bartlett1/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/james-bartlett1",
+    "socialLinks": {},
     "tier": "silver",
     "type": "INDIVIDUAL"
   },
@@ -1038,6 +1038,17 @@
     },
     "tier": "silver",
     "type": "ORGANIZATION"
+  },
+  {
+    "name": "Plimo",
+    "id": "Plimo",
+    "avatarUrl": "https://images.opencollective.com/plimo-ai/b665dd8/avatar/256.jpg",
+    "profileUrl": "https://opencollective.com/plimo-ai",
+    "socialLinks": {
+      "website": "https://plimo.ai/"
+    },
+    "tier": "silver",
+    "type": "INDIVIDUAL"
   },
   {
     "name": "Jonathan Dahan",
