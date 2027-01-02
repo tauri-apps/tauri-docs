@@ -90,3 +90,18 @@ pub fn run() {
       .expect("error while running tauri application");
 }
 ```
+
+## Security considerations
+
+The plugin starts a plain HTTP server that serves your app's frontend assets, and your window loads them from `http://localhost:<port>` instead of the custom protocol that Tauri uses by default. This changes who can reach your frontend:
+
+- The server has no authentication. Any process on the machine, and any user who can connect to the port, can request the assets it serves. It binds to `localhost` unless you call `Builder::host`, and binding to a non-loopback address makes it reachable from the network.
+- The port is not reserved for your app. If it is fixed or predictable, another local program may bind it first and serve different content to your window.
+- A window that loads an external URL only gets access to the Tauri IPC through a [remote capability](/security/capabilities/#remote-api-access) for that URL. Every permission in such a capability can be used by anything served from that origin, so a compromise of the localhost server or the page it serves reaches your backend too. The same applies if you send IPC calls over HTTP, for example with [`tauri-invoke-http`](https://github.com/tauri-apps/tauri-invoke-http).
+
+To reduce the risk:
+
+- Use the plugin only when you cannot use the default custom protocol, for example because a library requires a real `http://` origin.
+- Bind to the loopback interface and pick a random free port at startup (for example with the [`portpicker`](https://crates.io/crates/portpicker) crate) instead of hard-coding one.
+- Scope the remote capability to the exact `http://localhost:<port>` URL and the window that needs it, and grant only the permissions that window needs.
+- Do not serve secrets or sensitive data from the frontend assets, and keep your [CSP](/security/csp/) as strict as your app allows.
