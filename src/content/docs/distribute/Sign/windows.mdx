@@ -271,6 +271,22 @@ that can sign Windows executables.
 When cross compiling Windows installers from Linux and macOS machines, you **must** use a custom sign command as the default implementation only works on Windows machines.
 :::
 
+### Signing After the Build
+
+Windows code signing and [updater signing](/plugin/updater/#signing-updates) serve different purposes. If you use the updater, prefer configuring a custom sign command so Tauri signs your installer during the build. Signing or timestamping an installer afterward changes its bytes and invalidates the updater signature generated before that step.
+
+If your release workflow signs the installer after `tauri build`, finish Windows code signing and timestamping first. Then generate a new updater signature for the final update artifact using the existing updater private key that matches your app's configured public key. For a v2 MSI or NSIS installer with `createUpdaterArtifacts: true`, use the final installer. For example, with Tauri CLI 2.13.1:
+
+```sh
+cargo tauri signer sign --app-version 1.2.3 path/to/MyApp_1.2.3_x64_en-US.msi
+```
+
+Replace the version and file path with those of your actual release. Provide the updater signing key and password as described in [Signing updates](/plugin/updater/#signing-updates), using your CI secret store rather than command-line secrets. The `--app-version` option binds the signature to the release version, which is required by updaters configured with `requireSignedVersion`. If you use `v1Compatible` updater artifacts, regenerate the updater archive with the final signed installer inside it and sign the resulting archive instead.
+
+Update the corresponding platform's `signature` in your update manifest (or the signature returned by your dynamic update server) with the contents of the new `.sig` file, not its path or URL. Publish the final update artifact and its matching signature together, and do not modify the artifact after generating the updater signature.
+
+A completed download does not mean verification has succeeded. Handle errors from `downloadAndInstall()` (JavaScript) or `download_and_install()` (Rust), including signature verification failures.
+
 [Azure Portal]: https://portal.azure.com
 [Key vaults service]: https://portal.azure.com/#browse/Microsoft.KeyVault%2Fvaults
 [microsoft's docs]: https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-cert-manage
