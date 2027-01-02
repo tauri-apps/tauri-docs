@@ -1,0 +1,155 @@
+---
+title: HTTP 用戶端
+description: 存取以 Rust 撰寫的 HTTP 用戶端。
+plugin: http
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+使用 http 外掛發送 HTTP 請求。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 http 外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用您專案的套件管理員加入相依套件：
+
+    <CommandTabs
+      npm="npm run tauri add http"
+      yarn="yarn run tauri add http"
+      pnpm="pnpm tauri add http"
+      deno="deno task tauri add http"
+      bun="bun tauri add http"
+      cargo="cargo tauri add http"
+    />
+
+  </TabItem>
+  <TabItem label="手動">
+    <Steps>
+
+    1. 在 `src-tauri` 資料夾中執行下列指令，將外掛加入專案在 `Cargo.toml` 中的相依套件：
+
+        ```sh frame=none
+        cargo add tauri-plugin-http
+        ```
+
+    2.  修改 `lib.rs` 以初始化外掛：
+
+        ```rust title="src-tauri/src/lib.rs" ins={4}
+        #[cfg_attr(mobile, tauri::mobile_entry_point)]
+        pub fn run() {
+            tauri::Builder::default()
+                .plugin(tauri_plugin_http::init())
+                .run(tauri::generate_context!())
+                .expect("error while running tauri application");
+        }
+        ```
+
+    3.  如果您想在 JavaScript 中發送 http 請求，也請安裝 npm 套件：
+
+        <CommandTabs
+            npm="npm install @tauri-apps/plugin-http"
+            yarn="yarn add @tauri-apps/plugin-http"
+            pnpm="pnpm add @tauri-apps/plugin-http"
+            deno="deno add npm:@tauri-apps/plugin-http"
+            bun="bun add @tauri-apps/plugin-http"
+        />
+
+    </Steps>
+
+  </TabItem>
+</Tabs>
+
+## 使用方式
+
+HTTP 外掛同時可在 Rust（作為 [reqwest](https://docs.rs/reqwest/) 的重新匯出）與 JavaScript 中使用。
+
+### JavaScript
+
+<Steps>
+
+1.  設定允許的 URL
+
+    ```json
+    //src-tauri/capabilities/default.json
+    {
+      "permissions": [
+        {
+          "identifier": "http:default",
+          "allow": [{ "url": "https://*.tauri.app" }],
+          "deny": [{ "url": "https://private.tauri.app" }]
+        }
+      ]
+    }
+    ```
+
+    如需更多資訊，請參閱[權限總覽](/zh-tw/security/permissions/)文件
+
+2.  發送請求
+
+    `fetch` 方法會盡可能貼近並符合 [`fetch` Web API](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API)。
+
+    ```javascript
+    import { fetch } from '@tauri-apps/plugin-http';
+
+    // Send a GET request
+    const response = await fetch('http://test.tauri.app/data.json', {
+      method: 'GET',
+    });
+    console.log(response.status); // e.g. 200
+    console.log(response.statusText); // e.g. "OK"
+    ```
+
+    :::note
+    [禁止的請求標頭]預設會被忽略。若要使用它們，您必須啟用 `unsafe-headers` 功能旗標（feature flag）：
+
+    ```toml title="src-tauri/Cargo.toml"
+    [dependencies]
+    tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
+    ```
+    :::
+
+    :::note
+    `fetch` 的 `proxy` 選項預設接受 `http://` 與 `https://` 代理 URL。若要使用 SOCKS 代理（例如 `socks5://127.0.0.1:1080`），請啟用 `socks` 功能旗標（feature flag）：
+
+    ```toml title="src-tauri/Cargo.toml"
+    [dependencies]
+    tauri-plugin-http = { version = "2", features = ["socks"] }
+    ```
+    :::
+
+</Steps>
+
+### Rust
+
+在 Rust 中，您可以使用外掛重新匯出的 `reqwest` crate。如需更多詳細資訊，請參閱 [reqwest 文件](https://docs.rs/reqwest/)。
+
+```rust
+# async fn example() -> Result<(), Box<dyn std::error::Error>> {
+use tauri_plugin_http::reqwest;
+
+let res = reqwest::get("http://my.api.host/data.json").await?;
+println!("{:?}", res.status()); // e.g. 200
+println!("{:?}", res.text().await); // e.g Ok("{ Content }")
+# Ok(())
+# }
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />
+
+[禁止的請求標頭]: https://fetch.spec.whatwg.org/#terminology-headers

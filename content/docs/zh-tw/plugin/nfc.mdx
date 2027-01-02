@@ -1,0 +1,418 @@
+---
+title: NFC
+description: 在 Android 和 iOS 上讀取與寫入 NFC 標籤。
+plugin: nfc
+i18nReady: true
+---
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+在 Android 和 iOS 上讀取與寫入 NFC 標籤。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 nfc 外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用您專案的套件管理器加入相依性：
+
+    {' '}
+
+    <CommandTabs
+      npm="npm run tauri add nfc"
+      yarn="yarn run tauri add nfc"
+      pnpm="pnpm tauri add nfc"
+      bun="bun tauri add nfc"
+      cargo="cargo tauri add nfc"
+    />
+
+  </TabItem>
+  <TabItem label="手動">
+    <Steps>
+
+      1.  在 `src-tauri` 資料夾中執行以下命令，將外掛加入專案在 `Cargo.toml` 中的相依性：
+
+          ```sh frame=none
+          cargo add tauri-plugin-nfc --target 'cfg(any(target_os = "android", target_os = "ios"))'
+          ```
+
+      2.  修改 `lib.rs` 以初始化外掛：
+
+          ```rust title="src-tauri/src/lib.rs" ins={5-6}
+          #[cfg_attr(mobile, tauri::mobile_entry_point)]
+          pub fn run() {
+              tauri::Builder::default()
+                  .setup(|app| {
+                      #[cfg(mobile)]
+                      app.handle().plugin(tauri_plugin_nfc::init());
+                      Ok(())
+                  })
+                  .run(tauri::generate_context!())
+                  .expect("error while running tauri application");
+          }
+          ```
+
+      3.  使用您偏好的 JavaScript 套件管理器安裝 JavaScript Guest 繫結：
+
+          <CommandTabs
+              npm="npm install @tauri-apps/plugin-nfc"
+              yarn="yarn add @tauri-apps/plugin-nfc"
+              pnpm="pnpm add @tauri-apps/plugin-nfc"
+              deno="deno add npm:@tauri-apps/plugin-nfc"
+              bun="bun add @tauri-apps/plugin-nfc"
+          />
+
+    </Steps>
+
+  </TabItem>
+</Tabs>
+
+## 組態設定
+
+NFC 外掛需要 iOS 的原生設定。
+
+### iOS
+
+若要在 iOS 上存取 NFC API，您必須調整目標 iOS 版本、在 Info.plist 檔案上設定使用說明，並將 NFC capability 加入您的應用程式。
+
+#### 目標 iOS 版本
+
+NFC 外掛需要 iOS 14+。這是使用 Tauri CLI v2.8 及以上版本建立的 Tauri 應用程式的預設值，但您可以編輯 Xcode 專案來設定它。
+
+在 `src-tauri/gen/apple/<project-name>.xcodeproj/project.pbxproj` 檔案中，將所有 `IPHONEOS_DEPLOYMENT_TARGET` 屬性設定為 `14.0`：
+
+```pbxproj title="src-tauri/gen/apple/<project-name>.xcodeproj/project.pbxproj"
+/* Begin XCBuildConfiguration section */
+		1234567890ABCDEF12345678 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				/* ... */
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+			};
+			name = release;
+		};
+		ABCDEF1234567890ABCDEF12 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+        /* ... */
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+			};
+			name = debug;
+		};
+```
+
+或者，您可以在 Xcode 的 `General > Minimum Deployments > iOS` 設定中設定部署目標。
+
+#### Info.plist
+
+在 iOS 上，NFC 外掛需要 `NFCReaderUsageDescription` 資訊屬性清單值，它應說明您的應用程式為何需要掃描或寫入 NFC 標籤。
+
+在 `src-tauri/Info.ios.plist` 檔案中，加入以下程式碼片段：
+
+```xml title=src-tauri/Info.ios.plist
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+	<dict>
+		<key>NFCReaderUsageDescription</key>
+		<string>Read and write various NFC tags</string>
+	</dict>
+</plist>
+```
+
+#### NFC Capability
+
+此外，iOS 要求 NFC capability 與您的應用程式關聯。
+
+此 capability 可以在 Xcode 專案設定的「Signing & Capabilities」分頁中，點按「+ Capability」按鈕並選取「Near Field Communication Tag Reading」capability 來加入（更多資訊請參閱[將 capability 加入目標][Add a capability to a target]）
+
+或將以下設定加入 `gen/apple/<app-name>_iOS/<app-name>_iOS.entitlements` 檔案：
+
+```xml title="gen/apple/<app-name>_iOS/<app-name>_iOS.entitlements"
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.nfc.readersession.formats</key>
+	<array>
+		<string>TAG</string>
+	</array>
+</dict>
+</plist>
+```
+
+## 使用方式
+
+NFC 外掛可在 JavaScript 和 Rust 中使用，讓您掃描和寫入 NFC 標籤。
+
+### 檢查是否支援 NFC
+
+並非每台行動裝置都有掃描 NFC 標籤的能力，因此您應在使用掃描和寫入 API 前檢查可用性。
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```javascript
+import { isAvailable } from '@tauri-apps/plugin-nfc';
+
+const canScanNfc = await isAvailable();
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+tauri::Builder::default()
+  .setup(|app| {
+    #[cfg(mobile)]
+    {
+      use tauri_plugin_nfc::NfcExt;
+      app.handle().plugin(tauri_plugin_nfc::init());
+      let can_scan_nfc = app.nfc().is_available()?;
+    }
+    Ok(())
+  })
+```
+
+</TabItem>
+
+</Tabs>
+
+### 掃描 NFC 標籤
+
+外掛可以掃描一般 NFC 標籤，或帶有 NDEF（NFC Data Exchange Format）訊息的 NFC 標籤，
+後者是一種在 NFC 標籤中封裝型別資料的標準格式。
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```javascript
+import { scan } from '@tauri-apps/plugin-nfc';
+
+/** @type {import('@tauri-apps/plugin-nfc').ScanKind} */
+const scanType = {
+  type: 'ndef', // or 'tag',
+};
+
+const options = {
+  keepSessionAlive: false,
+  // configure the messages displayed in the "Scan NFC" dialog on iOS
+  message: 'Scan a NFC tag',
+  successMessage: 'NFC tag successfully scanned',
+};
+
+const tag = await scan(scanType, options);
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+tauri::Builder::default()
+  .setup(|app| {
+    #[cfg(mobile)]
+    {
+      use tauri_plugin_nfc::NfcExt;
+      app.handle().plugin(tauri_plugin_nfc::init());
+      let tag = app
+        .nfc()
+        .scan(tauri_plugin_nfc::ScanRequest {
+            kind: tauri_plugin_nfc::ScanKind::Ndef {
+                mime_type: None,
+                uri: None,
+                tech_list: None,
+            },
+            keep_session_alive: false,
+        })?
+        .tag;
+    }
+    Ok(())
+  })
+```
+
+</TabItem>
+
+</Tabs>
+
+:::note
+`keepSessionAlive` 選項可用於稍後直接寫入已掃描的 NFC 標籤。
+
+如果您不提供該選項，工作階段會在下一次呼叫 `write()` 時重新建立，
+這表示應用程式將嘗試重新掃描標籤。
+:::
+
+#### 篩選條件
+
+NFC 掃描器也可以篩選具有特定 URI 格式、mime 類型或 NFC 標籤技術的標籤。
+
+在這種情況下，掃描只會偵測符合所提供篩選條件的標籤。
+
+:::note
+篩選功能僅在 Android 上可用，因此您應始終檢查已掃描 NFC 標籤的內容。
+
+mime 類型區分大小寫，必須以小寫字母提供。
+:::
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```javascript
+import { scan, TechKind } from '@tauri-apps/plugin-nfc';
+
+const techLists = [
+  // capture anything using NfcF
+  [TechKind.NfcF],
+  // capture all MIFARE Classics with NDEF payloads
+  [TechKind.NfcA, TechKind.MifareClassic, TechKind.Ndef],
+];
+
+const tag = await scan({
+  type: 'ndef', // or 'tag'
+  mimeType: 'text/plain',
+  uri: {
+    scheme: 'https',
+    host: 'my.domain.com',
+    pathPrefix: '/app',
+  },
+  techLists,
+});
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust
+tauri::Builder::default()
+  .setup(|app| {
+    #[cfg(mobile)]
+    {
+      use tauri_plugin_nfc::NfcExt;
+      app.handle().plugin(tauri_plugin_nfc::init());
+      let tag = app
+        .nfc()
+        .scan(tauri_plugin_nfc::ScanRequest {
+            kind: tauri_plugin_nfc::ScanKind::Ndef {
+                mime_type: Some("text/plain".to_string()),
+                uri: Some(tauri_plugin_nfc::UriFilter {
+                  scheme: Some("https".to_string()),
+                  host: Some("my.domain.com".to_string()),
+                  path_prefix: Some("/app".to_string()),
+                }),
+                tech_list: Some(vec![
+                  vec![tauri_plugin_nfc::TechKind::Ndef],
+                ]),
+            },
+        })?
+        .tag;
+    }
+    Ok(())
+  })
+```
+
+</TabItem>
+
+</Tabs>
+
+### 寫入 NFC 標籤
+
+`write` API 可用於將承載寫入 NFC 標籤。
+
+如果沒有以 `keepSessionAlive: true` 掃描的標籤，應用程式將先掃描 NFC 標籤。
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```javascript
+import { write, textRecord, uriRecord } from '@tauri-apps/plugin-nfc';
+
+const payload = [uriRecord('https://tauri.app'), textRecord('some payload')];
+
+/** @type {import('@tauri-apps/plugin-nfc').WriteOptions} */
+const options = {
+  // the kind is only required if you do not have a scanned tag session alive
+  // its format is the same as the argument provided to scan()
+  kind: {
+    type: 'ndef',
+  },
+  // configure the messages displayed in the "Scan NFC" dialog on iOS
+  message: 'Scan a NFC tag',
+  successfulReadMessage: 'NFC tag successfully scanned',
+  successMessage: 'NFC tag successfully written',
+};
+
+await write(payload, options);
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+:::caution
+Rust API 目前僅提供寫入 NFC 承載的低階介面。
+
+API 即將增強。
+:::
+
+```rust
+tauri::Builder::default()
+  .setup(|app| {
+    #[cfg(mobile)]
+    {
+      use tauri_plugin_nfc::NfcExt;
+      app.handle().plugin(tauri_plugin_nfc::init());
+      app
+        .nfc()
+        .write(vec![
+          tauri_plugin_nfc::NfcRecord {
+            format: tauri_plugin_nfc::NFCTypeNameFormat::NfcWellKnown,
+            kind: vec![0x55], // URI record
+            id: vec![],
+            payload: vec![], // insert payload here
+          }
+        ])?;
+    }
+    Ok(())
+  })
+```
+
+</TabItem>
+
+</Tabs>
+
+## 權限
+
+預設情況下，所有可能危險的外掛命令和範圍都會被封鎖，無法存取。您必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+更多資訊請參閱 [Capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4}
+{
+  "permissions": [
+    ...,
+    "nfc:default",
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />
+
+[Add a capability to a target]: https://help.apple.com/xcode/mac/current/#/dev88ff319e7

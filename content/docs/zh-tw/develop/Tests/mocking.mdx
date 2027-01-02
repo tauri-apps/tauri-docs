@@ -1,0 +1,246 @@
+---
+title: 模擬 Tauri API
+sidebar:
+  order: 10
+i18nReady: true
+---
+
+import SinceVersion from '../../../../../components/SinceVersion.astro';
+
+撰寫前端測試時，常見做法是建立一個「假的」Tauri 環境來模擬視窗或攔截 IPC 呼叫，也就是所謂的 _mocking_（模擬）。
+[`@tauri-apps/api/mocks`] 模組提供了一些實用工具，讓這件事更容易完成：
+
+:::caution
+
+記得在每次測試執行後清除 mock，以復原各次執行之間的 mock 狀態變更！詳情請參閱 [`clearMocks()`] 文件。
+
+:::
+
+## IPC 請求
+
+最常見的需求是攔截 IPC 請求；這在各種情境下都很有幫助：
+
+- 確保呼叫了正確的後端函式
+- 模擬後端函式的不同結果
+
+Tauri 提供 mockIPC 函式來攔截 IPC 請求。你可以在[這裡][`mockipc()`]找到該 API 的詳細說明。
+
+:::note
+
+以下範例使用 [Vitest]，但你也可以使用其他前端測試程式庫，例如 jest。
+
+:::
+
+### 模擬 `invoke` 的指令
+
+安裝 Vitest 與 `jsdom` 後，將此範例儲存為前端專案中的 `src/tauri.test.ts`，並執行
+`npx vitest run src/tauri.test.ts`。環境註解會為這個測試檔案建立類似瀏覽器的 `window`。
+此測試會呼叫 `invoke` 並檢查 mock 的結果，過程中不會啟動 Tauri，也不會編譯 Rust 後端。
+
+```typescript
+// @vitest-environment jsdom
+import { afterEach, beforeAll, expect, test } from 'vitest';
+import { randomFillSync } from 'crypto';
+
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
+import { invoke } from '@tauri-apps/api/core';
+
+// jsdom doesn't come with a WebCrypto implementation
+beforeAll(() => {
+  Object.defineProperty(window, 'crypto', {
+    value: {
+      // @ts-ignore
+      getRandomValues: (buffer) => {
+        return randomFillSync(buffer);
+      },
+    },
+  });
+});
+
+afterEach(() => clearMocks());
+
+test('invoke returns the result of a mocked command', async () => {
+  mockIPC((cmd, args) => {
+    if (cmd === 'add') {
+      const { a, b } = args as { a: number; b: number };
+      return a + b;
+    }
+  });
+
+  await expect(invoke<number>('add', { a: 12, b: 15 })).resolves.toBe(27);
+});
+```
+
+有時候你會想追蹤 IPC 呼叫的更多資訊：指令被呼叫了幾次？到底有沒有被呼叫？
+你可以將 [`mockIPC()`] 與其他 spy 和 mock 工具搭配使用來測試這一點：
+
+```typescript
+import { beforeAll, expect, test, vi } from 'vitest';
+import { randomFillSync } from 'crypto';
+
+import { mockIPC } from '@tauri-apps/api/mocks';
+import { invoke } from '@tauri-apps/api/core';
+
+// jsdom doesn't come with a WebCrypto implementation
+beforeAll(() => {
+  Object.defineProperty(window, 'crypto', {
+    value: {
+      // @ts-ignore
+      getRandomValues: (buffer) => {
+        return randomFillSync(buffer);
+      },
+    },
+  });
+});
+
+test('invoke', async () => {
+  mockIPC((cmd, args) => {
+    // simulated rust command called "add" that just adds two numbers
+    if (cmd === 'add') {
+      const { a, b } = args as { a: number; b: number };
+      return a + b;
+    }
+  });
+
+  // we can use the spying tools provided by vitest to track the mocked function
+  const spy = vi.spyOn(window.__TAURI_INTERNALS__, 'invoke');
+
+  expect(invoke('add', { a: 12, b: 15 })).resolves.toBe(27);
+  expect(spy).toHaveBeenCalled();
+});
+```
+
+若要模擬 sidecar 或 shell 指令，請處理 shell 外掛所呼叫的指令：`execute()` 會以程序輸出 resolve，
+而 `spawn()` 會收到一個 channel，你可以用它傳送後端原本會發出的事件：
+
+```typescript
+import { mockIPC } from '@tauri-apps/api/mocks';
+import type { Channel } from '@tauri-apps/api/core';
+
+mockIPC(async (cmd, args) => {
+  if (cmd === 'plugin:shell|execute') {
+    return {
+      code: 0,
+      signal: null,
+      stdout: 'some data sent from the process',
+      stderr: '',
+    };
+  }
+
+  if (cmd === 'plugin:shell|spawn') {
+    const { onEvent } = args as { onEvent: Channel<unknown> };
+
+    // 'Stdout' event can be called multiple times
+    onEvent.onmessage({
+      event: 'Stdout',
+      payload: 'some data sent from the process',
+    });
+
+    // 'Terminated' event must be called at the end to resolve the promise
+    onEvent.onmessage({
+      event: 'Terminated',
+      payload: {
+        code: 0,
+        signal: null,
+      },
+    });
+
+    // the process id
+    return 1;
+  }
+});
+```
+
+:::note[另見]
+
+`mockIPC` 是在模擬 runtime 下偽造 `invoke`——不會執行真正的 webview 或 Rust 後端。若要在**端對端**測試中
+針對執行中的應用程式或瀏覽器中的前端模擬相同指令，[`@wdio/tauri-service`] 提供了對應的
+`browser.tauri.mock()`。請參閱 [WebDriver 測試]。
+
+:::
+
+### 模擬事件
+
+<SinceVersion version="2.7.0" />
+
+透過 `shouldMockEvents` 選項，可以部分支援[事件系統]，用來模擬你的 Rust 程式碼所發出的事件：
+
+```javascript
+import { mockIPC, clearMocks } from '@tauri-apps/api/mocks';
+import { emit, listen } from '@tauri-apps/api/event';
+import { afterEach, expect, test, vi } from 'vitest';
+
+test('mocked event', () => {
+  mockIPC(() => {}, { shouldMockEvents: true }); // enable event mocking
+
+  const eventHandler = vi.fn();
+  listen('test-event', eventHandler);
+
+  emit('test-event', { foo: 'bar' });
+  expect(eventHandler).toHaveBeenCalledWith({
+    event: 'test-event',
+    payload: { foo: 'bar' },
+  });
+});
+```
+
+`emitTo` 與 `emit_filter` 目前**尚未**支援。
+
+## 視窗
+
+有時候你會有視窗專屬的程式碼（例如啟動畫面視窗），因此需要模擬不同的視窗。
+你可以使用 [`mockWindows()`] 方法建立假的視窗標籤。第一個字串代表「目前」視窗（也就是你的 JavaScript 認為自己所在的視窗），其他所有字串則視為額外的視窗。
+
+:::note
+
+[`mockWindows()`] 只會偽造視窗的存在，不會偽造視窗屬性。若要模擬視窗屬性，你需要使用 [`mockIPC()`] 攔截正確的呼叫
+
+:::
+
+```javascript
+import { beforeAll, expect, test } from 'vitest';
+import { randomFillSync } from 'crypto';
+
+import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+
+// jsdom doesn't come with a WebCrypto implementation
+beforeAll(() => {
+  Object.defineProperty(window, 'crypto', {
+    value: {
+      // @ts-ignore
+      getRandomValues: (buffer) => {
+        return randomFillSync(buffer);
+      },
+    },
+  });
+});
+
+test('invoke', async () => {
+  mockWindows('main', 'second', 'third');
+  // `getAllWebviewWindows()` asks the backend for the window list
+  mockIPC((cmd) => {
+    if (cmd === 'plugin:window|get_all_windows') {
+      return ['main', 'second', 'third'];
+    }
+  });
+
+  const { getCurrentWebviewWindow, getAllWebviewWindows } =
+    await import('@tauri-apps/api/webviewWindow');
+
+  expect(getCurrentWebviewWindow()).toHaveProperty('label', 'main');
+  expect((await getAllWebviewWindows()).map((w) => w.label)).toEqual([
+    'main',
+    'second',
+    'third',
+  ]);
+});
+```
+
+[`@tauri-apps/api/mocks`]: /zh-tw/reference/javascript/api/namespacemocks/
+[`mockipc()`]: /zh-tw/reference/javascript/api/namespacemocks/#mockipc
+[`mockwindows()`]: /zh-tw/reference/javascript/api/namespacemocks/#mockwindows
+[`clearmocks()`]: /zh-tw/reference/javascript/api/namespacemocks/#clearmocks
+[vitest]: https://vitest.dev
+[事件系統]: /zh-tw/develop/calling-frontend/#事件系統
+[`@wdio/tauri-service`]: https://webdriver.io/docs/desktop-testing/tauri
+[webdriver 測試]: /zh-tw/develop/tests/webdriver/

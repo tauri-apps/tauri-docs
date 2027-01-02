@@ -1,0 +1,868 @@
+---
+title: 更新器
+description: Tauri 應用程式的應用程式內更新。
+plugin: updater
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+import CommandTabs from '@components/CommandTabs.astro';
+import { TabItem, Steps, Tabs } from '@astrojs/starlight/components';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+使用更新伺服器或靜態 JSON 自動更新你的 Tauri 應用程式。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 Tauri 更新器外掛即可開始。
+
+<Tabs>
+
+  <TabItem label="自動">
+
+    使用你專案的套件管理器來新增相依性：
+
+    <CommandTabs
+      npm="npm run tauri add updater"
+      yarn="yarn run tauri add updater"
+      pnpm="pnpm tauri add updater"
+      deno="deno task tauri add updater"
+      bun="bun tauri add updater"
+      cargo="cargo tauri add updater"
+    />
+
+  </TabItem>
+
+    <TabItem label="手動">
+
+      <Steps>
+
+        1. 在 `src-tauri` 資料夾中執行以下命令，將外掛新增到專案在 `Cargo.toml` 中的相依性：
+
+            ```sh frame=none
+            cargo add tauri-plugin-updater --target 'cfg(any(target_os = "macos", windows, target_os = "linux"))'
+            ```
+
+        2.  修改 `lib.rs` 以初始化外掛：
+
+            ```rust title="lib.rs" ins={5-6}
+            #[cfg_attr(mobile, tauri::mobile_entry_point)]
+            pub fn run() {
+                tauri::Builder::default()
+                    .setup(|app| {
+                        #[cfg(desktop)]
+                        app.handle().plugin(tauri_plugin_updater::Builder::new().build());
+                        Ok(())
+                    })
+                    .run(tauri::generate_context!())
+                    .expect("error while running tauri application");
+            }
+            ```
+
+        3.  你可以使用你偏好的 JavaScript 套件管理器安裝 JavaScript Guest 綁定：
+
+            <CommandTabs
+                npm="npm install @tauri-apps/plugin-updater"
+                yarn="yarn add @tauri-apps/plugin-updater"
+                pnpm="pnpm add @tauri-apps/plugin-updater"
+                deno="deno add npm:@tauri-apps/plugin-updater"
+                bun="bun add @tauri-apps/plugin-updater"
+            />
+
+      </Steps>
+
+    </TabItem>
+
+</Tabs>
+
+## 簽署更新
+
+Tauri 的更新器需要簽章來驗證更新來自可信的來源。這無法停用。
+
+若要簽署你的更新，你需要兩把金鑰：
+
+1. 公鑰，它會設定在 `tauri.conf.json` 中，用來在安裝前驗證成品。只要你的私鑰是安全的，這把公鑰就可以安全地上傳與分享。
+2. 私鑰，它用來簽署你的安裝程式檔案。你絕對不應該與任何人分享這把金鑰。此外，如果你遺失了這把金鑰，你將無法再向已安裝該應用程式的使用者發布新的更新。將這把金鑰存放在安全的地方非常重要！
+
+若要產生金鑰，Tauri CLI 提供了 `signer generate` 命令。你可以執行它，在家目錄資料夾中建立金鑰：
+
+<Tabs>
+
+  <CommandTabs
+    npm="npm run tauri signer generate -- -w ~/.tauri/myapp.key"
+    yarn="yarn tauri signer generate -w ~/.tauri/myapp.key"
+    pnpm="pnpm tauri signer generate -w ~/.tauri/myapp.key"
+    deno="deno task tauri signer generate -w ~/.tauri/myapp.key"
+    bun="bunx tauri signer generate -w ~/.tauri/myapp.key"
+    cargo="cargo tauri signer generate -w ~/.tauri/myapp.key"
+  />
+
+</Tabs>
+
+### 建置
+
+在建置你的更新成品時，你需要將上面產生的私鑰放在你的環境變數中。`.env` 檔案是_不管用_的！
+
+<Tabs>
+
+  <TabItem label="Mac/Linux">
+
+  ```sh frame=none
+  export TAURI_SIGNING_PRIVATE_KEY="Path or content of your private key"
+  # optionally also add a password
+  export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="password"
+  ```
+
+  </TabItem>
+
+  <TabItem label="Windows">
+
+  在 `PowerShell` 中執行：
+
+  ```ps frame=none
+  $env:TAURI_SIGNING_PRIVATE_KEY="Path or content of your private key"
+  <# optionally also add a password #>
+  $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD="password"
+  ```
+
+  </TabItem>
+
+</Tabs>
+
+:::note
+
+對於 `tauri build`，請使用 `TAURI_SIGNING_PRIVATE_KEY`，它可以接受私鑰內容字串，或金鑰的檔案路徑。如果你直接使用 `tauri signer sign`，你也可以透過 `TAURI_SIGNING_PRIVATE_KEY_PATH` 指定路徑。
+
+:::
+
+之後，你就可以照常執行 Tauri build，Tauri 會產生更新套件及其簽章。
+
+產生的檔案取決於下方設定的 [`createUpdaterArtifacts`] 設定值。
+
+<Tabs>
+
+  <TabItem label="v2">
+
+```json
+{
+  "bundle": {
+    "createUpdaterArtifacts": true
+  }
+}
+```
+
+在 Linux 上，Tauri 會在 `target/release/bundle/appimage/` 資料夾中建立一般的 AppImage：
+
+- `myapp.AppImage` - 標準的應用程式套件。它會被更新器重複使用。
+- `myapp.AppImage.sig` - 更新器套件的簽章。
+
+在 macOS 上，Tauri 會在 target/release/bundle/macos/ 資料夾中從應用程式套件建立一個 .tar.gz 封存檔：
+
+- `myapp.app` - 標準的應用程式套件。
+- `myapp.app.tar.gz` - 更新器套件。
+- `myapp.app.tar.gz.sig` - 更新套件的簽章。
+
+在 Windows 上，Tauri 會在 target/release/bundle/msi/ 與 target/release/bundle/nsis 資料夾中建立一般的 MSI 與 NSIS 安裝程式：
+
+- `myapp-setup.exe` - 標準的應用程式套件。它會被更新器重複使用。
+- `myapp-setup.exe.sig` - 更新套件的簽章。
+- `myapp.msi` - 標準的應用程式套件。它會被更新器重複使用。
+- `myapp.msi.sig` - 更新套件的簽章。
+
+{''}
+
+</TabItem>
+
+<TabItem label="v1 compatible">
+
+```json
+{
+  "bundle": {
+    "createUpdaterArtifacts": "v1Compatible"
+  }
+}
+```
+
+在 Linux 上，Tauri 會在 `target/release/bundle/appimage/` 資料夾中從 AppImage 建立一個 .tar.gz 封存檔：
+
+- `myapp.AppImage` - 標準的應用程式套件。
+- `myapp.AppImage.tar.gz` - 更新器套件。
+- `myapp.AppImage.tar.gz.sig` - 更新套件的簽章。
+
+在 macOS 上，Tauri 會在 target/release/bundle/macos/ 資料夾中從應用程式套件建立一個 .tar.gz 封存檔：
+
+- `myapp.app` - 標準的應用程式套件。
+- `myapp.app.tar.gz` - 更新器套件。
+- `myapp.app.tar.gz.sig` - 更新套件的簽章。
+
+在 Windows 上，Tauri 會在 target/release/bundle/msi/ 與 target/release/bundle/nsis 資料夾中從 MSI 與 NSIS 安裝程式建立 .zip 封存檔：
+
+- `myapp-setup.exe` - 標準的應用程式套件。
+- `myapp-setup.nsis.zip` - 更新器套件。
+- `myapp-setup.nsis.zip.sig` - 更新套件的簽章。
+- `myapp.msi` - 標準的應用程式套件。
+- `myapp.msi.zip` - 更新器套件。
+- `myapp.msi.zip.sig` - 更新套件的簽章。
+
+{''}
+
+  </TabItem>
+
+</Tabs>
+
+## Tauri 設定
+
+以下列格式設定 `tauri.conf.json`，讓更新器開始運作。
+
+| 鍵                                   | 說明                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createUpdaterArtifacts`             | 將此設定為 `true` 會告訴 Tauri 的應用程式打包工具建立更新器成品。如果你正將你的應用程式從較舊的 Tauri 版本遷移過來，請改為將它設定為 `"v1Compatible"`。**這個設定將在 v3 中移除**，所以請確保在所有使用者都遷移到 v2 後，將它改為 `true`。                                                                                                                                 |
+| `pubkey`                             | 這必須是由上述步驟中的 Tauri CLI 產生的公鑰。它**不能**是檔案路徑！                                                                                                                                                                                                                                                                                       |
+| `endpoints`                          | 這必須是由端點 URL 字串組成的陣列。在正式模式下會強制使用 TLS。只有在傳回非 2XX 狀態碼時，Tauri 才會繼續前往下一個 URL！                                                                                                                                                                                                                                 |
+| `dangerousInsecureTransportProtocol` | 將此設定為 `true` 可讓更新器接受非 HTTPS 的端點。請謹慎使用這個設定！                                                                                                                                                                                                                                                                                      |
+
+每個更新 URL 都可以包含以下動態變數，讓你能在伺服器端判斷是否有可用的更新。
+
+- `{{current_version}}`：正在請求更新的應用程式版本。
+- `{{target}}`：作業系統名稱（`linux`、`windows` 或 `darwin` 其中之一）。
+- `{{arch}}`：機器的架構（`x86_64`、`i686`、`aarch64` 或 `armv7` 其中之一）。
+
+```json title=tauri.conf.json
+{
+  "bundle": {
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "CONTENT FROM PUBLICKEY.PEM",
+      "endpoints": [
+        "https://releases.myapp.com/{{target}}/{{arch}}/{{current_version}}",
+        // or a static github json file
+        "https://github.com/user/repo/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
+```
+
+:::tip
+
+不支援自訂變數，但你可以定義[自訂的 `{{target}}`](#自訂目標)。
+
+:::
+
+### Windows 上的 `installMode`
+
+在 Windows 上還有一個可選的 `"installMode"` 設定，用來改變更新的安裝方式。
+
+```json title=tauri.conf.json
+{
+  "plugins": {
+    "updater": {
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
+```
+
+- `"passive"`：會有一個帶有進度條的小視窗。更新會在不需要任何使用者互動的情況下安裝。一般建議使用，也是預設模式。
+- `"basicUi"`：會顯示一個基本的使用者介面，需要使用者互動才能完成安裝。
+- `"quiet"`：不會向使用者顯示任何進度回饋。在這種模式下，安裝程式無法自行請求管理員權限，因此它只能在使用者範圍的安裝中運作，或在你的應用程式本身已經以管理員權限執行時運作。一般不建議使用。
+
+## 伺服器支援
+
+更新器外掛可以以兩種方式使用：使用動態更新伺服器，或使用靜態 JSON 檔案（可用於 S3 或 GitHub gists 等服務）。
+
+### 靜態 JSON 檔案
+
+使用靜態方式時，你只需要傳回一個包含所需資訊的 JSON。
+
+| 鍵          | 說明                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`   | 必須是有效的 [SemVer](https://semver.org/)，可以帶有或不帶有開頭的 `v`，也就是說 `1.0.0` 與 `v1.0.0` 都是有效的。                    |
+| `notes`     | 關於更新的備註。                                                                                                                     |
+| `pub_date`  | 如果有提供，日期必須依照 [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339) 的格式。                                          |
+| `platforms` | 每個平台鍵的格式為 `OS-ARCH`，其中 `OS` 是 `linux`、`darwin` 或 `windows` 其中之一，而 `ARCH` 是 `x86_64`、`aarch64`、`i686` 或 `armv7` 其中之一。 |
+| `signature` | 產生的 `.sig` 檔案的內容，它可能會隨著每次建置而改變。路徑或 URL 是不管用的！                                                       |
+
+:::note
+
+使用[自訂目標](#自訂目標)時，提供的 target 字串會與 `platforms` 鍵進行比對，
+
+而不是預設的 `OS-ARCH` 值。
+
+:::
+
+必要的鍵是 `"version"`、`"platforms.[target].url"` 與 `"platforms.[target].signature"`；其他則是可選的。
+
+```json
+{
+  "version": "",
+  "notes": "",
+  "pub_date": "",
+  "platforms": {
+    "linux-x86_64": {
+      "signature": "",
+      "url": ""
+    },
+    "windows-x86_64": {
+      "signature": "",
+      "url": ""
+    },
+    "darwin-x86_64": {
+      "signature": "",
+      "url": ""
+    }
+  }
+}
+```
+
+請注意，Tauri 會在檢查 version 欄位之前驗證整個檔案，所以請確保所有現有的平台設定都是有效且完整的。
+
+:::tip
+
+[Tauri Action](https://github.com/tauri-apps/tauri-action) 會為你產生一個靜態 JSON 檔案，可用於 GitHub Releases 等 CDN 上。
+
+:::
+
+### 動態更新伺服器
+
+使用動態更新伺服器時，Tauri 會遵循伺服器的指示。若要停用內部的版本檢查，你可以覆寫[外掛的版本比較](https://docs.rs/tauri-plugin-updater/latest/tauri_plugin_updater/struct.UpdaterBuilder.html#method.version_comparator)，這會安裝伺服器傳送的版本（如果你需要將你的應用程式回復到舊版本，這會很有用）。
+
+你的伺服器可以使用上面 `endpoint` URL 中定義的變數，來判斷是否需要更新。如果你需要更多資料，你可以依你的喜好在 [Rust 中加入額外的請求標頭](https://docs.rs/tauri-plugin-updater/latest/tauri_plugin_updater/struct.UpdaterBuilder.html#method.header)。
+
+如果沒有可用的更新，你的伺服器應該傳回狀態碼 [`204 No Content`](https://datatracker.ietf.org/doc/html/rfc2616#section-10.2.5)。
+
+如果需要更新，你的伺服器應該傳回狀態碼 [`200 OK`](http://tools.ietf.org/html/rfc2616#section-10.2.1)，以及以下格式的 JSON 回應：
+
+| 鍵          | 說明                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`   | 這必須是有效的 [SemVer](https://semver.org/)，可以帶有或不帶有開頭的 `v`，也就是說 `1.0.0` 與 `v1.0.0` 都是有效的。                    |
+| `notes`     | 關於更新的備註。                                                                                                                     |
+| `pub_date`  | 如果有提供，日期必須依照 [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339) 的格式。                                          |
+| `url`       | 這必須是指向更新套件的有效 URL。                                                                                                     |
+| `signature` | 產生的 `.sig` 檔案的內容，它可能會隨著每次建置而改變。路徑或 URL 是不管用的！                                                       |
+
+必要的鍵是 `"url"`、`"version"` 與 `"signature"`；其他則是可選的。
+
+```json
+{
+  "version": "",
+  "pub_date": "",
+  "url": "",
+  "signature": "",
+  "notes": ""
+}
+```
+
+:::tip
+
+CrabNebula 是 Tauri 的官方合作夥伴，提供動態更新伺服器。更多資訊，請參閱[使用 CrabNebula Cloud 發布]文件。
+
+:::
+
+## 檢查更新
+
+用來檢查更新並安裝它們的預設 API 會利用已設定的端點，並且可以由 JavaScript 與 Rust 程式碼存取。
+
+<Tabs syncKey="lang">
+
+  <TabItem label="JavaScript">
+
+```js
+import { check } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
+
+const update = await check();
+if (update) {
+  console.log(
+    `found update ${update.version} from ${update.date} with notes ${update.body}`
+  );
+  let downloaded = 0;
+  let contentLength = 0;
+  // alternatively we could also call update.download() and update.install() separately
+  await update.downloadAndInstall((event) => {
+    switch (event.event) {
+      case 'Started':
+        contentLength = event.data.contentLength;
+        console.log(`started downloading ${event.data.contentLength} bytes`);
+        break;
+      case 'Progress':
+        downloaded += event.data.chunkLength;
+        console.log(`downloaded ${downloaded} from ${contentLength}`);
+        break;
+      case 'Finished':
+        console.log('download finished');
+        break;
+    }
+  });
+
+  console.log('update installed');
+  await relaunch();
+}
+```
+
+更多資訊，請參閱 [JavaScript API 文件]。
+
+</TabItem>
+
+<TabItem label="Rust">
+
+```rust title="src-tauri/src/lib.rs"
+use tauri_plugin_updater::UpdaterExt;
+
+pub fn run() {
+  tauri::Builder::default()
+    .setup(|app| {
+      let handle = app.handle().clone();
+      tauri::async_runtime::spawn(async move {
+        update(handle).await.unwrap();
+      });
+      Ok(())
+    })
+    .run(tauri::generate_context!())
+    .unwrap();
+}
+
+async fn update(app: tauri::AppHandle) -> tauri_plugin_updater::Result<()> {
+  if let Some(update) = app.updater()?.check().await? {
+    let mut downloaded = 0;
+    // alternatively we could also call update.download() and update.install() separately
+    update
+      .download_and_install(
+        |chunk_length, content_length| {
+          downloaded += chunk_length;
+          println!("downloaded {downloaded} from {content_length:?}");
+        },
+        || {
+          println!("download finished");
+        },
+      )
+      .await?;
+
+    println!("update installed");
+    app.restart();
+  }
+
+  Ok(())
+}
+```
+
+:::tip
+
+若要通知前端下載進度，請考慮使用帶有 [channel] 的命令。
+
+<details>
+  <summary>更新器命令</summary>
+
+```rust
+use tauri::Manager;
+
+#[cfg(desktop)]
+mod app_updates {
+    use std::sync::Mutex;
+    use serde::Serialize;
+    use tauri::{ipc::Channel, AppHandle, State};
+    use tauri_plugin_updater::{Update, UpdaterExt};
+
+    #[derive(Debug, thiserror::Error)]
+    pub enum Error {
+        #[error(transparent)]
+        Updater(#[from] tauri_plugin_updater::Error),
+        #[error("there is no pending update")]
+        NoPendingUpdate,
+    }
+
+    impl Serialize for Error {
+        fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+        where
+            S: serde::Serializer,
+        {
+            serializer.serialize_str(self.to_string().as_str())
+        }
+    }
+
+    type Result<T> = std::result::Result<T, Error>;
+
+    #[derive(Clone, Serialize)]
+    #[serde(tag = "event", content = "data")]
+    pub enum DownloadEvent {
+        #[serde(rename_all = "camelCase")]
+        Started {
+            content_length: Option<u64>,
+        },
+        #[serde(rename_all = "camelCase")]
+        Progress {
+            chunk_length: usize,
+        },
+        Finished,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct UpdateMetadata {
+        version: String,
+        current_version: String,
+    }
+
+    #[tauri::command]
+    pub async fn fetch_update(
+        app: AppHandle,
+        pending_update: State<'_, PendingUpdate>,
+    ) -> Result<Option<UpdateMetadata>> {
+        let channel = "stable";
+        let url = url::Url::parse(&format!(
+            "https://cdn.myupdater.com/{{{{target}}}}-{{{{arch}}}}/{{{{current_version}}}}?channel={channel}",
+        )).expect("invalid URL");
+
+      let update = app
+          .updater_builder()
+          .endpoints(vec![url])?
+          .build()?
+          .check()
+          .await?;
+
+      let update_metadata = update.as_ref().map(|update| UpdateMetadata {
+          version: update.version.clone(),
+          current_version: update.current_version.clone(),
+      });
+
+      *pending_update.0.lock().unwrap() = update;
+
+      Ok(update_metadata)
+    }
+
+    #[tauri::command]
+    pub async fn install_update(pending_update: State<'_, PendingUpdate>, on_event: Channel<DownloadEvent>) -> Result<()> {
+        let Some(update) = pending_update.0.lock().unwrap().take() else {
+            return Err(Error::NoPendingUpdate);
+        };
+
+        let mut started = false;
+
+        update
+            .download_and_install(
+                |chunk_length, content_length| {
+                    if !started {
+                        let _ = on_event.send(DownloadEvent::Started { content_length });
+                        started = true;
+                    }
+
+                    let _ = on_event.send(DownloadEvent::Progress { chunk_length });
+                },
+                || {
+                    let _ = on_event.send(DownloadEvent::Finished);
+                },
+            )
+            .await?;
+
+        Ok(())
+    }
+
+    pub struct PendingUpdate(pub Mutex<Option<Update>>);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            #[cfg(desktop)]
+            {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build());
+                app.manage(app_updates::PendingUpdate(std::sync::Mutex::new(None)));
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            app_updates::fetch_update,
+            #[cfg(desktop)]
+            app_updates::install_update
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+</details>
+
+:::
+
+更多資訊，請參閱 [Rust API 文件]。
+
+</TabItem>
+
+</Tabs>
+
+請注意，在安裝更新後立即重新啟動你的應用程式並不是必要的，你可以選擇如何處理更新：等待使用者手動重新啟動應用程式，或是提示他們選擇何時重新啟動。
+
+:::note
+
+在 Windows 上，由於 Windows 安裝程式的限制，當安裝步驟執行時，應用程式會自動結束。
+
+:::
+
+在檢查更新時，可以定義自訂的請求逾時、proxy 與請求標頭。
+
+proxy 與標頭也會用於下載更新，但逾時只適用於更新檢查。
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```js
+import { check } from '@tauri-apps/plugin-updater';
+
+const update = await check({
+  proxy: '<proxy url>',
+  timeout: 30000 /* milliseconds */,
+  headers: {
+    Authorization: 'Bearer <token>',
+  },
+});
+```
+
+  </TabItem>
+
+  <TabItem label="Rust">
+
+```rust
+# async fn example(app: tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+use tauri_plugin_updater::UpdaterExt;
+
+let update = app
+  .updater_builder()
+  .timeout(std::time::Duration::from_secs(30))
+  .proxy("<proxy-url>".parse().expect("invalid URL"))
+  .header("Authorization", "Bearer <token>")?
+  .build()?
+  .check()
+  .await?;
+
+# Ok(())
+# }
+```
+
+  </TabItem>
+
+</Tabs>
+
+下載預設沒有逾時。若要設定逾時，請在 JavaScript 中將 `timeout` 傳給 `download` 或 `downloadAndInstall`，或在 Rust 中設定 `Update` 的 `timeout` 欄位。它涵蓋整個下載過程，所以請為慢速連線上的大型更新預留足夠的時間。
+
+### 執行階段設定
+
+更新器 API 也允許在執行階段設定更新器，以提供更大的彈性。
+
+出於安全考量，有些 API 僅在 Rust 中可用。
+
+#### 端點
+
+在執行階段設定應該請求來檢查更新的 URL，可以實現更動態的更新，例如分開的發布頻道：
+
+```rust
+# async fn example(app: tauri::AppHandle, beta: bool) -> Result<(), Box<dyn std::error::Error>> {
+use tauri_plugin_updater::UpdaterExt;
+
+let channel = if beta { "beta" } else { "stable" };
+let update_url = url::Url::parse(&format!(
+  "https://{channel}.myserver.com/{{{{target}}}}-{{{{arch}}}}/{{{{current_version}}}}"
+)).expect("invalid URL");
+
+let update = app
+  .updater_builder()
+  .endpoints(vec![update_url])?
+  .build()?
+  .check()
+  .await?;
+
+# Ok(())
+# }
+```
+
+:::tip
+
+請注意，使用 format!() 來內插更新 URL 時，你需要為變數使用雙重跳脫，
+
+例如 `{{{{target}}}}`。
+
+:::
+
+#### 公鑰
+
+在執行階段設定公鑰，對於實作金鑰輪替邏輯可能會很有用。
+
+它可以由外掛 builder 或更新器 builder 來設定：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_updater::Builder::new().pubkey("<your public key>").build()
+# )
+```
+
+```rust
+# async fn example(app: tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+use tauri_plugin_updater::UpdaterExt;
+
+let update = app
+  .updater_builder()
+  .pubkey("<your public key>")
+  .build()?
+  .check()
+  .await?;
+
+# Ok(())
+# }
+```
+
+#### 自訂目標
+
+預設情況下，更新器讓你使用 `{{target}}` 與 `{{arch}}` 變數來判斷必須傳送哪個更新資產。
+
+如果你需要關於你的更新的更多資訊（例如在發布 Universal macOS 二進位檔選項時，或有多種建置風味時），你可以設定自訂目標。
+
+<Tabs syncKey="lang">
+
+<TabItem label="JavaScript">
+
+```js
+import { check } from '@tauri-apps/plugin-updater';
+
+const update = await check({
+  target: 'macos-universal',
+});
+```
+
+  </TabItem>
+
+  <TabItem label="Rust">
+
+自訂目標可以由外掛 builder 或更新器 builder 來設定：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_updater::Builder::new().target("macos-universal").build()
+# )
+```
+
+```rust
+# async fn example(app: tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+use tauri_plugin_updater::UpdaterExt;
+
+let update = app
+  .updater_builder()
+  .target("macos-universal")
+  .build()?
+  .check()
+  .await?;
+
+# Ok(())
+# }
+```
+
+:::tip
+
+預設的 `$target-$arch` 鍵可以使用 `tauri_plugin_updater::target()` 取得，
+
+當更新器在目前平台上不受支援時，它會傳回一個為 `None` 的 `Option<String>`。
+
+:::
+
+  </TabItem>
+
+</Tabs>
+
+:::note
+
+- 使用自訂目標時，專門用它來判斷更新平台可能會更容易，
+
+  這樣你就可以移除 `{{arch}}` 變數。
+
+- 使用[靜態 JSON 檔案](#靜態-json-檔案)時，作為 target 提供的值就是用來與平台鍵比對的鍵。
+
+:::
+
+#### 允許降級
+
+預設情況下，Tauri 會檢查更新版本是否大於目前的應用程式版本，來驗證是否應該更新。
+
+若要允許降級，你必須使用更新器 builder 的 `version_comparator` API：
+
+```rust
+# async fn example(app: tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+use tauri_plugin_updater::UpdaterExt;
+
+let update = app
+  .updater_builder()
+  .version_comparator(|current, update| {
+    // default comparison: `update.version > current`
+    update.version != current
+  })
+  .build()?
+  .check()
+  .await?;
+
+# Ok(())
+# }
+```
+
+#### Windows 結束前 hook
+
+由於 Windows 安裝程式的限制，Tauri 會在 Windows 上安裝更新之前自動結束你的應用程式。
+
+若要在這之前執行某個動作，請使用 `on_before_exit` 函式：
+
+```rust
+# async fn example(app: tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+use tauri_plugin_updater::UpdaterExt;
+
+let update = app
+  .updater_builder()
+  .on_before_exit(|| {
+    println!("app is about to exit on Windows!");
+  })
+  .build()?
+  .check()
+  .await?;
+
+# Ok(())
+# }
+```
+
+:::note
+
+如果任何 builder 值未設定，則會使用[設定](#tauri-設定)中的值作為備援。
+
+:::
+
+[`createUpdaterArtifacts`]: /zh-tw/reference/config/#createupdaterartifacts
+[使用 CrabNebula Cloud 發布]: /zh-tw/distribute/crabnebula-cloud/
+[channel]: /zh-tw/develop/calling-frontend/#channels
+[JavaScript API 文件]: /zh-tw/reference/javascript/updater/
+[Rust API 文件]: https://docs.rs/tauri-plugin-updater
+
+## 權限
+
+預設情況下，所有可能有危險的外掛命令與範圍都會被封鎖，無法存取。你必須修改你的 `capabilities` 設定中的權限來啟用它們。
+
+更多資訊，請參閱 [Capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4}
+{
+  "permissions": [
+    ...,
+    "updater:default",
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

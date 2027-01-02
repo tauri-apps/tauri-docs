@@ -1,0 +1,81 @@
+---
+title: Tauri 1.4.0 發布公告
+date: 2023-06-14
+authors: lucasfernog
+excerpt: Tauri 團隊很高興宣布 1.4.0 版本發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+![Tauri 1.4 Launch Hero Image](./tauri_1_4_images/header.png)
+
+Tauri 團隊很高興宣布 1.4 版本發布。此版本包含數項新功能與重要的錯誤修正，例如 CLI 補全、單元測試功能與 Windows 安裝程式改善。
+
+## 升級
+
+請確保將 NPM 與 Cargo 相依套件都更新至 1.4.0 版本。你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn upgrade @tauri-apps/cli @tauri-apps/api --latest"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+  cargo="cargo update"
+/>
+
+## 1.4.0 的內容
+
+### CLI 補全
+
+Tauri CLI 現在可以為 Bash、Zsh、PowerShell 與 Fish 產生 shell 補全。詳情請參閱[文件](https://tauri.app/zh-tw/v1/api/cli#completions)。
+
+### 停用視窗控制項
+
+視窗的最大化、最小化與關閉按鈕現在可以透過設定或 API 呼叫停用。Rust API 請查看 [`set_maximizable`](https://docs.rs/tauri/1/tauri/window/struct.Window.html#method.set_maximizable)、[`set_minimizable`](https://docs.rs/tauri/1/tauri/window/struct.Window.html#method.set_minimizable) 與 [`set_closable`](https://docs.rs/tauri/1/tauri/window/struct.Window.html#method.set_closable)，JavaScript API 請查看 [`setMaximizable`](https://tauri.app/zh-tw/v1/api/js/window#setmaximizable)、[`setMinimizable`](https://tauri.app/zh-tw/v1/api/js/window#setminimizable) 與 [`setClosable`](https://tauri.app/zh-tw/v1/api/js/window#setclosable)。
+
+### NSIS 改善
+
+1.4.0 版本包含數項 NSIS 打包增強功能：
+
+- 自訂語言檔案
+- 自訂安裝程式範本（.nsi 檔案）
+- 支援荷蘭文、日文、韓文、波斯文、瑞典文與土耳其文
+- 如果你的應用程式是透過 WiX 安裝的，安裝程式會提示使用者將其解除安裝
+- 改善對更新程式安裝模式的支援
+
+詳情請參閱[安裝程式自訂指南](https://tauri.app/zh-tw/v1/guides/developing/windows#customizing-the-nsis-installer-template)與[安裝程式國際化](https://tauri.app/zh-tw/v1/guides/developing/windows#internationalization)。
+
+### MSRV 變更
+
+Tauri 1.4 的最低支援 Rust 版本仍為 1.60，但由於一些相依套件不相容問題，我們不再鎖定 `time`、`ignore` 與 `winnow` crates 的修補程式版本。如果你仍在使用 Rust 1.60，你將需要使用 [cargo update](https://github.com/tauri-apps/tauri/blob/076e1a81a50468e3dfb34ae9ca7e77c5e1758daa/.github/workflows/test-core.yml#L88) 手動鎖定這些版本。
+
+### 單元測試
+
+`tauri` crate 現在在 `test` Cargo 功能下公開 `test` 模組。這個模組仍不穩定，但允許你透過建立一個可以在不產生視窗的情況下執行的 `tauri::App` 執行個體，來對你的應用程式進行單元測試。詳情與範例請參閱[文件](https://docs.rs/tauri/1/tauri/develop/tests/index.html)。
+
+### 其他變更
+
+從 v1.4.0 開始，我們的變更記錄格式已改善。請查看完整的變更清單：
+
+- [tauri](https://github.com/tauri-apps/tauri/releases/tag/tauri-v1.4.0)
+- [tauri-cli](https://github.com/tauri-apps/tauri/releases/tag/tauri-cli-v1.4.0)
+- [tauri-bundler](https://github.com/tauri-apps/tauri/releases/tag/tauri-bundler-v1.3.0)
+
+## 稽核
+
+_內部_[^1]稽核由 Tillmann [@tillmann-crabnebula](https://github.com/tillmann-crabnebula)
+與 Chip [@chip-crabnebula](https://github.com/chip-crabnebula) 執行，
+他們也以私人帳號（[@tweidinger](https://github.com/tweidinger) 與 [@chippers](https://github.com/chippers)）參與專案中的安全性主題。
+
+稽核是在 [CrabNebula Ltd.](https://crabnebula.dev) 的付薪工作時間內進行的，我們很感謝能夠
+將部分工作時間用於為這個開放原始碼專案做出貢獻，並使其成為一個更安全的環境 :heart:。
+
+對於此版本，我們手動稽核了精選的 [PR](https://github.com/tauri-apps/tauri/issues?q=label%3A%22security%3A%20reviewed%22%20is%3Aclosed)，
+而不是進入此版本的所有 PR。
+這種新方法意味著審查者與開發者需要自行決定 PR 是否引入任何與安全性相關的變更。
+任何參與變更的人都可以透過在 PR 上加入標籤來觸發審查。
+
+由於時間限制，我們也首次在正式發布後進行稽核。
+這導致了一個[安全性修補程式](https://github.com/tauri-apps/tauri/security/advisories/GHSA-wmff-grcw-jcfm)版本的發布，修正了稽核期間發現的唯一有影響的問題（CVE-2023-34460）。
+總體而言，此版本更專注於修正與改善 NSIS 功能，引入的新功能與安全性相關變更較少。
+
+[^1]: 它之所以是內部的，是因為我們也參與專案本身，但是在外部實體的協助下進行的。稱之為外部安全性稽核會造成錯誤印象。

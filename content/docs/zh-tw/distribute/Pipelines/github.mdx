@@ -1,0 +1,265 @@
+---
+title: GitHub
+i18nReady: true
+---
+
+本指南將說明如何在 [GitHub Actions](https://docs.github.com/en/actions) 中使用 [tauri-action](https://github.com/tauri-apps/tauri-action) 輕鬆建置並上傳您的應用程式，以及如何讓 Tauri 更新程式向新建的 GitHub release 查詢更新。
+
+最後，它也會說明如何為 Linux Arm AppImage 設定較複雜的建置 pipeline。
+
+:::note[程式碼簽署]
+
+要在您的工作流程中設定 Windows 與 macOS 的程式碼簽署，請遵循各平台的專屬指南：
+
+- [Windows 程式碼簽署](/zh-tw/distribute/sign/windows/)
+- [macOS 程式碼簽署](/zh-tw/distribute/sign/macos/)
+
+如果您建置 macOS 應用程式時沒有 Apple 簽署憑證，請設定
+[ad-hoc 簽署身分](/zh-tw/distribute/sign/macos/#ad-hoc-簽署)。這可以避免
+macOS 將從 GitHub release 下載的 Apple Silicon 建置視為已損毀。
+
+:::
+
+## 開始使用
+
+要設定 `tauri-action`，您必須先建立一個 GitHub 儲存庫。您也可以在尚未設定 Tauri 的儲存庫上使用此 action，因為它可以自動為您初始化 Tauri；必要的設定選項請參閱 [action 的 readme](https://github.com/tauri-apps/tauri-action/#project-initialization)。
+
+前往 GitHub 專案頁面上的 Actions 索引標籤，選取「New workflow」，然後選擇「Set up a workflow yourself」。將檔案內容替換為[下方](#範例工作流程)的工作流程，或 [action 範例](https://github.com/tauri-apps/tauri-action/tree/dev/examples)之一。
+
+## 設定
+
+所有可用的設定選項請參閱 `tauri-action` [readme](https://github.com/tauri-apps/tauri-action/#inputs)。
+
+當您的應用程式不在儲存庫根目錄時，請使用 `projectPath` 輸入。
+
+您可以自由修改工作流程名稱、變更其觸發條件，並新增更多步驟，例如 `npm run lint` 或 `npm run test`。重要的是將下方這一行保留在工作流程結尾，因為它會執行建置指令碼並發布您的應用程式。
+
+### 如何觸發
+
+下方與 `tauri-action` 範例中所示的 release 工作流程，是由推送到 `release` 分支所觸發。該 action 會使用應用程式版本自動建立 git 標籤與 GitHub release 標題。
+
+作為另一個範例，您也可以將觸發條件改為在推送版本 git 標籤（例如 `app-v0.7.0`）時執行工作流程：
+
+```yaml
+name: 'publish'
+
+on:
+  push:
+    tags:
+      - 'app-v*'
+```
+
+可能的觸發設定完整清單，請參閱官方 [GitHub 文件](https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows)。
+
+## 範例工作流程
+
+下方是一個範例工作流程，設定為每次推送到 `release` 分支時執行。
+
+此工作流程將為 Windows x64、Linux x64、Linux Arm64、macOS x64 與 macOS Arm64（M1 及以上）建置並發布您的應用程式。
+
+此工作流程的步驟如下：
+
+1. 使用 `actions/checkout@v7` 簽出儲存庫。
+2. 安裝建置應用程式所需的 Linux 系統相依項目。
+3. 使用 `actions/setup-node@v6` 設定 Node.js LTS，以及全域 npm/yarn/pnpm 套件資料的快取。
+4. 使用 `dtolnay/rust-toolchain@stable` 與 `swatinem/rust-cache@v2` 設定 Rust，以及 Rust 建置產物的快取。
+5. 安裝前端相依項目，並且如果未設定為 [`beforeBuildCommand`](/zh-tw/reference/config/#beforebuildcommand)，則執行 Web 應用程式的建置指令碼。
+6. 最後，它使用 `tauri-apps/tauri-action@v1` 執行 `tauri build`、產生產物，並建立 GitHub release。
+
+```yaml
+name: 'publish'
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - release
+
+jobs:
+  publish-tauri:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: 'macos-latest' # for Arm based macs (M1 and above).
+            args: '--target aarch64-apple-darwin'
+          - platform: 'macos-latest' # for Intel based macs.
+            args: '--target x86_64-apple-darwin'
+          - platform: 'ubuntu-22.04'
+            args: ''
+          - platform: 'ubuntu-22.04-arm' # Only available in public repos.
+            args: ''
+          - platform: 'windows-latest'
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: install dependencies (ubuntu only)
+        if: matrix.platform == 'ubuntu-22.04' || matrix.platform == 'ubuntu-22.04-arm' # This must match the platform value defined above.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: setup node
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: 'npm' # Set this to npm, yarn or pnpm.
+
+      - name: install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          # Those targets are only used on macos runners so it's in an `if` to slightly speed up windows and linux builds.
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          # This matches tauri's default project layout. Change this if you have a different layout.
+          workspaces: './src-tauri -> target'
+
+      - name: install frontend dependencies
+        # If you don't have `beforeBuildCommand` configured you may want to build your frontend here too.
+        run: npm install # change this to npm, yarn or pnpm depending on which one you use.
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: app-v__VERSION__ # the action automatically replaces __VERSION__ with the app version.
+          releaseName: 'App v__VERSION__'
+          releaseBody: 'See the assets to download this version and install.'
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+```
+
+更多設定選項，請參閱 [`tauri-action`](https://github.com/tauri-apps/tauri-action) 儲存庫及其[範例](https://github.com/tauri-apps/tauri-action/blob/dev/examples/)。
+
+:::caution
+
+請仔細閱讀 GitHub Actions 的[使用限制、計費與管理](https://docs.github.com/en/actions/learn-github-actions/usage-limits-billing-and-administration)文件。
+
+:::
+
+## Arm Runner 編譯
+
+:::note[2025 年 8 月更新]
+Github 已[發布](https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/#get-started)公開可用的 `ubuntu-22.04-arm` 與 `ubuntu-24.04-arm` runner。您可以使用上方的範例工作流程，在公開儲存庫中用它們為 Arm64 建置應用程式。
+:::
+
+此工作流程使用 [`pguyot/arm-runner-action`](https://github.com/pguyot/arm-runner-action) 直接在模擬的 Arm runner 上編譯。這彌補了 AppImage 工具缺乏跨架構建置支援的不足。
+
+:::danger
+`arm-runner-action` 比 GitHub 的標準 runner **慢得多**，因此在會按建置分鐘計費的私人儲存庫中使用時請小心。一個全新的 `create-tauri-app` 專案在無快取的情況下建置約需 1 小時。
+:::
+
+```yaml
+name: 'Publish Linux Arm builds'
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - release
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    strategy:
+      matrix:
+        arch: [aarch64, armv7l]
+        include:
+          - arch: aarch64
+            cpu: cortex-a72
+            base_image: https://dietpi.com/downloads/images/DietPi_RPi5-ARMv8-Bookworm.img.xz
+            deb: arm64
+            rpm: aarch64
+            appimage: aarch64
+          - arch: armv7l
+            cpu: cortex-a53
+            deb: armhfp
+            rpm: arm
+            appimage: armhf
+            base_image: https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Bookworm.img.xz
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Cache rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+
+      - name: Build app
+        uses: pguyot/arm-runner-action@v2.6.5
+        with:
+          base_image: ${{ matrix.base_image }}
+          cpu: ${{ matrix.cpu }}
+          bind_mount_repository: true
+          image_additional_mb: 10240
+          optimize_image: no
+          #exit_on_fail: no
+          commands: |
+            # Prevent Rust from complaining about $HOME not matching eid home
+            export HOME=/root
+
+            # Workaround to CI worker being stuck on Updating crates.io index
+            export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
+
+            # Install setup prerequisites
+            apt-get update -y --allow-releaseinfo-change
+            apt-get autoremove -y
+            apt-get install -y --no-install-recommends --no-install-suggests curl libwebkit2gtk-4.1-dev build-essential libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 file
+            curl https://sh.rustup.rs -sSf | sh -s -- -y
+            . "$HOME/.cargo/env"
+            curl -fsSL https://deb.nodesource.com/setup_lts.x | bash
+            apt-get install -y nodejs
+
+            # Install frontend dependencies
+            npm install
+
+            # Build the application
+            npm run tauri build -- --verbose
+
+      - name: Get app version
+        run: echo "APP_VERSION=$(jq -r .version src-tauri/tauri.conf.json)" >> $GITHUB_ENV
+
+      # TODO: Combine this with the basic workflow and upload the files to the Release.
+      - name: Upload deb bundle
+        uses: actions/upload-artifact@v3
+        with:
+          name: Debian Bundle
+          path: ${{ github.workspace }}/src-tauri/target/release/bundle/deb/appname_${{ env.APP_VERSION }}_${{ matrix.deb }}.deb
+
+      - name: Upload rpm bundle
+        uses: actions/upload-artifact@v3
+        with:
+          name: RPM Bundle
+          path: ${{ github.workspace }}/src-tauri/target/release/bundle/rpm/appname-${{ env.APP_VERSION }}-1.${{ matrix.rpm }}.rpm
+
+      - name: Upload appimage bundle
+        uses: actions/upload-artifact@v3
+        with:
+          name: AppImage Bundle
+          path: ${{ github.workspace }}/src-tauri/target/release/bundle/appimage/appname_${{ env.APP_VERSION }}_${{ matrix.appimage }}.AppImage
+```
+
+## 疑難排解
+
+### GitHub 環境 Token
+
+GitHub Token 由 GitHub 為每次工作流程執行自動發行，無需進一步設定，因此沒有密鑰外洩的風險。不過，此 token 預設只有讀取權限，執行工作流程時您可能會遇到「Resource not accessible by integration」錯誤。如果發生這種情況，您可能需要為此 token 新增寫入權限。為此，請前往 GitHub 專案設定，選取 `Actions`，向下捲動到 `Workflow permissions`，並勾選「Read and write permissions」。
+
+您可以在工作流程中看到透過這一行傳遞給工作流程的 GitHub Token：
+
+```yaml
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```

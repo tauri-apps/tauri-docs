@@ -1,0 +1,34 @@
+---
+title: 命令列介面
+i18nReady: true
+sidebar:
+  order: 1
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+Tauri 命令列介面（CLI）是在整個開發生命週期中與 Tauri 互動的方式。
+
+你可以使用自己偏好的套件管理器，將 Tauri CLI 加入目前的專案：
+
+<CommandTabs
+  npm="npm install --save-dev @tauri-apps/cli@latest"
+  yarn="yarn add -D @tauri-apps/cli@latest"
+  pnpm="pnpm add -D @tauri-apps/cli@latest"
+  deno="deno add -D npm:@tauri-apps/cli@latest"
+  cargo='cargo install tauri-cli --version "^2.0.0" --locked'
+/>
+
+:::tip[開發外掛程式]
+
+如需與開發外掛程式相關的 CLI 命令，請參閱[開發 Tauri 外掛程式指南](/zh-tw/develop/plugins/)。
+
+:::
+
+## 命令清單
+
+$LIST_OF_COMMANDS

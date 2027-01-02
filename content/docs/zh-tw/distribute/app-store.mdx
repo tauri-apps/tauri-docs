@@ -1,0 +1,347 @@
+---
+title: App Store
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+[Apple App Store] 是由 Apple 維護的應用程式市集。
+您可以透過此 App Store 發布針對 macOS 與 iOS 的 Tauri 應用程式。
+
+本指南僅涵蓋直接發布應用程式到 App Store 的詳細資訊。
+有關 macOS 發布選項與設定的更多資訊，請參閱一般的 [App Bundle][App Bundle 發布指南]。
+
+## 需求
+
+發布 iOS 與 macOS 應用程式需要加入 [Apple Developer] 計畫。
+
+此外，您必須為 [macOS][macOS 程式碼簽署]與 [iOS][iOS 程式碼簽署]設定程式碼簽署。
+
+## 變更應用程式圖示
+
+執行 `tauri ios init` 設定 Xcode 專案後，您可以使用 `tauri icon` 命令更新應用程式圖示。
+
+<CommandTabs
+  npm="npm run tauri icon /path/to/app-icon.png -- --ios-color '#fff'"
+  yarn="yarn tauri icon /path/to/app-icon.png --ios-color '#fff'"
+  pnpm="pnpm tauri icon /path/to/app-icon.png --ios-color '#fff'"
+  deno="deno task tauri icon /path/to/app-icon.png --ios-color '#fff'"
+  bun="bun tauri icon /path/to/app-icon.png --ios-color '#fff'"
+  cargo="cargo tauri icon /path/to/app-icon.png --ios-color '#fff'"
+/>
+
+`--ios-color` 引數定義 iOS 圖示的背景顏色。
+
+## 設定
+
+加入 Apple Developer 計畫後，在 App Store 發布 Tauri 應用程式的第一步
+是在 [App Store Connect][app-store-connect-apps] 中註冊您的應用程式。
+
+:::note
+_Bundle ID_ 欄位中提供的值**必須**與 [`tauri.conf.json > identifier`] 中定義的 identifier 相符。
+:::
+
+## 建置與上傳
+
+Tauri CLI 可以為 macOS 與 iOS 封裝您的應用程式。必須在 macOS 電腦上執行。
+
+Tauri 從 [`tauri.conf.json > version`] 中定義的值衍生 [`CFBundleVersion`](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleversion)。
+如果您需要不同的 bundle 版本方案（例如循序代碼），您可以在 [`tauri.conf.json > bundle > iOS > bundleVersion`] 或 [`tauri.conf.json > bundle > macOS > bundleVersion`] 設定中
+設定自訂 bundle 版本：
+
+```json title="tauri.conf.json" ins={4}
+{
+  "bundle": {
+    "iOS": {
+      "bundleVersion": "100"
+    }
+  }
+}
+```
+
+:::caution
+需要程式碼簽署。請參閱 [macOS][macOS 程式碼簽署]與 [iOS][iOS 程式碼簽署]的文件。
+:::
+
+請注意，Tauri 利用 Xcode 處理 iOS 應用程式，因此您可以使用 Xcode 封存並發布 iOS 版本，而不是使用 Tauri CLI。
+要在 Xcode 中開啟 iOS 專案進行建置，您必須執行以下命令：
+
+<CommandTabs
+  npm="npm run tauri ios build -- --open"
+  yarn="yarn tauri ios build --open"
+  pnpm="pnpm tauri ios build --open"
+  deno="deno task tauri ios build --open"
+  bun="bun tauri ios build --open"
+  cargo="cargo tauri ios build --open"
+/>
+
+### macOS
+
+要將應用程式上傳到 App Store，您首先必須確保所有必要的設定選項都已設定，
+以便封裝 App Bundle、建立已簽署的 `.pkg` 檔案並上傳它。
+
+以下章節將引導您完成此程序。
+
+#### 設定
+
+您的應用程式必須包含一些設定，才能被 App Store 驗證系統接受。
+
+:::tip
+以下章節引導您為 App Store 提交設定應用程式。
+
+若要僅在為 App Store 建置時套用以下設定變更，您可以建立獨立的 Tauri 設定檔案：
+
+```json title="src-tauri/tauri.appstore.conf.json
+{
+  "bundle": {
+    "macOS": {
+      "entitlements": "./Entitlements.plist",
+      "files": {
+        "embedded.provisionprofile": "path/to/profile-name.provisionprofile"
+      }
+    }
+  }
+}
+```
+
+然後在為 App Store 封裝 Tauri 應用程式時，將該設定檔案與主要設定檔案合併：
+
+<CommandTabs
+  npm="npm run tauri build -- --no-bundle
+npm run tauri bundle -- --bundles app --target universal-apple-darwin --config src-tauri/tauri.appstore.conf.json"
+  yarn="yarn tauri build --no-bundle
+yarn tauri bundle --bundles app --target universal-apple-darwin --config src-tauri/tauri.appstore.conf.json"
+  pnpm="pnpm tauri build --no-bundle
+pnpm tauri bundle --bundles app --target universal-apple-darwin --config src-tauri/tauri.appstore.conf.json"
+  deno="deno task tauri build --no-bundle
+deno task tauri bundle --bundles app --target universal-apple-darwin --config src-tauri/tauri.appstore.conf.json"
+  bun="bun tauri build --no-bundle
+bun tauri bundle --bundles app --target universal-apple-darwin --config src-tauri/tauri.appstore.conf.json"
+  cargo="cargo tauri build --no-bundle
+cargo tauri bundle --bundles app --target universal-apple-darwin --config src-tauri/tauri.appstore.conf.json"
+/>
+
+當您設定 CI/CD 將應用程式上傳到 App Store，同時在本機不需要 provisioning profile，或
+在編譯應用程式以供 App Store 之外發布時，這特別有用。
+
+:::
+
+- 類別
+
+您的應用程式必須定義其 [`tauri.conf.json > bundle > category`]，才能在 App Store 中顯示：
+
+```json title="tauri.conf.json" ins={3}
+{
+  "bundle": {
+    "category": "Utility"
+  }
+}
+```
+
+- Provisioning profile
+
+您還必須為應用程式建立 provisioning profile，才能被 Apple 接受。
+
+在 [Identifiers](https://developer.apple.com/account/resources/identifiers/list) 頁面中，
+建立新的 App ID，並確保其「Bundle ID」值與 [`tauri.conf.json > identifier`] 中設定的 identifier 相符。
+
+前往 [Profiles](https://developer.apple.com/account/resources/profiles/list) 頁面建立新的 provisioning profile。
+對於 App Store macOS 發布，它必須是「Mac App Store Connect」profile。
+選取合適的 App ID，並連結您用於程式碼簽署的憑證。
+
+建立 provisioning profile 後，下載它並儲存到已知位置，並設定 Tauri 將它包含在您的應用程式封裝中：
+
+```json title="tauri.conf.json" ins={4-6}
+{
+  "bundle": {
+    "macOS": {
+      "files": {
+        "embedded.provisionprofile": "path/to/profile-name.provisionprofile"
+      }
+    }
+  }
+}
+```
+
+- Info.plist
+
+您的應用程式必須遵守加密出口法規。
+如需更多資訊，請參閱[官方文件](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations?language=objc)。
+
+在 src-tauri 資料夾中建立 Info.plist 檔案：
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/> # or `true` if your app uses encryption
+</dict>
+</plist>
+```
+
+- Entitlements
+
+您的應用程式必須包含 App Sandbox 功能，才能在 App Store 中發布。
+此外，您還必須在程式碼簽署 entitlements 中設定您的 App ID 與 Team ID。
+
+在 `src-tauri` 資料夾中建立 `Entitlements.plist` 檔案：
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.application-identifier</key>
+    <string>$TEAM_ID.$IDENTIFIER</string>
+    <key>com.apple.developer.team-identifier</key>
+    <string>$TEAM_ID</string>
+</dict>
+</plist>
+```
+
+請注意，您必須將 `$IDENTIFIER` 替換為 [`tauri.conf.json > identifier`] 值，
+並將 `$TEAM_ID` 替換為您的 Apple Developer team ID，它可以在您為 provisioning profile 建立的
+[Identifier](https://developer.apple.com/account/resources/identifiers/list) 的 `App ID Prefix` 區段中找到。
+
+並在 macOS bundle 設定 [`tauri.conf.json > bundle > macOS > entitlements`] 中參照該檔案：
+
+```json title="tauri.conf.json" ins={4}
+{
+  "bundle": {
+    "macOS": {
+      "entitlements": "./Entitlements.plist"
+    }
+  }
+}
+```
+
+現在您必須在啟用程式碼簽署的情況下建置應用程式，entitlements 才會生效。
+
+確保您的應用程式在 App Sandbox 環境中執行時能正常運作。
+
+#### 建置
+
+您必須將 macOS 應用程式作為 `.pkg` 檔案上傳到 App Store。
+執行以下命令，將您的應用程式封裝為 macOS App Bundle（`.app` 副檔名）：
+
+<CommandTabs
+  npm="npm run tauri build -- --bundles app --target universal-apple-darwin"
+  yarn="yarn tauri build --bundles app --target universal-apple-darwin"
+  pnpm="pnpm tauri build --bundles app --target universal-apple-darwin"
+  deno="deno task tauri build --bundles app --target universal-apple-darwin"
+  bun="bun tauri build --bundles app --target universal-apple-darwin"
+  cargo="cargo tauri build --bundles app --target universal-apple-darwin"
+/>
+
+:::note
+上述命令會建立 Universal App Binary 應用程式，同時支援 Apple Silicon 與 Intel 處理器。
+
+如果您偏好僅支援 Apple Silicon，您必須將 [`tauri.conf.json > bundle > macOS > minimumSystemVersion`] 變更為 `12.0`：
+
+```json title="tauri.conf.json" ins={4}
+{
+  "bundle": {
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    }
+  }
+}
+```
+
+並根據您執行的 Mac 系統變更 CLI 命令與輸出路徑：
+
+- 如果您的建置系統使用 Apple Silicon 晶片，請移除 `--target universal-apple-darwin` 引數，並在下方參照的路徑中使用 `target/release`
+  而不是 `target/universal-apple-darwin/release`。
+- 如果您的建置系統使用 Intel 晶片：
+  - 安裝 Rust Apple Silicon target：
+    ```
+    rustup target add aarch64-apple-darwin
+    ```
+  - 將 `universal-apple-darwin` 引數變更為 `aarch64-apple-darwin`，
+    並在下方參照的路徑中使用 `target/aarch64-apple-darwin/release` 而不是 `target/universal-apple-darwin/release`。
+
+:::
+
+有關設定選項的更多資訊，請參閱 [App Bundle 發布指南]。
+
+要從您的應用程式封裝產生已簽署的 `.pkg`，請執行以下命令：
+
+```
+xcrun productbuild --sign "<certificate signing identity>" --component "target/universal-apple-darwin/release/bundle/macos/$APPNAME.app" /Applications "$APPNAME.pkg"
+```
+
+請注意，您必須將 _$APPNAME_ 替換為您的應用程式名稱。
+
+:::note
+您必須使用 _Mac Installer Distribution_ 簽署憑證簽署 PKG。
+:::
+
+#### 上傳
+
+現在您可以使用 [`altool`] CLI 將應用程式 PKG 上傳到 App Store：
+
+```
+xcrun altool --upload-app --type macos --file "$APPNAME.pkg" --apiKey $APPLE_API_KEY_ID --apiIssuer $APPLE_API_ISSUER
+```
+
+請注意，`altool` 需要 App Store Connect API 金鑰才能上傳您的應用程式。
+如需更多資訊，請參閱[驗證章節]。
+
+然後您的應用程式將由 Apple 驗證，如果核准，將在 TestFlight 中提供。
+
+### iOS
+
+要建置您的 iOS 應用程式，請執行 `tauri ios build` 命令：
+
+<CommandTabs
+  npm="npm run tauri ios build -- --export-method app-store-connect"
+  yarn="yarn tauri ios build --export-method app-store-connect"
+  pnpm="pnpm tauri ios build --export-method app-store-connect"
+  deno="deno task tauri ios build --export-method app-store-connect"
+  bun="bun tauri ios build --export-method app-store-connect"
+  cargo="cargo tauri ios build --export-method app-store-connect"
+/>
+
+產生的 IPA 檔案可以在 `src-tauri/gen/apple/build/arm64/$APPNAME.ipa` 找到。
+
+請注意，您必須將 _$APPNAME_ 替換為您的應用程式名稱。
+
+現在您可以使用 `altool` CLI 將 iOS 應用程式上傳到 App Store：
+
+```
+xcrun altool --upload-app --type ios --file "src-tauri/gen/apple/build/arm64/$APPNAME.ipa" --apiKey $APPLE_API_KEY_ID --apiIssuer $APPLE_API_ISSUER
+```
+
+請注意，`altool` 需要 App Store Connect API 金鑰才能上傳您的應用程式。
+如需更多資訊，請參閱[驗證章節]。
+
+然後您的應用程式將由 Apple 驗證，如果核准，將在 TestFlight 中提供。
+
+### 驗證
+
+iOS 與 macOS 應用程式使用 `altool` 上傳，它使用 App Store Connect API 金鑰進行驗證。
+
+要建立新的 API 金鑰，請開啟 [App Store Connect 的 Users and Access 頁面]，選取 Integrations > Individual Keys 索引標籤，按一下 Add 按鈕，並選擇一個名稱與 Developer 存取權限。
+`APPLE_API_ISSUER`（Issuer ID）顯示在金鑰表格上方，`APPLE_API_KEY_ID` 則是該表格 Key ID 欄位的值。
+您還需要下載私密金鑰，這只能進行一次，而且只有在重新載入頁面後才會顯示（按鈕會顯示在新建金鑰的表格列上）。
+私密金鑰檔案路徑必須儲存為 `AuthKey\_<APPLE_API_KEY_ID>.p8`，位於以下目錄之一：`<current-working-directory>/private_keys`、`~/private_keys`、`~/.private_keys` 或 `~/.appstoreconnect/private_keys`。
+
+[App Bundle 發布指南]: /zh-tw/distribute/macos-application-bundle/
+[Apple Developer]: https://developer.apple.com
+[Apple App Store]: https://www.apple.com/store
+[`altool`]: https://help.apple.com/itc/apploader/#/apdATD1E53-D1E1A1303-D1E53A1126
+[macOS 程式碼簽署]: /zh-tw/distribute/sign/macos/
+[iOS 程式碼簽署]: /zh-tw/distribute/sign/ios/
+[app-store-connect-apps]: https://appstoreconnect.apple.com/apps
+[`tauri.conf.json > identifier`]: /zh-tw/reference/config/#identifier
+[`tauri.conf.json > bundle > category`]: /zh-tw/reference/config/#category
+[`tauri.conf.json > bundle > macOS > entitlements`]: /zh-tw/reference/config/#entitlements
+[`tauri.conf.json > bundle > macOS > minimumSystemVersion`]: /zh-tw/reference/config/#minimumsystemversion
+[App Store Connect 的 Users and Access 頁面]: https://appstoreconnect.apple.com/access/users
+[驗證章節]: #驗證

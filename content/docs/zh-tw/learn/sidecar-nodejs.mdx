@@ -1,0 +1,274 @@
+---
+title: 以 Node.js 作為 Sidecar
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CTA from '@fragments/cta.mdx';
+
+在本指南中，我們將把 Node.js 應用程式封裝成自包含的執行檔，
+作為 Tauri 應用程式中的 sidecar 使用，無需最終使用者安裝 Node.js。
+本範例教學僅適用於桌面作業系統。
+
+我們建議先閱讀一般的 [sidecar 指南]，以更深入瞭解 Tauri sidecar 的運作方式。
+
+## 目標
+
+- 將 Node.js 應用程式封裝為執行檔。
+- 將此執行檔整合為 Tauri sidecar。
+
+## 實作細節
+
+- 為此我們使用 [pkg] 工具，但任何其他能將 JavaScript 或 TypeScript 編譯成執行檔應用程式的工具都可以。
+- 你也可以將 Node 執行環境本身嵌入 Tauri 應用程式，並將封裝的 JavaScript 作為資源一併提供，但這會以可讀性較高的檔案形式提供 JavaScript 內容，且執行環境通常比 `pkg` 封裝的應用程式更大。
+
+在本範例中，我們將建立一個 Node.js 應用程式，從命令列 [process.argv] 讀取輸入，
+並使用 [console.log] 將輸出寫入 stdout。<br/>
+你可以使用其他行程間通訊系統，例如 localhost 伺服器、stdin/stdout 或本機 socket。
+請注意，每種方式都有其優點、缺點與安全性考量。
+
+## 前置需求
+
+一個已設定 shell 外掛、能在本機編譯並執行的現有 Tauri 應用程式。
+
+:::tip[建立實驗應用程式]
+
+如果你不是進階使用者，**強烈建議**你使用此處提供的選項與框架。這只是一個實驗，完成了你可以刪除該專案。
+
+<CTA />
+
+- 專案名稱：`node-sidecar-lab`
+- 選擇前端要使用的語言：`Typescript / Javascript`
+- 選擇你的套件管理器：`pnpm`
+- 選擇你的 UI 範本：`Vanilla`
+- 選擇你的 UI 風格：`Typescript`
+
+:::
+
+:::note
+請先依照 [shell 外掛指南](/zh-tw/plugin/shell/) 正確設定並初始化外掛。
+如果外掛未初始化並設定好，範例將無法運作。
+:::
+
+## 指南
+
+<Steps>
+
+1.  ##### 初始化 Sidecar 專案
+
+    讓我們建立一個新的 Node.js 專案來容納我們的 sidecar 實作。
+    在**你的 Tauri 應用程式根資料夾中**建立一個新目錄（在本範例中我們稱它為 `sidecar-app`），
+    並在該目錄中執行你偏好的 Node.js 套件管理器的 `init` 指令：
+
+    <CommandTabs npm="npm init" yarn="yarn init" pnpm="pnpm init" />
+
+    我們將使用 [pkg] 等選項，將 Node.js 應用程式編譯成自包含的執行檔。
+    讓我們將它作為開發相依項目安裝到新的 `sidecar-app` 中：
+
+    <CommandTabs
+      npm="npm add @yao-pkg/pkg --save-dev"
+      yarn="yarn add @yao-pkg/pkg --dev"
+      pnpm="pnpm add @yao-pkg/pkg --save-dev"
+    />
+
+1.  ##### 撰寫 Sidecar 邏輯
+
+    現在我們可以開始撰寫將由 Tauri 應用程式執行的 JavaScript 程式碼。
+
+    在本範例中，我們將處理來自命令列參數的指令，並將輸出寫入 stdout，
+    這表示我們的行程將是短暫的，一次只處理一個指令。
+    如果你的應用程式必須長時間執行，請考慮使用其他行程間通訊系統。
+
+    讓我們在 `sidecar-app` 目錄中建立 `index.js` 檔案，並撰寫基本的 Node.js 應用程式：
+
+    ```js title=sidecar-app/index.js
+    const command = process.argv[2];
+
+    switch (command) {
+      case 'hello':
+        const message = process.argv[3];
+        console.log(`Hello ${message}!`);
+        break;
+      default:
+        console.error(`unknown command ${command}`);
+        process.exit(1);
+    }
+    ```
+
+1.  ##### 封裝 Sidecar
+
+    若要將 Node.js 應用程式封裝成自包含的執行檔，請在 `package.json` 中建立指令碼：
+
+    ```json title="sidecar-app/package.json"
+    {
+      "scripts": {
+        "build": "pkg index.ts --output my-sidecar"
+      }
+    }
+    ```
+
+    <CommandTabs npm="npm run build" yarn="yarn build" pnpm="pnpm build" />
+
+    這將在 Linux 與 macOS 上建立 `sidecar-app/my-sidecar` 執行檔，在 Windows 上則建立 `sidecar-app/my-sidecar.exe` 執行檔。
+
+    對於 sidecar 應用程式，我們需要確保執行檔以正確的模式命名，更多資訊請閱讀[嵌入外部執行檔](/zh-tw/develop/sidecar/)。
+    若要將此檔案重新命名為預期的 Tauri sidecar 檔名，並移動到我們的 Tauri 專案，我們可以使用以下 Node.js 指令碼作為起始範例：
+
+    ```js title="sidecar-app/rename.js"
+    import { execSync } from 'child_process';
+    import fs from 'fs';
+
+    const ext = process.platform === 'win32' ? '.exe' : '';
+
+    const targetTriple = execSync('rustc --print host-tuple').toString().trim();
+    if (!targetTriple) {
+      console.error('Failed to determine platform target triple');
+    }
+    // TODO: create `src-tauri/binaries` dir
+    fs.renameSync(
+      `my-sidecar${ext}`,
+      `../src-tauri/binaries/my-sidecar-${targetTriple}${ext}`
+    );
+    ```
+
+    :::note
+    `--print host-tuple` 旗標是在 Rust 1.84.0 中加入的。如果你使用較舊版本，則需要改為解析 `rustc -Vv` 的輸出：
+
+    ```js
+    import { execSync } from 'node:child_process';
+    // ---cut---
+    const rustInfo = execSync('rustc -vV', { encoding: 'utf8' });
+    const targetTriple = /host: (\S+)/g.exec(rustInfo)[1];
+    ```
+
+    :::
+
+    並從 `sidecar-app` 目錄執行 `node rename.js`。
+
+    在此步驟，`/src-tauri/binaries` 目錄應包含重新命名後的 sidecar 執行檔。
+
+1.  ##### 設定 plugin-shell 權限
+
+    安裝 [shell 外掛](/zh-tw/plugin/shell/) 後，請確保你設定了所需的 capabilities。
+
+    請注意，我們使用 `"args": true`，但你也可以選擇提供陣列 `["hello"]`，[閱讀更多](/zh-tw/develop/sidecar/#傳遞參數)。
+
+    ```json title='src-tauri/capabilities/default.json'
+    {
+      "permissions": [
+        "core:default",
+        "opener:default",
+        {
+          "identifier": "shell:allow-execute",
+          "allow": [
+            {
+              "args": true,
+              "name": "binaries/my-sidecar",
+              "sidecar": true
+            }
+          ]
+        }
+      ]
+    }
+    ```
+
+1.  ##### 在 Tauri 應用程式中設定 Sidecar
+
+    現在 Node.js 應用程式已準備就緒，我們可以透過設定
+    [`bundle > externalBin`] 陣列，將它連接到 Tauri 應用程式：
+
+    ```json title="src-tauri/tauri.conf.json"
+    {
+      "bundle": {
+        "externalBin": ["binaries/my-sidecar"]
+      }
+    }
+    ```
+
+    只要 sidecar 執行檔以 `src-tauri/binaries/my-sidecar-<target-triple>` 形式存在，Tauri CLI 就會處理其封裝。
+
+1.  ##### 執行 Sidecar
+
+    我們可以從 Rust 程式碼或直接從 JavaScript 執行 sidecar 執行檔。
+
+    <Tabs syncKey="lang">
+
+      <TabItem label="JavaScript">
+
+        讓我們直接執行 Node.js sidecar 中的 `hello` 指令：
+
+        ```js
+        import { Command } from '@tauri-apps/plugin-shell';
+
+        const message = 'Tauri';
+
+        const command = Command.sidecar('binaries/my-sidecar', ['hello', message]);
+        const output = await command.execute();
+        // once everything is configured it should log "Hello Tauri" in the browser console.
+        console.log(output.stdout)
+        ```
+
+      </TabItem>
+
+      <TabItem label="Rust">
+
+        讓我們將 `hello` Tauri 指令傳遞給 Node.js sidecar：
+
+        ```rust
+        use tauri_plugin_shell::ShellExt;
+
+        #[tauri::command]
+        async fn hello(app: tauri::AppHandle, cmd: String, message: String) -> String {
+            let sidecar_command = app
+                .shell()
+                .sidecar("my-sidecar")
+                .unwrap()
+                .arg(cmd)
+                .arg(message);
+            let output = sidecar_command.output().await.unwrap();
+            String::from_utf8(output.stdout).unwrap()
+        }
+        ```
+
+        在 `invoke_handler` 中註冊它，並在前端以以下方式呼叫：
+
+        ```js
+
+        import { invoke } from "@tauri-apps/api/core";
+
+        const message = "Tauri"
+        console.log(await invoke("hello", { cmd: 'hello', message }))
+
+        ```
+
+      </TabItem>
+
+    </Tabs>
+
+1.  ##### 執行
+
+    讓我們測試它
+
+    <CommandTabs
+      npm="npm run tauri dev"
+      yarn="yarn tauri dev"
+      pnpm="pnpm tauri dev"
+      deno="deno task tauri dev"
+      bun="bun tauri dev"
+      cargo="cargo tauri dev"
+    />
+
+    使用 F12（或 macOS 上的 `Cmd+Option+I`）開啟 DevTools，你應該會看到 sidecar 指令的輸出。
+
+    如果你發現任何問題，請在 [GitHub](https://github.com/tauri-apps/tauri-docs) 上開啟 issue。
+
+</Steps>
+
+[sidecar 指南]: /zh-tw/develop/sidecar/
+[process.argv]: https://nodejs.org/docs/latest/api/process.html#processargv
+[console.log]: https://nodejs.org/api/console.html#consolelogdata-args
+[pkg]: https://github.com/yao-pkg/pkg
+[`bundle > externalBin`]: /zh-tw/reference/config/#externalbin

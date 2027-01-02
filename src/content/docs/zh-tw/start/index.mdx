@@ -1,0 +1,53 @@
+---
+title: 什麼是 Tauri？
+description: 開始使用 Tauri 所需的資訊，包括前置需求與安裝說明
+i18nReady: true
+sidebar:
+  order: 0
+---
+
+Tauri 是一個用來建置小巧、快速的執行檔的框架，支援所有主流的桌面與行動平台。開發者可以整合任何能編譯成 HTML、JavaScript 和 CSS 的前端框架來打造使用者體驗，並在需要時使用 Rust、Swift 和 Kotlin 等語言處理後端邏輯。
+
+使用下方任一指令，透過 [`create-tauri-app`](https://github.com/tauri-apps/create-tauri-app) 開始建置。請務必先依照[前置需求指南](/zh-tw/start/prerequisites/)安裝 Tauri 需要的所有相依項目。更詳細的步驟說明請見[建立專案](/zh-tw/start/create-project/#使用-create-tauri-app)。
+
+import Cta from '../../_fragments/cta.mdx';
+
+<Cta />
+
+建立好第一個應用程式後，可以看看[專案結構](/zh-tw/start/project-structure/)，瞭解每個檔案的用途。
+
+或者，瀏覽範例中的專案設定與功能（[tauri](https://github.com/tauri-apps/tauri/tree/dev/examples) | [plugins-workspace](https://github.com/tauri-apps/plugins-workspace/tree/v2/examples/api)）。
+
+## 為什麼選擇 Tauri？
+
+Tauri 為開發者提供了三大主要優勢：
+
+- 為建置應用程式提供安全的基礎
+- 使用系統原生的 WebView，封裝大小更小
+- 彈性高，開發者可以使用任何前端，並支援多種語言的綁定
+
+在 [Tauri 1.0 部落格文章](/zh-tw/blog/tauri-1-0/)中深入瞭解 Tauri 的理念。
+
+### 安全的基礎
+
+由於以 Rust 建置，Tauri 能運用 Rust 提供的記憶體安全、執行緒安全與型別安全。即使開發者不是 Rust 專家，以 Tauri 建置的應用程式也能自動獲得這些好處。
+
+Tauri 也會針對主要與次要版本進行安全稽核。稽核範圍不僅涵蓋 Tauri 組織的程式碼，也包括 Tauri 所依賴的上游相依項目。當然，這無法消除所有風險，但能為開發者提供一個堅實的基礎，讓他們在此之上進行建置。
+
+請閱讀 [Tauri 安全政策](https://github.com/tauri-apps/tauri/security/policy)與 [Tauri 2.0 稽核報告](https://github.com/tauri-apps/tauri/blob/dev/audits/Radically_Open_Security-v2-report.pdf)。
+
+### 更小的應用程式大小
+
+Tauri 應用程式會運用每位使用者系統上已有的 WebView。Tauri 應用程式只包含該應用程式專屬的程式碼與資源，不需要為每個應用程式封裝一個瀏覽器引擎。這代表一個最小的 Tauri 應用程式可以小於 600KB。
+
+在[應用程式大小概念](/zh-tw/concept/size/)中瞭解更多關於建立最佳化應用程式的資訊。
+
+### 彈性的架構
+
+由於 Tauri 使用 Web 技術，幾乎任何前端框架都能與 Tauri 相容。[前端設定指南](/zh-tw/start/frontend/)提供了熱門前端框架的常見設定。
+
+開發者可以使用 JavaScript 中的 `invoke` 函式來建立 JavaScript 與 Rust 之間的綁定，[Tauri 外掛](/zh-tw/develop/plugins/)則提供 Swift 與 Kotlin 的綁定。
+
+[TAO](https://github.com/tauri-apps/tao) 負責 Tauri 的視窗建立，[WRY](https://github.com/tauri-apps/wry) 負責 WebView 的呈現。這些都是由 Tauri 維護的函式庫；如果需要在 Tauri 提供的功能之外做更深層的系統整合，也可以直接使用它們。
+
+此外，Tauri 也維護了許多外掛來擴充核心功能。你可以在[外掛章節](/zh-tw/plugin/)中找到這些外掛，以及社群提供的外掛。

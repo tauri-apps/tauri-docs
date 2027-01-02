@@ -1,0 +1,334 @@
+---
+title: 行動裝置上的多視窗
+sidebar:
+  order: 2
+i18nReady: false
+---
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+
+Tauri 支援 Android 與 iOS 上的多視窗，讓你的應用程式能在平板上並排顯示內容，或在 iPad 上以分開的 scene 顯示。
+
+在 **Android** 上，多視窗使用 [Activity Embedding](https://developer.android.com/guide/topics/large-screens/activity-embedding) 實作，讓系統能在大螢幕上並排顯示兩個 activity。
+
+在 **iOS** 上，多視窗使用 [UIScene](https://developer.apple.com/documentation/uikit/uiscene) API，讓 iPad 使用者能在分開的視窗中開啟你的應用程式的多個執行個體。
+
+在**手機**上，系統通常不會並排排列兩個視窗。在 **Android** 上，建立另一個視窗仍會啟動分開的 activity，但在手機大小的顯示器上，它通常會被**推入 activity 返回堆疊**——因此**返回**會回到上一個 activity，而不是關閉分割畫面。在 **iOS**（尤其是 iPhone）上，開啟或建立另一個視窗通常會以新 scene 的內容**取代目前的 UI**，而不是同時保持兩者可見；真正的同時多視窗仍是 **iPad**（與幕前調度）的體驗。
+
+:::note
+多視窗需要 Android 12L (API 32)+ 與 iOS 13+。你可以使用 [`app.supportsMultipleWindows`] API 在執行期間檢查可用性。
+:::
+
+## 共用設定
+
+兩個平台都需要 capability 權限，才能從前端建立新視窗。
+
+### Capabilities
+
+將 `core:webview:allow-create-webview-window` 權限加入你的 capability 檔案，讓前端能建立新視窗。
+
+如果你要建立多個視窗，請使用萬用字元，或在 `windows` 陣列中列出每個視窗標籤：
+
+```json title="src-tauri/capabilities/default.json" ins={6}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:webview:allow-create-webview-window"]
+}
+```
+
+## Android
+
+Android 多視窗使用 [Activity Embedding](https://developer.android.com/guide/topics/large-screens/activity-embedding)，在大螢幕（平板、摺疊裝置）上並排分割 activity。你需要為每種視窗類型建立 Android `Activity`、設定分割規則，並註冊 initializer。
+
+<Steps>
+
+1. ### 加入相依項目
+
+   將所需的 AndroidX 函式庫加入你的 `build.gradle.kts`：
+
+   ```kotlin title="src-tauri/gen/android/app/build.gradle.kts" ins={3-4}
+   dependencies {
+       // ... existing dependencies
+       implementation("androidx.window:window:1.5.0")
+       implementation("androidx.startup:startup-runtime:1.2.0")
+   }
+   ```
+
+2. ### 建立新的 Activity
+
+   為每種額外的視窗類型建立 Kotlin 類別。每個 activity 都必須繼承 `TauriActivity`：
+
+   ```kotlin title="src-tauri/gen/android/app/src/main/java/com/example/app/DetailActivity.kt"
+   package com.example.app
+
+   import android.os.Bundle
+   import android.os.PersistableBundle
+
+   class DetailActivity: TauriActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+       super.onCreate(savedInstanceState)
+     }
+   }
+   ```
+
+3. ### 更新 AndroidManifest.xml
+
+   註冊新的 activity，並透過加入 `tools` 命名空間與 embedding 屬性來啟用 activity embedding：
+
+   ```xml title="src-tauri/gen/android/app/src/main/AndroidManifest.xml" ins={3, 7-9, 20, 22-29}
+   <?xml version="1.0" encoding="utf-8"?>
+   <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools">
+
+     <application ...>
+
+       <property
+         android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"
+         android:value="true" />
+
+       <!-- Existing MainActivity -->
+       <activity
+         android:name=".MainActivity"
+         android:exported="true"
+         ...>
+         ...
+       </activity>
+
+       <!-- New activity for the detail window -->
+       <activity android:name=".DetailActivity" android:exported="true" />
+
+       <!-- Register the split initializer -->
+       <provider android:name="androidx.startup.InitializationProvider"
+         android:authorities="${applicationId}.androidx-startup"
+         android:exported="false"
+         tools:node="merge">
+         <meta-data android:name="${applicationId}.SplitInitializer"
+           android:value="androidx.startup" />
+       </provider>
+
+     </application>
+   </manifest>
+   ```
+
+4. ### 建立 Split Initializer
+
+   initializer 會在應用程式啟動時載入分割配對規則：
+
+   ```kotlin title="src-tauri/gen/android/app/src/main/java/com/example/app/SplitInitializer.kt"
+   package com.example.app
+
+   import android.content.Context
+   import androidx.startup.Initializer
+   import androidx.window.core.ExperimentalWindowApi
+   import androidx.window.embedding.RuleController
+
+   @OptIn(ExperimentalWindowApi::class)
+   class SplitInitializer : Initializer<RuleController> {
+     override fun create(context: Context): RuleController {
+       return RuleController.getInstance(context).apply {
+         setRules(RuleController.parseRules(context, R.xml.main_split_config))
+       }
+     }
+
+     override fun dependencies(): List<Class<out Initializer<*>>> {
+       return emptyList()
+     }
+   }
+   ```
+
+5. ### 定義分割規則
+
+   建立 XML 資源，告訴系統如何配對 activity 並分割螢幕：
+
+   ```xml title="src-tauri/gen/android/app/src/main/res/xml/main_split_config.xml"
+   <resources
+     xmlns:window="http://schemas.android.com/apk/res-auto">
+
+     <SplitPairRule
+       window:splitRatio="0.33"
+       window:splitLayoutDirection="locale"
+       window:splitMinWidthDp="840"
+       window:splitMaxAspectRatioInPortrait="alwaysAllow"
+       window:finishPrimaryWithSecondary="never"
+       window:finishSecondaryWithPrimary="never"
+       window:clearTop="false">
+       <SplitPairFilter
+         window:primaryActivityName=".MainActivity"
+         window:secondaryActivityName=".DetailActivity"/>
+     </SplitPairRule>
+
+   </resources>
+   ```
+
+   關鍵屬性：
+   - `splitRatio` — 螢幕如何分割（0.33 表示主要 activity 佔三分之一）
+   - `splitMinWidthDp` — 啟用分割的最小螢幕寬度（840dp 以平板為目標）
+   - `splitMaxAspectRatioInPortrait` — 設定為 `alwaysAllow` 以在直向模式啟用分割
+   - `primaryActivityName` / `secondaryActivityName` — 哪一組 activity 配對會觸發分割
+
+</Steps>
+
+## iOS
+
+在 iOS 上，多視窗使用 UIScene API。iPad 使用者可以長按應用程式圖示並選擇「新增視窗」來開啟新視窗，或由你的應用程式以程式方式建立。
+
+<Steps>
+
+1. ### 啟用 Scene 支援
+
+   在你的 `src-tauri` 目錄中建立 `Info.ios.plist` 檔案，以宣告 scene 支援：
+
+   ```xml title="src-tauri/Info.ios.plist" ins={6-12}
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+     "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+     <key>UIApplicationSceneManifest</key>
+     <dict>
+       <key>UIApplicationSupportsMultipleScenes</key>
+       <true/>
+       <key>UISceneConfigurations</key>
+       <dict/>
+     </dict>
+   </dict>
+   </plist>
+   ```
+
+2. ### 處理 Scene 請求
+
+   當使用者在 iPad 上請求新視窗時（例如長按應用程式圖示），Tauri 會發出 `RunEvent::SceneRequested` 事件。處理它以建立新視窗：
+
+   ```rust title="src-tauri/src/lib.rs"
+   #[cfg_attr(mobile, tauri::mobile_entry_point)]
+   pub fn run() {
+       #[cfg(target_os = "ios")]
+       let mut counter = 0;
+
+       tauri::Builder::default()
+           .setup(|app| {
+               tauri::WebviewWindowBuilder::new(
+                   app, "main", tauri::WebviewUrl::default()
+               ).build()?;
+               Ok(())
+           })
+           .build(tauri::generate_context!())
+           .expect("error while running tauri application")
+           .run(move |app, event| {
+               #[cfg(target_os = "ios")]
+               if let tauri::RunEvent::SceneRequested { .. } = event {
+                   counter += 1;
+                   tauri::WebviewWindowBuilder::new(
+                       app,
+                       format!("main-{counter}"),
+                       tauri::WebviewUrl::default(),
+                   )
+                   .build()
+                   .unwrap();
+               }
+               #[cfg(not(target_os = "ios"))]
+               let _ = (app, event);
+           });
+   }
+   ```
+
+   :::note
+   由於 scene 請求的視窗使用 `main-1`、`main-2` 等動態標籤，請確保你的 capabilities 檔案包含涵蓋它們的萬用字元模式——例如 `"windows": ["main", "main-*"]`。
+   :::
+
+</Steps>
+
+## 建立視窗
+
+你可以從 Rust 與前端 JavaScript API 建立額外的視窗。`WebviewWindowBuilder`（Rust）與 `WebviewWindow`（JavaScript）接受平台專屬選項：
+
+Android 選項：
+
+- `activityName` — 要為此視窗建立的 Android Activity 類別名稱。
+- `createdByActivityName` — 建立此視窗的 Activity 名稱。這決定新 activity 屬於哪個 activity 堆疊，對於分割規則正確運作很重要。未設定時，會自動從 manager 繼承（例如從 `Window` 或 `Webview` handle 建置時）。
+
+iOS 選項：
+
+- `requestedBySceneIdentifier` — 設定請求建立此新 scene 的 UIScene 識別碼，在兩個 scene 之間建立關係。預設情況下，系統使用前景 scene。未設定時，會自動從 manager 繼承。
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```javascript
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
+
+function openDetail(id) {
+  const webview = new WebviewWindow(`detail-${id}`, {
+    url: `detail/${id}`,
+    activityName: 'DetailActivity',
+  });
+  webview.once('tauri://created', () => {
+    console.log('window created');
+  });
+  webview.once('tauri://error', (e) => {
+    console.error(e);
+  });
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use tauri::Manager;
+
+# fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+let main_window = app.get_webview_window("main").unwrap();
+// use the main_window instance so the relationships are determined automatically
+let builder = tauri::WebviewWindowBuilder::new(&main_window, "detail", tauri::WebviewUrl::App("detail/1".into()));
+
+#[cfg(target_os = "android")]
+let builder = builder.activity_name("DetailActivity");
+
+let window = builder.build()?;
+# Ok(())
+# }
+```
+
+</TabItem>
+</Tabs>
+
+:::tip
+如果你使用前端路由器，請使用以瀏覽器歷史為基礎的路由器（例如 React Router 中的 `createBrowserRouter`），而不是 hash 路由器，讓每個視窗都能導覽至不同的 URL 路徑。
+:::
+
+## 視窗執行個體 API
+
+建立視窗後，你可以取得其平台專屬識別碼：
+
+<Tabs syncKey="lang">
+<TabItem label="JavaScript">
+
+```javascript
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+const appWindow = getCurrentWindow();
+const activityName = await appWindow.activityName();
+const sceneId = await appWindow.sceneIdentifier();
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+#[cfg(target_os = "android")]
+let activity = window.activity_name()?;
+
+#[cfg(target_os = "ios")]
+let scene_id = window.scene_identifier()?;
+```
+
+</TabItem>
+</Tabs>
+
+這些 getter 有助於在建立相關視窗時參照視窗的身分。例如，你可以讀取視窗的 `activityName`，將其作為新視窗的 `createdByActivityName` 傳遞，或讀取 `sceneIdentifier` 作為 `requestedBySceneIdentifier` 傳遞。
+
+[app.supportsMultipleWindows]: /zh-tw/reference/javascript/api/namespaceapp/#supportsmultiplewindows

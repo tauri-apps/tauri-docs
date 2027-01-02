@@ -1,0 +1,244 @@
+---
+title: 發布
+description: 關於將你的應用程式發布至各平台應用程式商店，或作為各平台專屬安裝程式所需工具的資訊
+sidebar:
+  order: 0
+  label: 總覽
+i18nReady: true
+---
+
+import { CardGrid, LinkCard, LinkButton } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+Tauri 提供你所需的工具，讓你能將應用程式發布至各平台的應用程式商店，或作為各平台專屬的安裝程式。
+
+## 建置
+
+Tauri 可直接透過其 CLI 的 `build`, `android build` 與 `ios build` 指令建置你的應用程式。
+
+<CommandTabs
+  npm="npm run tauri build"
+  yarn="yarn tauri build"
+  pnpm="pnpm tauri build"
+  deno="deno task tauri build"
+  bun="bun tauri build"
+  cargo="cargo tauri build"
+/>
+
+請參閱[發布](#發布)章節，以進一步了解每種 bundle 可用的設定選項，以及如何將它們發布給你的使用者。
+
+:::note
+大多數平台都需要程式碼簽署。更多資訊請參閱[簽署](#簽署)章節。
+:::
+
+### 打包（Bundling）
+
+預設情況下，`build` 指令會自動依設定好的格式打包你的應用程式。
+
+如果你需要進一步自訂平台 bundle 的產生方式，可以將建置與打包步驟拆開：
+
+<CommandTabs
+  npm="npm run tauri build -- --no-bundle
+# bundle for distribution outside the macOS App Store
+npm run tauri bundle -- --bundles app,dmg
+# bundle for App Store distribution
+npm run tauri bundle -- --bundles app --config src-tauri/tauri.appstore.conf.json"
+  yarn="yarn tauri build --no-bundle
+# bundle for distribution outside the macOS App Store
+yarn tauri bundle --bundles app,dmg
+# bundle for App Store distribution
+yarn tauri bundle --bundles app --config src-tauri/tauri.appstore.conf.json"
+  pnpm="pnpm tauri build --no-bundle
+# bundle for distribution outside the macOS App Store
+pnpm tauri bundle --bundles app,dmg
+# bundle for App Store distribution
+pnpm tauri bundle --bundles app --config src-tauri/tauri.appstore.conf.json"
+  deno="deno task tauri build --no-bundle
+# bundle for distribution outside the macOS App Store
+deno task tauri bundle --bundles app,dmg
+# bundle for App Store distribution
+deno task tauri bundle --bundles app --config src-tauri/tauri.appstore.conf.json"
+  bun="bun tauri build --no-bundle
+# bundle for distribution outside the macOS App Store
+bun tauri bundle --bundles app,dmg
+# bundle for App Store distribution
+bun tauri bundle --bundles app --config src-tauri/tauri.appstore.conf.json"
+  cargo="cargo tauri build --no-bundle
+# bundle for distribution outside the macOS App Store
+cargo tauri bundle --bundles app,dmg
+# bundle for App Store distribution
+cargo tauri bundle --bundles app --config src-tauri/tauri.appstore.conf.json"
+/>
+
+## 版本管理
+
+你的應用程式版本可以在 [`tauri.conf.json > version`] 設定選項中定義，這是管理應用程式版本的建議方式。如果未設定該設定值，Tauri 會改用 `src-tauri/Cargo.toml` 檔案中的 `package > version` 值。
+
+:::note
+有些平台對版本字串有一些限制與特殊情況。更多資訊請參閱各個發布文件頁面。
+:::
+
+## 簽署
+
+程式碼簽署會為你的應用程式執行檔與 bundle 加上數位簽章，驗證你作為應用程式提供者的身分，從而提升應用程式的安全性。
+
+大多數平台都需要簽署。更多資訊請參閱各平台的文件。
+
+<CardGrid>
+  <LinkCard
+    title="macOS"
+    href="/zh-tw/distribute/sign/macos/"
+    description="macOS 應用程式的程式碼簽署與公證"
+  />
+  <LinkCard
+    title="Windows"
+    href="/zh-tw/distribute/sign/windows/"
+    description="簽署 Windows 安裝程式"
+  />
+  <LinkCard
+    title="Linux"
+    href="/zh-tw/distribute/sign/linux/"
+    description="簽署 Linux 套件"
+  />
+  <LinkCard
+    title="Android"
+    href="/zh-tw/distribute/sign/android/"
+    description="Android 的程式碼簽署"
+  />
+  <LinkCard
+    title="iOS"
+    href="/zh-tw/distribute/sign/ios/"
+    description="iOS 的程式碼簽署"
+  />
+
+</CardGrid>
+
+## 發布
+
+了解如何為每個平台發布你的應用程式。
+
+### Linux
+
+在 Linux 上，你可以使用 Debian 套件、Snap、AppImage、Flatpak、RPM 或 Arch User Repository（AUR）格式來發布你的應用程式。
+
+<CardGrid>
+  <LinkCard
+    title="AppImage"
+    href="/zh-tw/distribute/appimage/"
+    description="以 AppImage 形式發布"
+  />
+  <LinkCard
+    title="AUR"
+    href="/zh-tw/distribute/aur/"
+    description="發布至 Arch User Repository"
+  />
+  <LinkCard
+    title="Debian"
+    href="/zh-tw/distribute/debian/"
+    description="以 Debian 套件形式發布"
+  />
+  {/*  <LinkCard
+    title="Flathub"
+    href="/zh-tw/distribute/flatpak/"
+    description="以 Flatpak 形式發布"
+  /> */}
+  <LinkCard
+    title="RPM"
+    href="/zh-tw/distribute/rpm/"
+    description="以 RPM 套件形式發布"
+  />
+  <LinkCard
+    title="Snapcraft"
+    href="/zh-tw/distribute/snapcraft/"
+    description="在 Snapcraft.io 上發布"
+  />
+</CardGrid>
+
+<LinkButton href="/zh-tw/distribute/sign/linux/">程式碼簽署</LinkButton>
+
+### macOS
+
+在 macOS 上，你可以將應用程式直接發布至 App Store，或提供 DMG 安裝程式供直接下載。兩種方式都需要程式碼簽署，而在 App Store 以外發布還需要公證（notarization）。
+
+<CardGrid>
+  <LinkCard
+    title="App Bundle"
+    href="/zh-tw/distribute/macos-application-bundle/"
+    description="以 App Bundle 形式發布 macOS 應用程式"
+  />
+  <LinkCard
+    title="App Store"
+    href="/zh-tw/distribute/app-store/"
+    description="將 iOS 與 macOS 應用程式發布至 App Store"
+  />
+  <LinkCard
+    title="DMG"
+    href="/zh-tw/distribute/dmg/"
+    description="以 Apple 磁碟映像檔形式發布 macOS 應用程式"
+  />
+</CardGrid>
+
+<LinkButton href="/zh-tw/distribute/sign/macos/">
+  程式碼簽署與公證
+</LinkButton>
+
+### Windows
+
+了解如何發布至 Microsoft Store，或設定 Windows 安裝程式。
+
+<CardGrid>
+  <LinkCard
+    title="Microsoft Store"
+    href="/zh-tw/distribute/microsoft-store/"
+    description="將 Windows 應用程式發布至 Microsoft Store"
+  />
+  <LinkCard
+    title="Windows 安裝程式"
+    href="/zh-tw/distribute/windows-installer/"
+    description="發布 Windows 的安裝程式"
+  />
+</CardGrid>
+
+<LinkButton href="/zh-tw/distribute/sign/windows/">程式碼簽署</LinkButton>
+
+### Android
+
+將你的 Android 應用程式發布至 Google Play。
+
+<CardGrid>
+  <LinkCard
+    title="Google Play"
+    href="/zh-tw/distribute/google-play/"
+    description="將 Android 應用程式發布至 Google Play"
+  />
+</CardGrid>
+
+<LinkButton href="/zh-tw/distribute/sign/android/">程式碼簽署</LinkButton>
+
+### iOS
+
+了解如何將你的應用程式上傳至 App Store。
+
+<CardGrid>
+  <LinkCard
+    title="App Store"
+    href="/zh-tw/distribute/app-store/"
+    description="將 iOS 與 macOS 應用程式發布至 App Store"
+  />
+</CardGrid>
+
+<LinkButton href="/zh-tw/distribute/sign/ios/">程式碼簽署</LinkButton>
+
+### 雲端服務
+
+將你的應用程式發布至雲端服務，這類服務能將你的應用程式發布至全球，並內建支援自動更新。
+
+<CardGrid>
+  <LinkCard
+    title="CrabNebula Cloud"
+    href="/zh-tw/distribute/crabnebula-cloud/"
+    description="使用 CrabNebula 發布你的應用程式"
+  />
+</CardGrid>
+
+[`tauri.conf.json > version`]: /zh-tw/reference/config/#version

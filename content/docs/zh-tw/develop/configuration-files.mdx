@@ -1,0 +1,280 @@
+---
+title: 設定檔案
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+由於 Tauri 是用於建置應用程式的工具包，可能會有許多檔案用來設定專案。一些你可能會遇到的常見檔案有 `tauri.conf.json`、`package.json` 和 `Cargo.toml`。我們在本頁簡要說明每個檔案，幫助你判斷應該修改哪些檔案。
+
+## Tauri 設定
+
+Tauri 設定用於定義 Web 應用程式的來源、描述應用程式的中繼資料、設定套件（bundle）、設定外掛設定，以及透過設定視窗、系統匣圖示、選單等來修改執行期行為。
+
+此檔案由 Tauri 執行期與 Tauri CLI 使用。你可以定義建置設定（例如 [`tauri build` 之前執行的命令][before-build-command]或 [`tauri dev`][before-dev-command] 啟動前執行的命令）、設定應用程式的[名稱](/zh-tw/reference/config/#productname)與[版本](/zh-tw/reference/config/#version)、[控制 Tauri 執行期][appconfig]，以及[設定外掛]。
+
+:::tip
+你可以在[設定參考]中找到所有選項。
+:::
+
+### 支援的格式
+
+預設的 Tauri 設定格式是 JSON。將 `config-json5` 或 `config-toml` 功能旗標（分別）加入 `Cargo.toml` 中的 `tauri` 與 `tauri-build` 相依性，即可啟用 JSON5 或 TOML 格式。
+
+```toml title=Cargo.toml
+[build-dependencies]
+tauri-build = { version = "2.0.0", features = [ "config-json5" ] }
+
+[dependencies]
+tauri = { version = "2.0.0", features = [  "config-json5" ] }
+```
+
+所有格式的結構與值都相同，不過格式應與各自檔案的格式一致：
+
+```json5 title=tauri.conf.json or tauri.conf.json5
+{
+  build: {
+    devUrl: 'http://localhost:3000',
+    // start the dev server
+    beforeDevCommand: 'npm run dev',
+  },
+  bundle: {
+    active: true,
+    icon: ['icons/app.png'],
+  },
+  app: {
+    windows: [
+      {
+        title: 'MyApp',
+      },
+    ],
+  },
+  plugins: {
+    updater: {
+      pubkey: 'updater pub key',
+      endpoints: ['https://my.app.updater/{{target}}/{{current_version}}'],
+    },
+  },
+}
+```
+
+```toml title=Tauri.toml
+[build]
+dev-url = "http://localhost:3000"
+# start the dev server
+before-dev-command = "npm run dev"
+
+[bundle]
+active = true
+icon = ["icons/app.png"]
+
+[[app.windows]]
+title = "MyApp"
+
+[plugins.updater]
+pubkey = "updater pub key"
+endpoints = ["https://my.app.updater/{{target}}/{{current_version}}"]
+```
+
+請注意，JSON5 與 TOML 支援註解，而 TOML 可以為設定名稱使用 kebab-case，這更符合慣例。在全部 3 種格式中，欄位名稱都區分大小寫。
+
+### 平台專屬設定
+
+除了預設設定檔案之外，Tauri 還可以從以下檔案讀取平台專屬設定：
+
+- Linux 使用 `tauri.linux.conf.json` 或 `Tauri.linux.toml`
+- Windows 使用 `tauri.windows.conf.json` 或 `Tauri.windows.toml`
+- macOS 使用 `tauri.macos.conf.json` 或 `Tauri.macos.toml`
+- Android 使用 `tauri.android.conf.json` 或 `Tauri.android.toml`
+- iOS 使用 `tauri.ios.conf.json` 或 `Tauri.ios.toml`
+
+平台專屬設定檔案會依照 [JSON Merge Patch (RFC 7396)] 規格與主要設定物件合併。
+
+:::note
+物件會逐鍵合併，但陣列會整體被取代，包括巢狀在物件中的陣列。
+在以下範例中，`bundle` 會被合併，而 `bundle.resources` 會被取代：平台專屬的
+項目不會擴充基礎清單，而是取而代之。
+當陣列元素是物件時也是如此，例如 `app.windows`。平台專屬項目
+會取代基礎項目而非與之合併，因此你省略的任何欄位都會回復為其預設值，
+而不是基礎設定中的值。
+請重複寫出所有你想保留的內容。
+:::
+
+舉例來說，假設有以下基礎 `tauri.conf.json`：
+
+```json title=tauri.conf.json
+{
+  "productName": "MyApp",
+  "bundle": {
+    "resources": ["./resources", "./shared-assets"]
+  },
+  "plugins": {
+    "deep-link": {}
+  }
+}
+```
+
+以及給定的 `tauri.linux.conf.json`：
+
+```json title=tauri.linux.conf.json
+{
+  "productName": "my-app",
+  "bundle": {
+    "resources": ["./linux-assets"]
+  },
+  "plugins": {
+    "cli": {
+      "description": "My app",
+      "subcommands": {
+        "update": {}
+      }
+    },
+    "deep-link": {}
+  }
+}
+```
+
+Linux 的解析後設定會是以下物件：
+
+```json
+{
+  "productName": "my-app",
+  "bundle": {
+    "resources": ["./linux-assets"]
+  },
+  "plugins": {
+    "cli": {
+      "description": "My app",
+      "subcommands": {
+        "update": {}
+      }
+    },
+    "deep-link": {}
+  }
+}
+```
+
+此外，你也可以透過 CLI 提供要合併的設定，詳情請參閱下一節。
+
+### 擴充設定
+
+Tauri CLI 允許你在執行 `dev`、`android dev`、`ios dev`、`build`、`android build`、`ios build` 或 `bundle` 命令之一時擴充 Tauri 設定。
+設定擴充可以透過 `--config` 引數提供，形式可以是原始 JSON 字串，或 JSON 檔案的路徑。
+Tauri 使用 [JSON Merge Patch (RFC 7396)] 規格，將提供的設定值與原本解析出的設定物件合併。
+
+這個機制可用於定義應用程式的多種風味（flavour），或在設定應用程式套件時提供更多彈性。
+
+例如，若要發佈一個完全獨立的 _beta_ 應用程式，你可以使用此功能設定不同的應用程式名稱與識別碼：
+
+```json title=src-tauri/tauri.beta.conf.json
+{
+  "productName": "My App Beta",
+  "identifier": "com.myorg.myappbeta"
+}
+```
+
+而要發佈這個獨立的 _beta_ 應用程式，你需要在建置時提供此設定檔案：
+
+<CommandTabs
+  npm="npm run tauri build -- --config src-tauri/tauri.beta.conf.json"
+  yarn="yarn tauri build --config src-tauri/tauri.beta.conf.json"
+  pnpm="pnpm tauri build --config src-tauri/tauri.beta.conf.json"
+  deno="deno task tauri build --config src-tauri/tauri.beta.conf.json"
+  bun="bun tauri build --config src-tauri/tauri.beta.conf.json"
+  cargo="cargo tauri build --config src-tauri/tauri.beta.conf.json"
+/>
+
+## `Cargo.toml`
+
+Cargo 的清單（manifest）檔案用於宣告你的應用程式所依賴的 Rust crate、應用程式的中繼資料，以及其他與 Rust 相關的功能。如果你不打算用 Rust 為應用程式進行後端開發，你可能不會常修改它，但了解它的存在與作用仍然重要。
+
+以下是 Tauri 專案最精簡的 `Cargo.toml` 檔案範例：
+
+```toml title=Cargo.toml
+[package]
+name = "app"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+license = ""
+repository = ""
+default-run = "app"
+edition = "2021"
+rust-version = "1.57"
+
+[build-dependencies]
+tauri-build = { version = "2.0.0" }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+tauri = { version = "2.0.0", features = [ ] }
+```
+
+最需要注意的部分是 `tauri-build` 與 `tauri` 相依性。一般而言，它們都必須與 Tauri CLI 處於相同的最新次要版本，但這並非嚴格要求。如果你在嘗試執行應用程式時遇到問題，應檢查所有 Tauri 版本（`tauri` 與 `tauri-cli`）是否都已更新至各自次要版本的最新版。
+
+Cargo 版本號使用[語意化版本]。在 `src-tauri` 資料夾中執行 `cargo update` 會拉取所有相依性的最新 Semver 相容版本。例如，如果你將 `tauri-build` 的版本指定為 `2.0.0`，Cargo 會偵測並下載 `2.0.1` 版，因為它是可用的最新 Semver 相容版本。每當引入破壞性變更時，Tauri 都會更新主要版本號，這意味著你應該總能安全地升級到最新的次要與修訂版本，而不必擔心程式碼損壞。
+
+如果你想使用特定的 crate 版本，可以在相依性的版本號前加上 `=` 來使用精確版本：
+
+```
+tauri-build = { version = "=2.0.0" }
+```
+
+另一個需要注意的是 `tauri` 相依性中的 `features=[]` 部分。執行 `tauri dev` 與 `tauri build` 會根據你的 Tauri 設定，自動管理專案中需要啟用哪些功能。有關 `tauri` 功能旗標的更多資訊，請參閱[文件][tauri Cargo features]。
+
+當你建置應用程式時，會產生 `Cargo.lock` 檔案。此檔案主要用於確保開發期間在不同機器上使用相同的相依性（類似 Node.js 中的 `yarn.lock`、`pnpm-lock.yaml` 或 `package-lock.json`）。建議將此檔案提交到你的原始碼儲存庫，以獲得一致的建置結果。
+
+若要進一步了解 Cargo 清單檔案，請參閱[官方文件][cargo-manifest]。
+
+## `package.json`
+
+這是 Node.js 使用的套件檔案。如果你的 Tauri 應用程式前端是使用以 Node.js 為基礎的技術（例如 `npm`、`yarn` 或 `pnpm`）開發的，此檔案用於設定前端相依性與指令碼。
+
+Tauri 專案最精簡的 `package.json` 檔案範例可能如下所示：
+
+```json title=package.json
+{
+  "scripts": {
+    "dev": "command to start your app development mode",
+    "build": "command to build your app frontend",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
+```
+
+人們常使用 `"scripts"` 區段來儲存啟動與建置 Tauri 應用程式所用前端的命令。上面的 `package.json` 檔案指定了 `dev` 命令，你可以用 `yarn dev` 或 `npm run dev` 執行它來啟動前端框架；以及 `build` 命令，你可以用 `yarn build` 或 `npm run build` 執行它來建置前端的 Web 資產，以便 Tauri 在正式環境中加入。使用這些指令碼最方便的方式，是透過 Tauri 設定的 [beforeDevCommand][before-dev-command] 與 [beforeBuildCommand][before-build-command] 鉤子將它們與 Tauri CLI 連接起來：
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "beforeDevCommand": "yarn dev",
+    "beforeBuildCommand": "yarn build"
+  }
+}
+```
+
+:::note
+`"tauri"` 指令碼只有在使用 `npm` 時才需要
+:::
+
+dependencies 物件指定 Node.js 在你執行 `yarn`、`pnpm install` 或 `npm install` 時應下載哪些相依性（在此例中是 Tauri CLI 與 API）。
+
+除了 `package.json` 檔案之外，你可能還會看到 `yarn.lock`、`pnpm-lock.yaml` 或 `package-lock.json` 檔案。這些檔案有助於確保你日後下載相依性時，取得與開發期間完全相同的版本（類似 Rust 中的 `Cargo.lock`）。
+
+若要進一步了解 `package.json` 檔案格式，請參閱[官方文件][npm-package]。
+
+[設定參考]: /zh-tw/reference/config/
+[before-dev-command]: /zh-tw/reference/config/#beforedevcommand-1
+[before-build-command]: /zh-tw/reference/config/#beforebuildcommand
+[appconfig]: /zh-tw/reference/config/#appconfig
+[設定外掛]: /zh-tw/reference/config/#plugins
+[語意化版本]: https://semver.org
+[cargo-manifest]: https://doc.rust-lang.org/cargo/reference/manifest.html
+[npm-package]: https://docs.npmjs.com/cli/v8/configuring-npm/package-json
+[tauri Cargo features]: https://docs.rs/tauri/2.0.0/tauri/#cargo-features
+[JSON Merge Patch (RFC 7396)]: https://datatracker.ietf.org/doc/html/rfc7396

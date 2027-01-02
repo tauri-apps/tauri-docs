@@ -1,0 +1,245 @@
+---
+title: 嵌入外部執行檔
+i18nReady: true
+---
+
+你可能需要嵌入外部執行檔，以為你的應用程式加入額外功能，或避免讓使用者安裝額外的相依套件（例如 Node.js 或 Python）。我們稱這個執行檔為 `sidecar`。
+
+執行檔是以任何程式語言撰寫的可執行檔案。常見的使用案例是使用 `pyinstaller` 封裝的 Python CLI 應用程式或 API 伺服器。
+
+若要封裝你選擇的執行檔，你可以在 `tauri.conf.json` 的 `bundle` 物件中加入 `externalBin` 屬性。
+`externalBin` 設定預期是一個字串清單，指向以絕對或相對路徑表示的執行檔。
+
+以下是一個 Tauri 設定片段，用來說明 sidecar 設定：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "bundle": {
+    "externalBin": [
+      "/absolute/path/to/sidecar",
+      "../relative/path/to/binary",
+      "binaries/my-sidecar"
+    ]
+  }
+}
+```
+
+:::note
+
+相對路徑是相對於位於 `src-tauri` 目錄中的 `tauri.conf.json` 檔案。
+因此 `binaries/my-sidecar` 代表 `<PROJECT ROOT>/src-tauri/binaries/my-sidecar`。
+
+:::
+
+若要讓外部執行檔能在每個支援的架構上運作，指定路徑上必須存在一個同名且帶有 `-$TARGET_TRIPLE` 後置詞的執行檔。
+例如，`"externalBin": ["binaries/my-sidecar"]` 在 Linux 上需要一個 `src-tauri/binaries/my-sidecar-x86_64-unknown-linux-gnu` 執行檔，或在搭載 Apple Silicon 的 Mac OS 上需要一個 `src-tauri/binaries/my-sidecar-aarch64-apple-darwin` 執行檔。
+
+你可以執行以下指令，找出你**目前**平台的 `-$TARGET_TRIPLE` 後置詞：
+
+```sh
+rustc --print host-tuple
+```
+
+這會直接輸出你主機的 target triple（例如 `x86_64-unknown-linux-gnu` 或 `aarch64-apple-darwin`）。
+
+:::note
+`--print host-tuple` 旗標是在 Rust 1.84.0 中加入的。如果你使用的是較舊的版本，你需要改為解析 `rustc -Vv` 的輸出：
+
+```sh
+# Unix (Linux/macOS)
+rustc -Vv | grep host | cut -f2 -d' '
+
+# Windows PowerShell
+rustc -Vv | Select-String "host:" | ForEach-Object {$_.Line.split(" ")[1]}
+```
+
+:::
+
+以下是一個 Node.js 指令碼，用來將 target triple 附加到執行檔上：
+
+```javascript
+import { execSync } from 'child_process';
+import fs from 'fs';
+
+const extension = process.platform === 'win32' ? '.exe' : '';
+
+const targetTriple = execSync('rustc --print host-tuple').toString().trim();
+if (!targetTriple) {
+  console.error('Failed to determine platform target triple');
+}
+fs.renameSync(
+  `src-tauri/binaries/sidecar${extension}`,
+  `src-tauri/binaries/sidecar-${targetTriple}${extension}`
+);
+```
+
+請注意，如果你編譯的架構與執行此指令碼的架構不同，此指令碼將無法運作，
+因此請僅將它作為你自己建置指令碼的起點。
+
+## 從 Rust 執行
+
+:::note
+請先依照 [shell 外掛指南](/zh-tw/plugin/shell/)正確設定並初始化外掛。
+如果外掛未初始化並設定好，範例將無法運作。
+:::
+
+在 Rust 端，匯入 `tauri_plugin_shell::ShellExt` trait，並在 AppHandle 上呼叫 `shell().sidecar()` 函式：
+
+```rust
+use tauri_plugin_shell::ShellExt;
+use tauri_plugin_shell::process::CommandEvent;
+use tauri::Emitter;
+# let app: tauri::AppHandle = todo!();
+
+let sidecar_command = app.shell().sidecar("my-sidecar").unwrap();
+let (mut rx, mut child) = sidecar_command
+  .spawn()
+  .expect("Failed to spawn sidecar");
+
+tauri::async_runtime::spawn(async move {
+  // read events such as stdout
+  while let Some(event) = rx.recv().await {
+    if let CommandEvent::Stdout(line_bytes) = event {
+      let line = String::from_utf8_lossy(&line_bytes);
+      app
+        .emit("message", Some(format!("'{}'", line)))
+        .expect("failed to emit event");
+      // write to stdin
+      child.write("message from Rust\n".as_bytes()).unwrap();
+    }
+  }
+});
+```
+
+:::note
+`sidecar()` 函式只預期檔名，而不是 `externalBin` 陣列中設定的完整路徑。
+
+假設有以下設定：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "bundle": {
+    "externalBin": ["binaries/app", "my-sidecar", "../scripts/sidecar"]
+  }
+}
+```
+
+執行 sidecar 的正確方式是呼叫 `app.shell().sidecar(name)`，其中 `name` 是 `"app"`、`"my-sidecar"` 或 `"sidecar"` 其中之一，
+而不是例如 `"binaries/app"`。
+
+:::
+
+你可以將這段程式碼放在 Tauri 指令中，以便輕鬆傳遞 AppHandle；或者你也可以將 AppHandle 的參照儲存在 builder 指令碼中，以便在應用程式的其他地方存取它。
+
+## 從 JavaScript 執行
+
+執行 sidecar 時，Tauri 要求你授予 sidecar 在子處理程序上執行 `execute` 或 `spawn` 方法的權限。若要授予此權限，請前往 `<PROJECT ROOT>/src-tauri/capabilities/default.json` 檔案，並將以下區段加入 permissions 陣列中。別忘了依照前面提到的相對路徑為你的 sidecar 命名。
+
+```json title="src-tauri/capabilities/default.json" ins={4-12}
+{
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "name": "binaries/app",
+          "sidecar": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+:::note
+
+使用 `shell:allow-execute` 識別碼，是因為 sidecar 的子處理程序將使用 `command.execute()` 方法啟動。若要使用 `command.spawn()` 執行它，你需要將識別碼變更為 `shell:allow-spawn`，或在陣列中加入另一個與上述結構相同的項目，但將識別碼設定為 `shell:allow-spawn`。
+
+:::
+
+在 JavaScript 程式碼中，從 `@tauri-apps/plugin-shell` 模組匯入 `Command` 類別，並使用 `sidecar` 靜態方法。
+
+```javascript
+import { Command } from '@tauri-apps/plugin-shell';
+const command = Command.sidecar('binaries/my-sidecar');
+const output = await command.execute();
+```
+
+:::note
+提供給 `Command.sidecar` 的字串必須與 `externalBin` 設定陣列中定義的其中一個字串相符。
+:::
+
+## 傳遞參數
+
+你可以像執行一般的 [Command][std::process::Command] 一樣，將參數傳遞給 Sidecar 指令。
+
+參數可以是**靜態**的（例如 `-o` 或 `serve`），也可以是**動態**的（例如 `<file_path>` 或 `localhost:<PORT>`）。值為 `true` 將允許將任何參數傳遞給指令。`false` 將停用所有參數。如果既未設定 `true` 也未設定 `false`，你會以呼叫它們的確切順序定義參數。靜態參數會按原樣定義，而動態參數可以使用正規表達式定義。
+
+首先，在 `src-tauri/capabilities/default.json` 中定義需要傳遞給 sidecar 指令的參數：
+
+```json title="src-tauri/capabilities/default.json" ins={8-24}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "args": [
+            "arg1",
+            "-a",
+            "--arg2",
+            {
+              "validator": "\\S+"
+            }
+          ],
+          "name": "binaries/my-sidecar",
+          "sidecar": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+:::note
+如果你正從 Tauri v1 遷移，Tauri v2 CLI 中的 `migrate` 指令應該會為你處理這件事。請閱讀[自動遷移](/zh-tw/start/migrate/from-tauri-1/#自動化遷移)以瞭解更多資訊。
+:::
+
+接著，若要呼叫 sidecar 指令，只需以陣列形式傳入**所有**參數即可。
+
+在 Rust 中：
+
+```rust
+use tauri_plugin_shell::ShellExt;
+#[tauri::command]
+async fn call_my_sidecar(app: tauri::AppHandle) {
+  let sidecar_command = app
+    .shell()
+    .sidecar("my-sidecar")
+    .unwrap()
+    .args(["arg1", "-a", "--arg2", "any-string-that-matches-the-validator"]);
+  let (mut _rx, mut _child) = sidecar_command.spawn().unwrap();
+}
+```
+
+在 JavaScript 中：
+
+```javascript
+import { Command } from '@tauri-apps/plugin-shell';
+// notice that the args array matches EXACTLY what is specified in `capabilities/default.json`.
+const command = Command.sidecar('binaries/my-sidecar', [
+  'arg1',
+  '-a',
+  '--arg2',
+  'any-string-that-matches-the-validator',
+]);
+const output = await command.execute();
+```
+
+[std::process::Command]: https://doc.rust-lang.org/std/process/struct.Command.html

@@ -1,0 +1,127 @@
+---
+title: 在 Neovim 中除錯
+i18nReady: true
+---
+
+有許多不同的外掛程式可以用來在 Neovim 中除錯 Rust 程式碼。本指南將說明如何設定 `nvim-dap` 與一些額外的外掛程式，以除錯 Tauri 應用程式。
+
+### 先決條件
+
+`nvim-dap` 擴充功能需要 `codelldb` 執行檔。請從 https://github.com/vadimcn/codelldb/releases 下載適合你系統的版本並解壓縮。稍後我們會在 `nvim-dap` 設定中指向它。
+
+### 設定 nvim-dap
+
+安裝 [`nvim-dap`](https://github.com/mfussenegger/nvim-dap) 與 [`nvim-dap-ui`](https://github.com/rcarriga/nvim-dap-ui) 外掛程式。請依照它們 GitHub 頁面上的說明，或直接使用你喜歡的外掛程式管理工具。
+請注意，`nvim-dap-ui` 需要 `nvim-nio` 外掛程式。
+
+接著，在你的 Neovim 設定中設定這個外掛程式：
+
+```lua title="init.lua"
+local dap = require("dap")
+
+dap.adapters.codelldb = {
+  type = 'server',
+  port = "${port}",
+  executable = {
+    -- Change this to your path!
+    command = '/opt/codelldb/adapter/codelldb',
+    args = {"--port", "${port}"},
+  }
+}
+
+dap.configurations.rust= {
+  {
+    name = "Launch file",
+    type = "codelldb",
+    request = "launch",
+    program = function()
+      return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/target/debug/', 'file')
+    end,
+    cwd = '${workspaceFolder}',
+    stopOnEntry = false
+  },
+}
+```
+
+這個設定會在你每次啟動除錯器時，要求你指出想要除錯的 Tauri 應用程式執行檔。
+
+你也可以選擇設定 `nvim-dap-ui` 外掛程式，讓它在每次除錯工作階段開始與結束時自動切換除錯器檢視畫面：
+
+```lua title="init.lua"
+local dapui = require("dapui")
+dapui.setup()
+
+dap.listeners.before.attach.dapui_config = function()
+  dapui.open()
+end
+dap.listeners.before.launch.dapui_config = function()
+  dapui.open()
+end
+dap.listeners.before.event_terminated.dapui_config = function()
+  dapui.close()
+end
+dap.listeners.before.event_exited.dapui_config = function()
+  dapui.close()
+end
+
+```
+
+最後，你可以變更中斷點在編輯器中的預設顯示方式：
+
+```lua title="init.lua"
+vim.fn.sign_define('DapBreakpoint',{ text ='🟥', texthl ='', linehl ='', numhl =''})
+vim.fn.sign_define('DapStopped',{ text ='▶️', texthl ='', linehl ='', numhl =''})
+```
+
+### 啟動開發伺服器
+
+由於我們不是使用 Tauri CLI 來啟動應用程式，開發伺服器不會自動啟動。若要從 Neovim 控制開發伺服器的狀態，你可以使用 [overseer](https://github.com/stevearc/overseer.nvim/tree/master) 外掛程式。
+
+控制背景執行工作的最佳方式，是使用 [VS Code 風格的工作](https://github.com/stevearc/overseer.nvim/blob/master/doc/guides.md#vs-code-tasks)設定。若要這樣做，請在專案目錄中建立 `.vscode/tasks.json` 檔案。
+
+以下提供使用 `trunk` 的專案工作設定範例。
+
+```json title=".vscode/tasks.json"
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "type": "process",
+      "label": "dev server",
+      "command": "trunk",
+      "args": ["serve"],
+      "isBackground": true,
+      "presentation": {
+        "revealProblems": "onProblem"
+      },
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^error:.*",
+          "file": 1,
+          "line": 2
+        },
+        "background": {
+          "activeOnStart": false,
+          "beginsPattern": ".*Rebuilding.*",
+          "endsPattern": ".*server listening at:.*"
+        }
+      }
+    }
+  ]
+}
+```
+
+### 按鍵綁定範例
+
+以下提供用於啟動與控制除錯工作階段的按鍵綁定範例。
+
+```lua title="init.lua"
+vim.keymap.set('n', '<F5>', function() dap.continue() end)
+vim.keymap.set('n', '<F6>', function() dap.disconnect({ terminateDebuggee = true }) end)
+vim.keymap.set('n', '<F10>', function() dap.step_over() end)
+vim.keymap.set('n', '<F11>', function() dap.step_into() end)
+vim.keymap.set('n', '<F12>', function() dap.step_out() end)
+vim.keymap.set('n', '<Leader>b', function() dap.toggle_breakpoint() end)
+vim.keymap.set('n', '<Leader>o', function() overseer.toggle() end)
+vim.keymap.set('n', '<Leader>R', function() overseer.run_template() end)
+```

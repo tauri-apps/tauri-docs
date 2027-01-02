@@ -1,0 +1,152 @@
+---
+title: 從 Tauri 2.0 Beta 版升級
+i18nReady: false
+sidebar:
+  order: 16
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+本指南將帶你把 Tauri 2.0 beta 版應用程式升級到 Tauri 2.0 候選發布版（release candidate）。
+
+## 自動化遷移
+
+Tauri v2 CLI 包含一個 `migrate` 指令，可以自動化處理大部分流程，協助你完成遷移：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest
+    npm run tauri migrate"
+  yarn="yarn upgrade @tauri-apps/cli@latest
+    yarn tauri migrate"
+  pnpm="pnpm update @tauri-apps/cli@latest
+    pnpm tauri migrate"
+  cargo='cargo install tauri-cli --version "^2.0.0" --locked
+    cargo tauri migrate'
+/>
+
+你可以在[命令列介面參考文件](/zh-tw/reference/cli/#migrate)中進一步了解 `migrate` 指令。
+
+## 破壞性變更
+
+從 beta 版到候選發布版之間，我們做了幾項破壞性變更。這些變更可以透過自動遷移（見上文）處理，也可以手動完成。
+
+### Tauri 核心外掛程式
+
+我們改變了在 capabilities 中指定 Tauri 內建外掛程式的方式 [PR #10390](https://github.com/tauri-apps/tauri/pull/10390)。
+
+若要從最新的 beta 版遷移，你需要在 capabilities 中為所有核心權限識別碼加上 `core:` 前綴，或改用 `core:default` 權限，並移除舊的核心外掛程式識別碼。
+
+```json
+...
+"permissions": [
+    "path:default",
+    "event:default",
+    "window:default",
+    "app:default",
+    "image:default",
+    "resources:default",
+    "menu:default",
+    "tray:default",
+]
+...
+```
+
+```json
+...
+"permissions": [
+    "core:path:default",
+    "core:event:default",
+    "core:window:default",
+    "core:app:default",
+    "core:image:default",
+    "core:resources:default",
+    "core:menu:default",
+    "core:tray:default",
+]
+...
+```
+
+我們也新增了一個特殊的 `core:default` 權限集，其中包含所有核心外掛程式的預設權限，因此你可以簡化 capabilities 設定中重複的權限宣告。
+
+```json
+...
+"permissions": [
+    "core:default"
+]
+...
+```
+
+### 內建開發伺服器
+
+我們變更了內建開發伺服器的網路公開方式 [PR #10437](https://github.com/tauri-apps/tauri/pull/10437) 和 [PR #10456](https://github.com/tauri-apps/tauri/pull/10456)。
+
+內建的行動裝置開發伺服器不再向整個網路公開，而是將流量從本機直接以通道（tunnel）方式傳送到裝置。
+
+目前，在 iOS 裝置上執行時（無論是直接執行還是透過 Xcode），這項改進不會自動生效。
+在這種情況下，我們預設會使用開發伺服器的公開網路位址，
+但有一個變通方法：開啟 Xcode，讓它自動在你的 macOS 電腦與連接的 iOS 裝置之間建立連線，
+然後執行 `tauri ios dev --force-ip-prompt`，選擇 iOS 裝置的 TUN 位址（以 **::2** 結尾）。
+
+如果打算在實體 iOS 裝置上執行，你的開發伺服器設定就需要配合這項變更進行調整。
+過去我們建議檢查 `TAURI_ENV_PLATFORM` 環境變數是否為 `android` 或 `ios`，
+但由於現在除非使用 iOS 裝置，否則都可以連線到 localhost，因此你應該改為檢查 `TAURI_DEV_HOST` 環境變數。
+以下是 Vite 設定遷移的範例：
+
+- 2.0.0-beta：
+
+```js
+import { defineConfig } from 'vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { internalIpV4Sync } from 'internal-ip';
+
+const mobile = !!/android|ios/.exec(process.env.TAURI_ENV_PLATFORM);
+
+export default defineConfig({
+  plugins: [svelte()],
+  clearScreen: false,
+  server: {
+    host: mobile ? '0.0.0.0' : false,
+    port: 1420,
+    strictPort: true,
+    hmr: mobile
+      ? {
+          protocol: 'ws',
+          host: internalIpV4Sync(),
+          port: 1421,
+        }
+      : undefined,
+  },
+});
+```
+
+- 2.0.0：
+
+```js
+import { defineConfig } from 'vite';
+import Unocss from 'unocss/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+
+const host = process.env.TAURI_DEV_HOST;
+
+export default defineConfig({
+  plugins: [svelte()],
+  clearScreen: false,
+  server: {
+    host: host || false,
+    port: 1420,
+    strictPort: true,
+    hmr: host
+      ? {
+          protocol: 'ws',
+          host: host,
+          port: 1430,
+        }
+      : undefined,
+  },
+});
+```
+
+:::note
+現在不再需要 `internal-ip` NPM 套件，你可以直接改用 TAURI_DEV_HOST 的值。
+:::

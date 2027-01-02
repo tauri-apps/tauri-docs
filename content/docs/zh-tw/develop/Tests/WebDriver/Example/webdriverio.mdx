@@ -1,0 +1,292 @@
+---
+title: WebdriverIO
+sidebar:
+  order: 31
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+:::note
+
+請先完成[前置需求說明]，才能跟著本指南操作。
+
+:::
+
+:::tip[使用 WebdriverIO Tauri 服務嗎？]
+
+本指南手動將 [WebdriverIO] 連接到 [`tauri-driver`]，讓你看清各部分如何組合。大多數專案
+應該改用 [`@wdio/tauri-service`]，它會自動完成這一切並支援 macOS——請參閱
+[WebDriver 總覽]。
+
+:::
+
+這個 WebDriver 測試範例會使用 [WebdriverIO] 及其測試套件。假設你已經
+安裝 Node.js，以及 `npm`、`yarn` 或 `pnpm`。
+
+完整範例請參閱：https://github.com/tauri-apps/webdriver-example/tree/main/v2/webdriver/webdriverio
+
+## 為測試建立目錄
+
+讓我們在專案中建立一個撰寫這些測試的空間。這個範例專案會使用巢狀目錄，因為
+稍後我們也會介紹其他框架，但通常你只需要使用其中一個。用 `mkdir e2e-tests` 建立
+我們要使用的目錄。本指南其餘部分假設你位於
+`e2e-tests` 目錄中。
+
+## 初始化 WebdriverIO 專案
+
+我們會使用既有的 `package.json` 來啟動這個測試套件，因為我們已經選好特定的
+[WebdriverIO] 設定選項，並想展示一個簡單可行的解決方案。本節底部有一份摺疊的
+從零開始設定指南。
+
+`package.json`:
+
+```json
+{
+  "name": "webdriverio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "wdio run wdio.conf.js"
+  },
+  "dependencies": {
+    "@wdio/cli": "^10.2.0",
+    "@wdio/local-runner": "^10.2.0",
+    "@wdio/mocha-framework": "^10.2.0",
+    "@wdio/spec-reporter": "^10.2.0"
+  }
+}
+```
+
+我們有一個指令碼，以 `test` 指令的形式將 [WebdriverIO] 設定作為測試套件執行。我們也有最初設定時
+由 `@wdio/cli` 指令加入的各種相依套件。簡而言之，這些相依套件用於
+最簡單的設定：使用本機 WebDriver 執行器、[Mocha] 作為測試框架，以及簡單的 Spec Reporter。
+
+<details>
+  <summary>如果你想查看如何從零開始設定專案，請點我</summary>
+
+CLI 是互動式的，你可以自行選擇要使用的工具。請注意，你的設定很可能會與
+本指南其餘部分有所不同，而這些差異需要你自行設定。
+
+讓我們將 [WebdriverIO] CLI 加入這個 npm 專案。
+
+<CommandTabs
+  npm="npm install @wdio/cli"
+  yarn="yarn add @wdio/cli"
+  pnpm="pnpm add @wdio/cli"
+/>
+
+接著若要執行互動式設定指令來建立 [WebdriverIO] 測試套件，你可以執行：
+
+<CommandTabs
+  npm="npx wdio config"
+  yarn="yarn wdio config"
+  pnpm="pnpm wdio config"
+/>
+
+</details>
+
+## 設定
+
+你可能注意到，我們 `package.json` 中的 `test` 指令碼提到了一個檔案 `wdio.conf.js`。那是 [WebdriverIO]
+設定檔，控制著我們測試套件的大部分面向。
+
+`wdio.conf.js`:
+
+```javascript
+import os from 'os';
+import path from 'path';
+import { spawn, spawnSync } from 'child_process';
+import { fileURLToPath } from 'url';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+
+// keep track of the `tauri-driver` child process
+let tauriDriver;
+let exit = false;
+
+export const config = {
+  host: '127.0.0.1',
+  port: 4444,
+  specs: ['./tests/specs/**/*.js'],
+  maxInstances: 1,
+  capabilities: [
+    {
+      maxInstances: 1,
+      'tauri:options': {
+        application: '../src-tauri/target/debug/tauri-app',
+      },
+    },
+  ],
+  reporters: ['spec'],
+  framework: 'mocha',
+  mochaOpts: {
+    ui: 'bdd',
+    timeout: 60000,
+  },
+
+  // ensure the rust project is built since we expect this binary to exist for the webdriver sessions
+  onPrepare: () => {
+    // Remove the extra `--` if you're not using npm!
+    spawnSync(
+      'npm',
+      ['run', 'tauri', 'build', '--', '--debug', '--no-bundle'],
+      {
+        cwd: path.resolve(__dirname, '..'),
+        stdio: 'inherit',
+        shell: true,
+      }
+    );
+  },
+
+  // ensure we are running `tauri-driver` before the session starts so that we can proxy the webdriver requests
+  beforeSession: () => {
+    tauriDriver = spawn(
+      path.resolve(os.homedir(), '.cargo', 'bin', 'tauri-driver'),
+      [],
+      { stdio: [null, process.stdout, process.stderr] }
+    );
+
+    tauriDriver.on('error', (error) => {
+      console.error('tauri-driver error:', error);
+      process.exit(1);
+    });
+    tauriDriver.on('exit', (code) => {
+      if (!exit) {
+        console.error('tauri-driver exited with code:', code);
+        process.exit(1);
+      }
+    });
+  },
+
+  // clean up the `tauri-driver` process we spawned at the start of the session
+  // note that afterSession might not run if the session fails to start, so we also run the cleanup on shutdown
+  afterSession: () => {
+    closeTauriDriver();
+  },
+};
+
+function closeTauriDriver() {
+  exit = true;
+  tauriDriver?.kill();
+}
+
+function onShutdown(fn) {
+  const cleanup = () => {
+    try {
+      fn();
+    } finally {
+      process.exit();
+    }
+  };
+
+  process.on('exit', cleanup);
+  process.on('SIGINT', cleanup);
+  process.on('SIGTERM', cleanup);
+  process.on('SIGHUP', cleanup);
+  process.on('SIGBREAK', cleanup);
+}
+
+// ensure tauri-driver is closed when our test process exits
+onShutdown(() => {
+  closeTauriDriver();
+});
+```
+
+如果你對 `config` 物件上的屬性感興趣，我們[建議閱讀文件][webdriver 文件]。
+對於非 WDIO 專屬的項目，都有註解說明我們為何在 `onPrepare`、`beforeSession`
+與 `afterSession` 中執行指令。我們的 specs 也設定為 `"./test/specs/**/*.js"`，所以讓我們現在建立一個 spec。
+
+## 測試規格
+
+spec 包含實際測試你的應用程式的程式碼。測試執行器會載入這些 specs，並在適當時機自動
+執行它們。讓我們現在在指定的目錄中建立我們的 spec。
+
+`test/specs/example.e2e.js`:
+
+```javascript
+// calculates the luma from a hex color `#abcdef`
+function luma(hex) {
+  if (hex.startsWith('#')) {
+    hex = hex.substring(1);
+  }
+
+  const rgb = parseInt(hex, 16);
+  const r = (rgb >> 16) & 0xff;
+  const g = (rgb >> 8) & 0xff;
+  const b = (rgb >> 0) & 0xff;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+describe('Hello Tauri', () => {
+  it('should be cordial', async () => {
+    const header = await $('body h1');
+    const text = await header.getText();
+    expect(text).toMatch('Tauri');
+  });
+
+  it('should be easy on the eyes', async () => {
+    const body = await $('body');
+    const backgroundColor = await body.getCSSProperty('background-color');
+    expect(luma(backgroundColor.parsed.hex)).toBeLessThan(100);
+  });
+});
+```
+
+最上方的 `luma` 函式只是我們其中一個測試的輔助函式，與實際測試
+應用程式無關。如果你熟悉其他測試框架，你可能會注意到它公開了類似的函式供
+使用，例如 `describe`、`it` 與 `expect`。其他 API，例如 `$` 及其公開的方法，
+都在 [WebdriverIO API 文件]中有說明。
+
+## 執行測試套件
+
+現在設定與 spec 都準備好了，讓我們執行它！
+
+<CommandTabs npm="npm test" yarn="yarn test" pnpm="pnpm test" />
+
+我們應該會看到以下輸出：
+
+```text
+➜  webdriverio git:(main) ✗ yarn test
+yarn run v1.22.11
+$ wdio run wdio.conf.js
+
+Execution of 1 workers started at 2021-08-17T08:06:10.279Z
+
+[0-0] RUNNING in undefined - /develop/tests/specs/example.e2e.js
+[0-0] PASSED in undefined - /develop/tests/specs/example.e2e.js
+
+ "spec" Reporter:
+------------------------------------------------------------------
+[wry 0.12.1 linux #0-0] Running: wry (v0.12.1) on linux
+[wry 0.12.1 linux #0-0] Session ID: 81e0107b-4d38-4eed-9b10-ee80ca47bb83
+[wry 0.12.1 linux #0-0]
+[wry 0.12.1 linux #0-0] » /develop/tests/specs/example.e2e.js
+[wry 0.12.1 linux #0-0] Hello Tauri
+[wry 0.12.1 linux #0-0]    ✓ should be cordial
+[wry 0.12.1 linux #0-0]    ✓ should be excited
+[wry 0.12.1 linux #0-0]    ✓ should be easy on the eyes
+[wry 0.12.1 linux #0-0]
+[wry 0.12.1 linux #0-0] 3 passing (244ms)
+
+
+Spec Files:	 1 passed, 1 total (100% completed) in 00:00:01
+
+Done in 1.98s.
+```
+
+我們看到 Spec Reporter 告訴我們，`test/specs/example.e2e.js` 檔案中的 3 個測試全都通過，並附上最終報告
+`Spec Files: 1 passed, 1 total (100% completed) in 00:00:01`。
+
+使用 [WebdriverIO] 測試套件，我們只用了幾行
+設定和一個執行指令，就輕鬆為 Tauri 應用程式啟用了端對端（e2e）測試！更棒的是，我們完全不需要修改應用程式。
+
+[前置需求說明]: /zh-tw/develop/tests/webdriver/manual-setup/
+[webdriver 總覽]: /zh-tw/develop/tests/webdriver/
+[webdriverio]: https://webdriver.io/
+[`tauri-driver`]: https://crates.io/crates/tauri-driver
+[`@wdio/tauri-service`]: https://webdriver.io/docs/desktop-testing/tauri
+[mocha]: https://mochajs.org/
+[webdriver 文件]: https://webdriver.io/docs/configurationfile
+[webdriverio api 文件]: https://webdriver.io/docs/api

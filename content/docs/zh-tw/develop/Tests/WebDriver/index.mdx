@@ -1,0 +1,102 @@
+---
+title: WebDriver
+description: WebDriver 測試
+sidebar:
+  order: 10
+  label: 總覽
+i18nReady: true
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+[WebDriver] 是用來與 web 文件互動的標準化介面，主要用途是自動化測試。在 Tauri 中
+建議透過 [WebdriverIO] 與 [`@wdio/tauri-service`] 使用它，支援 **Windows、Linux
+與 macOS**。它由 WebdriverIO 專案維護，透過 `browser.tauri.execute()` 提供 Tauri API 存取、
+指令（IPC）模擬、前後端日誌擷取，以及 multiremote 功能。
+
+預設情況下，此服務會在你的應用程式內執行**嵌入式 WebDriver 伺服器**，因此任何平台都不需要外部驅動程式
+——macOS 正是靠這種方式獲得支援。它也可以在 Windows 與 Linux 上透過 [`tauri-driver`] 驅動平台原生的 WebDriver，
+或在所有平台上使用 [CrabNebula] 的跨平台 `tauri-driver` 分支（macOS 需要付費 API 金鑰）。
+無論你選擇哪條路線，此服務都會偵測你的應用程式執行檔；若走 `tauri-driver`
+路線，它還會在 Windows 上替你保持 Edge WebDriver 版本同步。
+
+建立專案最快的方法是使用 WebdriverIO starter：
+
+```shell
+npm create wdio@latest ./
+```
+
+選擇 **Desktop Testing**，並在框架提示中選擇 **Tauri**。最小設定如下所示：
+
+```typescript
+export const config: WebdriverIO.Config = {
+  capabilities: [{ browserName: 'tauri' }],
+  services: [
+    [
+      'tauri',
+      {
+        appBinaryPath: './src-tauri/target/release/my-tauri-app',
+        driverProvider: 'embedded',
+      },
+    ],
+  ],
+};
+```
+
+這套設定會用到兩個小型 Tauri 外掛，是否需要取決於你的需求，兩者都是選用的：
+
+- **`tauri-plugin-wdio-webdriver`** 執行嵌入式 WebDriver 伺服器。它是 `embedded` provider（預設值）
+  所必需的——服務透過它驅動你的應用程式，不需要外部驅動程式，macOS 也是靠它獲得支援。如果你想改用
+  `external` 或 `crabnebula` provider，可以略過它。
+- **`tauri-plugin-wdio`** 啟用後端存取，包括：`browser.tauri.execute()`、指令（IPC）模擬與日誌
+  擷取。
+
+完整步驟請參閱[外掛設定]；如果你使用該 provider，請參閱 [CrabNebula 設定指南]。
+
+若要進行快速、只測試 renderer 的測試，還有一個**瀏覽器模式**，它會在一般 Chrome 中對著
+Vite dev server 執行你的 Tauri 前端——不需要 Tauri 執行檔、驅動程式或外掛。它會攔截 `invoke()` 呼叫，
+讓你可以用相同的 WDIO API 模擬指令並驗證其引數。請參閱[瀏覽器模式指南]。
+
+<LinkCard
+  title="WebdriverIO Tauri 文件"
+  description="@wdio/tauri-service 的完整設定、組態與 API 參考"
+  href="https://webdriver.io/docs/desktop-testing/tauri"
+/>
+
+## 範例應用程式
+
+使用此服務的完整可執行範例位於
+[WebdriverIO desktop-mobile 儲存庫][範例 fixtures]。
+
+## 持續整合（CI）
+
+WebDriver CI 指南說明如何在 GitHub Actions 下執行這些測試，以及其背後的概念。
+
+<LinkCard
+  title="持續整合（CI）"
+  href="/zh-tw/develop/tests/webdriver/ci/"
+/>
+
+## 直接驅動 `tauri-driver`
+
+如果你不使用 Node.js、偏好 [Selenium]，或正在將 WebDriver 整合到自訂測試架構中，你可以直接驅動
+[`tauri-driver`]，而不使用此服務。直接驅動時，桌面平台只支援 Windows 與 Linux，
+因為 macOS 沒有可用的 WKWebView 驅動工具（macOS 請使用此服務的嵌入式 WebDriver 伺服器）。
+
+<LinkCard
+  title="手動設定 WebDriver"
+  description="自行安裝並驅動 tauri-driver（僅限 Windows 與 Linux）"
+  href="/zh-tw/develop/tests/webdriver/manual-setup/"
+/>
+
+[webdriver]: https://www.w3.org/TR/webdriver/
+[webdriverio]: https://webdriver.io/
+[`@wdio/tauri-service`]: https://webdriver.io/docs/desktop-testing/tauri
+[外掛設定]: https://webdriver.io/docs/desktop-testing/tauri/plugin-setup
+[crabnebula]: https://crabnebula.dev
+[crabnebula 設定指南]: https://webdriver.io/docs/desktop-testing/tauri/crabnebula-setup
+[瀏覽器模式指南]: https://github.com/webdriverio/desktop-mobile/blob/main/packages/tauri-service/docs/browser-mode.md
+[範例 fixtures]: https://github.com/webdriverio/desktop-mobile/tree/main/fixtures/e2e-apps/tauri
+[selenium]: /zh-tw/develop/tests/webdriver/example/selenium/
+[`tauri-driver`]: https://crates.io/crates/tauri-driver
+[tauri-driver]: https://crates.io/crates/tauri-driver

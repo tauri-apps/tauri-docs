@@ -1,0 +1,176 @@
+---
+title: Tauri 1.1.0 發布公告
+date: 2022-09-15
+authors: [lucasfernog]
+excerpt: 經過 113 個 pull request 與近兩個月的努力，Tauri 團隊很高興宣布 1.1.0 版本發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+![Tauri 1.1 Launch Hero Image](./tauri_1_1_images/header.png)
+
+經過 113 個 pull request 與近兩個月的努力，Tauri 團隊很高興宣布 [1.1.0 版本發布](https://github.com/tauri-apps/tauri/releases/tag/tauri-v1.1.0)。這些變更已在內部稽核，未發現任何安全性問題。
+
+你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn upgrade @tauri-apps/cli @tauri-apps/api --latest"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+  cargo="cargo update"
+/>
+
+## 1.1.0 的新功能
+
+### 安全性修補程式
+
+此版本包含針對 [@martin-ocasek](https://github.com/martin-ocasek) 回報的安全性弱點的修補程式。當找到符號連結（symlink）時，`readDir` 函式能夠傳回已設定範圍之外的項目。此修補程式也已提供於 Tauri [1.0.6](https://github.com/tauri-apps/tauri/releases/tag/tauri-v1.0.6)。詳情請參閱 [GitHub 上的 issue](https://github.com/tauri-apps/tauri/issues/4882)。
+
+### 圖示產生
+
+我們一直建議使用 [tauricon](https://github.com/tauri-apps/tauricon) 專案，以單一來源 PNG 為你的 Tauri 應用程式產生圖示。已有人回報數個問題，我們決定「用 Rust 重寫它（Rewrite It In Rust）」以提升其穩定性。這讓我們能夠將此功能移至主要的 Tauri CLI，因此現在你可以使用 [`tauri icon`](https://tauri.app/zh-tw/v1/api/cli#icon) 指令。
+
+### Tauri CLI 支援 `cargo-binstall`
+
+Tauri CLI 現在可以使用 [cargo-binstall](https://github.com/cargo-bins/cargo-binstall) 安裝，這是一種下載並安裝預先建置之 Rust 二進位檔案的機制。這些二進位檔案已提供給主要的目標平台，可以使用以下方式安裝：
+
+```
+$ cargo install cargo-binstall
+$ cargo binstall tauri-cli
+$ cargo tauri dev # run any Tauri command!
+```
+
+### 在執行階段建立系統匣
+
+系統匣 API（先前僅可在 `tauri::Builder::system_tray` 中使用）現在可以在執行階段透過 [`tauri::SystemTray`](https://docs.rs/tauri/1.1.0/tauri/struct.SystemTray.html) 使用，讓你能夠控制其生命週期，甚至建立多個系統匣。
+
+以下是一個如何使用它的快速範例：
+
+```rust
+use tauri::{Builder, CustomMenuItem, SystemTray, SystemTrayEvent, SystemTrayMenu};
+Builder::default()
+    .setup(|app| {
+        let handle = app.handle();
+        SystemTray::new()
+            .with_id("main")
+            .with_menu(
+                SystemTrayMenu::new().add_item(CustomMenuItem::new("quit", "Quit"))
+            )
+            .on_event(move |event| {
+                let tray_handle = handle.tray_handle_by_id("main").unwrap();
+                if let SystemTrayEvent::MenuItemClick { id, .. } = event {
+                    if id == "quit" {
+                        tray_handle.destroy().unwrap();
+                    }
+                }
+            })
+            .build(&handle)
+            .expect("unable to create tray");
+    });
+```
+
+### TOML 設定支援
+
+在 1.0 版本中，Tauri 預設支援 `JSON` 設定格式，當啟用 `config-json5` Cargo feature 時則支援 `JSON5`，這表示以下設定都是有效的：
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "devPath": "http://localhost:8000",
+    "distDir": "../dist"
+  }
+}
+```
+
+```json5
+{
+  build: {
+    // devServer URL (comments are allowed!)
+    devPath: 'http://localhost:8000',
+    distDir: '../dist',
+  },
+}
+```
+
+1.1.0 版本在 `config-toml` Cargo feature 之後包含了 TOML 支援。現在你可以在 `Tauri.toml` 檔案中定義你的 Tauri 設定：
+
+```toml title=Tauri.toml
+[build]
+dev-path = "http://localhost:8000"
+dist-dir = "../dist"
+```
+
+### 相依套件更新
+
+此版本包含一些相依套件更新，如果你使用這些 crate 實作平台專屬功能，就必須在你的應用程式中處理這些更新。最重要的更新如下：
+
+- `windows` 更新至 0.39.0
+- `webview2-com` 更新至 0.19.1
+- `raw-window-handle` 更新至 0.5.0
+
+請確保你也將 `window-vibrancy` 與 `window-shadows` 等外掛更新至最新版本。
+
+## 1.1.0 的貢獻者
+
+Tauri 團隊感謝以下貢獻者對 1.1.0 版本的貢獻：
+
+- [Berrysoft](https://github.com/Berrysoft)
+- [keraf](https://github.com/keraf)
+- [jsoref](https://github.com/jsoref)
+- [A-kirami](https://github.com/A-kirami)
+- [olivierlemasle](https://github.com/olivierlemasle)
+- [mateo-gallardo](https://github.com/mateo-gallardo)
+- [rockerBOO](https://github.com/rockerBOO)
+- [Flecart](https://github.com/Flecart)
+- [brian14708](https://github.com/brian14708)
+- [koriwi](https://github.com/koriwi)
+- [paul-soporan](https://github.com/paul-soporan)
+- [shniubobo](https://github.com/shniubobo)
+- [horochx](https://github.com/horochx)
+- [RubenKelevra](https://github.com/RubenKelevra)
+- [LIMPIX31](https://github.com/LIMPIX31)
+- [AxlLind](https://github.com/AxlLind)
+
+# 其他變更
+
+此版本有許多較小的變更與錯誤修正。你可以在以下章節中看到發布說明的摘要。完整的變更記錄可以在[發布頁面](https://tauri.app/zh-tw/releases)找到。
+
+## 新增功能
+
+- `tauri icon` 指令
+- `fs` 模組中的 `exists` API
+- 使用 `tauri dev --no-watch` 停用開發監視器（dev watcher）的選項
+- 自動使用任何 `.taurignore` 檔案作為開發監視器與應用程式路徑尋找工具的忽略規則
+- 為 Tauri CLI 新增 cargo-binstall 支援
+- TOML 設定格式（Tauri.toml）
+- Linux 上的主題 API
+- 在執行階段建立系統匣
+- `beforeBundleCommand` 設定
+- `beforeDevCommand` 與 `beforeBuildCommand` 現在有一個選項可以設定目前的工作目錄
+- 用於設定 stdout/stderr 編碼的 `api::Command::encoding` 方法
+- 新增 `native-tls-vendored` 與 `reqwest-native-tls-vendored` Cargo feature，以在 Linux 上編譯並靜態連結至隨附（vendored）的 OpenSSL 複本
+- 為 `App` 與 `AppHandle` 實作 `raw_window_handle::HasRawDisplayHandle`
+
+## 修正
+
+- CLI 解析器忽略內部子指令。
+- 更新程式（updater）破壞 Finder 中的應用程式圖示。
+- 使用 `CodegenContext` API 時修正 codegen 輸出的根目錄。
+
+## 安全性
+
+- 修正 `fs.readDir` 遞迴選項會讀取不被範圍允許的符號連結目錄的問題
+
+## 改進
+
+- 根據已設定的公開金鑰驗證更新程式的簽章
+- 如果 sidecar 被設定為與應用程式相同的檔案名稱，則傳回錯誤。
+- 將建立的視窗保存在 RefCell 中而非 Mutex 中，以避免死結
+- 在 `tauri init` 中提示輸入 `beforeDevCommand` 與 `beforeBuildCommand`。
+- 使用 `cargo metadata` 偵測工作區根目錄與目標目錄。
+- 允許設定 `before_dev_command`，以強制 CLI 等待指令完成後再繼續。
+- 避免在每次建置時重新下載 AppImage 建置工具。
+- 在 `api::process::restart` 中保留命令列引數
+- 透過 manifest 相依性 `Microsoft.Windows.Common-Controls v6.0.0.0` 增強 Windows 上的對話方塊樣式。
+- 如果資產或圖示變更，則重新執行 codegen
+- 僅在內容變更時重寫暫存圖示檔案，避免不必要的重新建置。

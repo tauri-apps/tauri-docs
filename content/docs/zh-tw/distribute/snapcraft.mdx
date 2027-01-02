@@ -1,0 +1,178 @@
+---
+title: Snapcraft
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+## 先決條件
+
+import { Tabs, TabItem, Card } from '@astrojs/starlight/components';
+
+**1. 安裝 `snap`**
+
+{/* prettier-ignore */}
+<Tabs syncKey="distro">
+  <TabItem label="Debian">
+    ```shell
+    sudo apt install snapd
+    ```
+  </TabItem>
+  <TabItem label="Arch">
+    ```shell
+    sudo pacman -S --needed git base-devel
+    git clone https://aur.archlinux.org/snapd.git
+    cd snapd
+    makepkg -si
+    sudo systemctl enable --now snapd.socket
+    sudo systemctl start snapd.socket
+    sudo systemctl enable --now snapd.apparmor.service
+    ```
+  </TabItem>
+  <TabItem label="Fedora">
+    ```shell
+    sudo dnf install snapd
+    # Enable classic snap support
+    sudo ln -s /var/lib/snapd/snap /snap
+    ```
+
+    之後重新啟動你的系統。
+
+  </TabItem>
+</Tabs>
+
+**2. 安裝 base snap**
+
+```shell
+sudo snap install core22
+```
+
+**3. 安裝 `snapcraft`**
+
+```shell
+sudo snap install snapcraft --classic
+```
+
+## 設定
+
+1. 建立 UbuntuOne 帳戶。
+2. 前往 [Snapcraft](https://snapcraft.io) 網站並註冊應用程式名稱。
+3. 在你的專案根目錄建立 snapcraft.yaml 檔案。
+4. 調整 snapcraft.yaml 檔案中的名稱。
+
+```yaml
+name: appname
+base: core22
+version: '0.1.0'
+summary: Your summary # 79 char long summary
+description: |
+  Your description
+
+grade: stable
+confinement: strict
+
+layout:
+  /usr/lib/$SNAPCRAFT_ARCH_TRIPLET/webkit2gtk-4.1:
+    bind: $SNAP/usr/lib/$SNAPCRAFT_ARCH_TRIPLET/webkit2gtk-4.1
+
+apps:
+  appname:
+    command: usr/bin/appname
+    desktop: usr/share/applications/appname.desktop
+    extensions: [gnome]
+    #plugs:
+    #  - network
+    # Add whatever plugs you need here, see https://snapcraft.io/docs/snapcraft-interfaces for more info.
+    # The gnome extension already includes [ desktop, desktop-legacy, gsettings, opengl, wayland, x11, mount-observe, calendar-service ]
+    #  - single-instance-plug # add this if you're using the single-instance plugin
+    #slots:
+    # Add the slots you need to expose to other snaps
+    #  - single-instance-plug # add this if you're using the single-instance plugin
+
+# Add these lines only if you're using the single-instance plugin
+# Check https://v2.tauri.app/plugin/single-instance/ for details
+#slots:
+#  single-instance:
+#    interface: dbus
+#    bus: session
+#    name: org.net_mydomain_MyApp.SingleInstance # Remember to change net_mydomain_MyApp to your app ID with "_" instead of "." and "-"
+#
+#plugs:
+#  single-instance-plug:
+#    interface: dbus
+#    bus: session
+#    name: org.net_mydomain_MyApp.SingleInstance # Remember to change net_mydomain_MyApp to your app ID with "_" instead of "." and "-"
+
+package-repositories:
+  - type: apt
+    components: [main]
+    suites: [noble]
+    key-id: 78E1918602959B9C59103100F1831DDAFC42E99D
+    url: http://ppa.launchpad.net/snappy-dev/snapcraft-daily/ubuntu
+
+parts:
+  build-app:
+    plugin: dump
+    build-snaps:
+      - node/20/stable
+      - rustup/latest/stable
+    build-packages:
+      - libwebkit2gtk-4.1-dev
+      - build-essential
+      - curl
+      - wget
+      - file
+      - libxdo-dev
+      - libssl-dev
+      - libayatana-appindicator3-dev
+      - librsvg2-dev
+      - dpkg
+    stage-packages:
+      - libwebkit2gtk-4.1-0
+      - libayatana-appindicator3-1
+    source: .
+    override-build: |
+      set -eu
+      npm install
+      npm run tauri build -- --bundles deb
+      dpkg -x src-tauri/target/release/bundle/deb/*.deb $SNAPCRAFT_PART_INSTALL/
+      sed -i -e "s|Icon=appname|Icon=/usr/share/icons/hicolor/32x32/apps/appname.png|g" $SNAPCRAFT_PART_INSTALL/usr/share/applications/appname.desktop
+```
+
+### 說明
+
+- `name` 變數定義你的應用程式名稱，必須設定為你先前註冊的名稱。
+- `base` 變數定義你使用的 core。
+- `version` 變數定義版本，應隨著原始碼儲存庫的每次變更而更新。
+- `apps` 區段讓你能公開 desktop 與二進位檔案，讓使用者能執行你的應用程式。
+- `package-repositories` 區段讓你能加入套件儲存庫，以協助滿足你的相依套件。
+- `build-packages`/`build-snaps` 定義你的 snap 的建置相依套件。
+- `stage-packages`/`stage-snaps` 定義你的 snap 的執行階段相依套件。
+- `override-build` 區段會在拉取原始碼後執行一系列指令。
+
+## 建置
+
+```sh
+sudo snapcraft
+```
+
+## 測試
+
+{/* TODO: This seems to be wrong */}
+
+```shell
+snap run your-app
+```
+
+## 手動發布
+
+```shell
+snapcraft login # Login with your UbuntuOne credentials
+snapcraft upload --release=stable mysnap_latest_amd64.snap
+```
+
+## 自動建置
+
+1. 在你的應用程式開發者頁面點選 `builds` 分頁。
+2. 點選 `login with github`。
+3. 輸入你的儲存庫詳細資訊。

@@ -1,0 +1,327 @@
+---
+title: 對話框
+description: 用於開啟和儲存檔案的原生系統對話框，以及訊息對話框。
+i18nReady: true
+tableOfContents:
+  maxHeadingLevel: 4
+plugin: dialog
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+用於開啟和儲存檔案的原生系統對話框，以及訊息對話框。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝對話框外掛即可開始。
+
+<Tabs>
+    <TabItem label="自動">
+
+        使用你專案的套件管理器來新增相依性：
+
+        <CommandTabs npm="npm run tauri add dialog"
+                    yarn="yarn run tauri add dialog"
+                    pnpm="pnpm tauri add dialog"
+                    deno="deno task tauri add dialog"
+                    bun="bun tauri add dialog"
+                    cargo="cargo tauri add dialog" />
+
+    </TabItem>
+    <TabItem label="手動">
+        <Steps>
+
+            1. 在 `src-tauri` 資料夾中執行以下命令，將外掛新增到專案在 `Cargo.toml` 中的相依性：
+
+                ```sh frame=none
+                cargo add tauri-plugin-dialog
+                ```
+
+            2.  修改 `lib.rs` 以初始化外掛：
+
+                ```rust title="src-tauri/src/lib.rs" ins={4}
+                #[cfg_attr(mobile, tauri::mobile_entry_point)]
+                pub fn run() {
+                    tauri::Builder::default()
+                        .plugin(tauri_plugin_dialog::init())
+                        .run(tauri::generate_context!())
+                        .expect("error while running tauri application");
+                }
+                ```
+
+            3.  如果你想在 JavaScript 中建立對話框，也請安裝 npm 套件：
+
+                <CommandTabs
+                    npm="npm install @tauri-apps/plugin-dialog"
+                    yarn="yarn add @tauri-apps/plugin-dialog"
+                    pnpm="pnpm add @tauri-apps/plugin-dialog"
+                    deno="deno add npm:@tauri-apps/plugin-dialog"
+                    bun="bun add @tauri-apps/plugin-dialog"
+                />
+
+        </Steps>
+    </TabItem>
+
+</Tabs>
+
+## 使用方式
+
+對話框外掛同時提供 JavaScript 和 Rust 版本。以下是使用方式：
+
+在 JavaScript 中：
+
+- [建立 Yes/No 對話框](#建立-yesno-對話框)
+- [建立 Ok/Cancel 對話框](#建立-okcancel-對話框)
+- [建立訊息對話框](#建立訊息對話框)
+- [開啟檔案選擇對話框](#開啟檔案選擇對話框)
+- [儲存至檔案對話框](#儲存至檔案對話框)
+
+在 Rust 中：
+
+- [建構詢問對話框](#建構詢問對話框)
+- [建構訊息對話框](#建構訊息對話框)
+- [建構檔案選擇對話框](#建構檔案選擇對話框)
+
+:::note
+檔案對話框 API 會在 Linux、Windows 和 macOS 上傳回檔案系統路徑。
+
+在 iOS 上，會傳回 `file://<path>` URI。
+
+在 Android 上，會傳回 [content URI]。
+
+[檔案系統外掛]可直接處理任何路徑格式。
+:::
+
+### JavaScript
+
+請參閱 JavaScript API 參考中的所有[對話框選項](/zh-tw/reference/javascript/dialog/)。
+
+#### 建立 Yes/No 對話框
+
+顯示帶有 `Yes` 和 `No` 按鈕的問題對話框。
+
+```javascript
+import { ask } from '@tauri-apps/plugin-dialog';
+// when using `"withGlobalTauri": true`, you may use
+// const { ask } = window.__TAURI__.dialog;
+
+// Create a Yes/No dialog
+const answer = await ask('This action cannot be reverted. Are you sure?', {
+  title: 'Tauri',
+  kind: 'warning',
+});
+
+console.log(answer);
+// Prints boolean to the console
+```
+
+#### 建立 Ok/Cancel 對話框
+
+顯示帶有 `Ok` 和 `Cancel` 按鈕的問題對話框。
+
+```javascript
+import { confirm } from '@tauri-apps/plugin-dialog';
+// when using `"withGlobalTauri": true`, you may use
+// const { confirm } = window.__TAURI__.dialog;
+
+// Creates a confirmation Ok/Cancel dialog
+const confirmation = await confirm(
+  'This action cannot be reverted. Are you sure?',
+  { title: 'Tauri', kind: 'warning' }
+);
+
+console.log(confirmation);
+// Prints boolean to the console
+```
+
+#### 建立訊息對話框
+
+顯示帶有 `Ok` 按鈕的訊息對話框。請注意，如果使用者關閉對話框，它會傳回 `false`。
+
+```javascript
+import { message } from '@tauri-apps/plugin-dialog';
+// when using `"withGlobalTauri": true`, you may use
+// const { message } = window.__TAURI__.dialog;
+
+// Shows message
+await message('File not found', { title: 'Tauri', kind: 'error' });
+```
+
+#### 開啟檔案選擇對話框
+
+開啟檔案／目錄選擇對話框。
+
+`multiple` 選項控制對話框是否允許多重選擇，而 `directory` 則控制是否為目錄選擇。
+
+```javascript
+import { open } from '@tauri-apps/plugin-dialog';
+// when using `"withGlobalTauri": true`, you may use
+// const { open } = window.__TAURI__.dialog;
+
+// Open a dialog
+const file = await open({
+  multiple: false,
+  directory: false,
+});
+console.log(file);
+// Prints file path or URI
+```
+
+#### 儲存至檔案對話框
+
+開啟檔案／目錄儲存對話框。
+
+```javascript
+import { save } from '@tauri-apps/plugin-dialog';
+// when using `"withGlobalTauri": true`, you may use
+// const { save } = window.__TAURI__.dialog;
+
+// Prompt to save a 'My Filter' with extension .png or .jpeg
+const path = await save({
+  filters: [
+    {
+      name: 'My Filter',
+      extensions: ['png', 'jpeg'],
+    },
+  ],
+});
+console.log(path);
+// Prints the chosen path
+```
+
+---
+
+### Rust
+
+請參閱 [Rust API 參考](https://docs.rs/tauri-plugin-dialog/)以查看所有可用選項。
+
+#### 建構詢問對話框
+
+顯示帶有 `Absolutely` 和 `Totally` 按鈕的問題對話框。
+
+```rust
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+# let app: tauri::AppHandle = todo!();
+
+let answer = app.dialog()
+        .message("Tauri is Awesome")
+        .title("Tauri is Awesome")
+        .buttons(MessageDialogButtons::OkCancelCustom("Absolutely".to_string(), "Totally".to_string()))
+        .blocking_show();
+```
+
+如果你需要非封鎖操作，可以改用 `show()`：
+
+```rust
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+# let app: tauri::AppHandle = todo!();
+
+app.dialog()
+    .message("Tauri is Awesome")
+    .title("Tauri is Awesome")
+    .buttons(MessageDialogButtons::OkCancelCustom("Absolutely".to_string(), "Totally".to_string()))
+    .show(|result| match result {
+        true => { /* do something */ }
+        false => { /* do something */ }
+    });
+```
+
+#### 建構訊息對話框
+
+顯示帶有 `Ok` 按鈕的訊息對話框。請注意，如果使用者關閉對話框，它會傳回 `false`。
+
+```rust
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+# let app: tauri::AppHandle = todo!();
+
+let ans = app.dialog()
+    .message("File not found")
+    .kind(MessageDialogKind::Error)
+    .title("Warning")
+    .blocking_show();
+```
+
+如果你需要非封鎖操作，可以改用 `show()`：
+
+```rust
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+# let app: tauri::AppHandle = todo!();
+
+app.dialog()
+    .message("Tauri is Awesome")
+    .kind(MessageDialogKind::Info)
+    .title("Information")
+    .buttons(MessageDialogButtons::OkCustom("Absolutely".to_string()))
+    .show(|result| match result {
+        true => { /* do something */ }
+        false => { /* do something */ }
+    });
+```
+
+#### 建構檔案選擇對話框
+
+#### 挑選檔案
+
+```rust
+use tauri_plugin_dialog::DialogExt;
+# let app: tauri::AppHandle = todo!();
+
+let file_path = app.dialog().file().blocking_pick_file();
+// return a file_path `Option`, or `None` if the user closes the dialog
+```
+
+如果你需要非封鎖操作，可以改用 `pick_file()`：
+
+```rust
+use tauri_plugin_dialog::DialogExt;
+# let app: tauri::AppHandle = todo!();
+
+app.dialog().file().pick_file(|file_path| {
+    // return a file_path `Option`, or `None` if the user closes the dialog
+    })
+```
+
+#### 儲存檔案
+
+```rust
+use tauri_plugin_dialog::DialogExt;
+# let app: tauri::AppHandle = todo!();
+
+let file_path = app
+    .dialog()
+    .file()
+    .add_filter("My Filter", &["png", "jpeg"])
+    .blocking_save_file();
+    // do something with the optional file path here
+    // the file path is `None` if the user closed the dialog
+```
+
+或者，也可以這樣：
+
+```rust
+use tauri_plugin_dialog::DialogExt;
+# let app: tauri::AppHandle = todo!();
+
+app.dialog()
+    .file()
+    .add_filter("My Filter", &["png", "jpeg"])
+    .pick_file(|file_path| {
+        // return a file_path `Option`, or `None` if the user closes the dialog
+    });
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />
+
+[content URI]: https://developer.android.com/guide/topics/providers/content-provider-basics
+[檔案系統外掛]: /zh-tw/plugin/file-system/

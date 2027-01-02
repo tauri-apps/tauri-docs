@@ -1,0 +1,181 @@
+---
+title: Tauri 架構
+sidebar:
+  order: 0
+i18nReady: true
+---
+
+## 簡介
+
+Tauri 是一套多語言、通用且高度可組合的工具組，讓工程師能打造各式各樣的應用程式。它用於開發桌面電腦應用程式，結合 Rust 工具與在 Webview 中呈現的 HTML。以 Tauri 打造的應用程式可以隨附任意數量的選用 JS API 與 Rust API，讓 webview 能透過訊息傳遞控制系統。開發者可以用自己的功能擴充預設 API，並輕鬆橋接 Webview 與以 Rust 為基礎的後端。
+
+Tauri 應用程式可以有[系統匣型介面](/zh-tw/learn/system-tray/)。它們可以[更新](/zh-tw/plugin/updater/)，並如預期般由使用者的作業系統管理。它們非常小巧，因為它們使用作業系統的 webview。它們不隨附執行階段，因為最終的二進位檔是由 Rust 編譯而成。這使得[逆向工程 Tauri 應用程式並非易事](/zh-tw/security/)。
+
+### Tauri 不是什麼
+
+Tauri 不是輕量級的核心（kernel）封裝。相反地，它直接使用 [WRY](#wry) 與 [TAO](#tao) 來處理向作業系統發出系統呼叫的繁重工作。
+
+Tauri 不是虛擬機器或虛擬化環境。相反地，它是一套應用程式工具組，讓你能打造 Webview 作業系統應用程式。
+
+## 核心生態系
+
+<figure>
+
+```d2 sketch pad=50
+direction: up
+
+Core: {
+  shape: rectangle
+  "tauri": {
+    "tauri-runtime"
+    "tauri-macros"
+    "tauri-utils"
+  }
+
+  "tauri-build"
+  "tauri-codegen"
+  "tauri-runtime-wry"
+}
+
+Upstream: {
+  shape: rectangle
+  direction: right
+  WRY
+  TAO
+}
+
+Core."tauri"."tauri-runtime" -> Core."tauri-runtime-wry"{style.animated: true}
+
+Upstream.WRY -> Upstream.TAO{style.animated: true}
+Core."tauri-runtime-wry" -> Upstream.Wry {style.animated: true}
+```
+
+<figcaption>Tauri 架構的簡化圖示。</figcaption>
+</figure>
+
+### tauri
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri)
+
+這是將一切整合在一起的主要 crate。它將執行階段、巨集、工具程式與 API 匯集為一個最終產品。它在編譯時期讀取 [`tauri.conf.json`](/zh-tw/reference/config/) 檔案，以引入功能並實際設定應用程式（甚至包括專案資料夾中的 `Cargo.toml` 檔案）。它在執行階段處理指令碼注入（用於 polyfill／原型修訂），承載用於系統互動的 API，甚至管理更新處理程序。
+
+### tauri-runtime
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-runtime)
+
+Tauri 本身與較低階 webview 程式庫之間的膠合層。
+
+### tauri-macros
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-macros)
+
+透過運用 [`tauri-codegen`](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-codegen) crate，建立用於 context、handler 與指令的巨集。
+
+### tauri-utils
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-utils)
+
+在許多地方重複使用的共用程式碼，提供有用的工具程式，例如解析設定檔案、偵測平台三元組（platform triple）、注入 CSP，以及管理資產。
+
+### tauri-build
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-build)
+
+在建置時期套用巨集，以配置 `cargo` 所需的一些特殊功能。
+
+### tauri-codegen
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-codegen)
+
+嵌入、雜湊與壓縮資產，包括應用程式與系統匣的圖示。在編譯時期解析 [`tauri.conf.json`](/zh-tw/reference/config/) 並產生 Config 結構。
+
+### tauri-runtime-wry
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-runtime-wry)
+
+這個 crate 專為 WRY 開啟直接的系統層級互動，例如列印、螢幕偵測，以及其他與視窗相關的工作。
+
+## Tauri 工具
+
+### API（JavaScript / TypeScript）
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/packages/api)
+
+一套 TypeScript 程式庫，為你建立 `cjs` 與 `esm` JavaScript 端點，讓你匯入前端框架，使 Webview 能呼叫後端活動並監聽它。也以純 TypeScript 形式隨附，因為對某些框架而言這更為理想。它使用 webview 向其主機傳遞訊息的機制。
+
+### Bundler（Rust / Shell）
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-bundler)
+
+一套程式庫，能為它偵測到或被告知的平台建置 Tauri 應用程式。目前支援 macOS、Windows 與 Linux——但在不久的將來也將支援行動平台。可以在 Tauri 專案之外使用。
+
+### cli.rs（Rust）
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/crates/tauri-cli)
+
+這個 Rust 執行檔提供 CLI 所需全部活動的完整介面。它在 macOS、Windows 與 Linux 上執行。
+
+### cli.js（JavaScript）
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri/tree/dev/packages/cli)
+
+使用 [`napi-rs`](https://github.com/napi-rs/napi-rs) 封裝 [`cli.rs`](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-cli)，以為每個平台產生 npm 套件。
+
+### create-tauri-app（JavaScript）
+
+[在 GitHub 上查看](https://github.com/tauri-apps/create-tauri-app)
+
+一套工具組，讓工程團隊能使用他們選擇的前端框架（只要已設定好），快速鷹架出新的 `tauri-apps` 專案。
+
+## 上游 Crates
+
+Tauri-Apps 組織維護兩個 Tauri 的「上游」crate，分別是：TAO，用於建立與管理應用程式視窗；WRY，用於與視窗內的 Webview 介接。
+
+### TAO
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tao)
+
+以 Rust 撰寫的跨平台應用程式視窗建立程式庫，支援所有主要平台，如 Windows、macOS、Linux、iOS 與 Android。以 Rust 撰寫，它是 [winit](https://github.com/rust-windowing/winit) 的分支，我們為了自己的需求加以擴充——例如選單列與系統匣。
+
+### WRY
+
+[在 GitHub 上查看](https://github.com/tauri-apps/wry)
+
+WRY 是以 Rust 撰寫的跨平台 WebView 呈現程式庫，支援所有主要桌面平台，如 Windows、macOS 與 Linux。
+Tauri 使用 WRY 作為抽象層，負責決定使用哪個 webview（以及如何進行互動）。
+
+## 其他工具
+
+### tauri-action
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri-action)
+
+為所有平台建置 Tauri 二進位檔的 GitHub 工作流程。甚至允許在 Tauri 尚未設定時建立一個（非常基本的）Tauri 應用程式。
+
+### tauri-vscode
+
+[在 GitHub 上查看](https://github.com/tauri-apps/tauri-vscode)
+
+這個專案以數個實用的功能增強 Visual Studio Code 介面。
+
+## 外掛程式
+
+[Tauri 外掛程式指南](/zh-tw/develop/plugins/)
+
+一般而言，外掛程式由第三方撰寫（即使可能有官方支援的外掛程式）。一個外掛程式通常做 3 件事：
+
+1. 讓 Rust 程式碼能做「某件事」。
+2. 提供介面膠合，讓它容易整合到應用程式中。
+3. 提供 JavaScript API 以與 Rust 程式碼介接。
+
+以下是一些 Tauri 外掛程式的範例：
+
+- [tauri-plugin-fs](https://github.com/tauri-apps/tauri-plugin-fs)
+- [tauri-plugin-sql](https://github.com/tauri-apps/tauri-plugin-sql)
+- [tauri-plugin-stronghold](https://github.com/tauri-apps/tauri-plugin-stronghold)
+
+## 授權
+
+Tauri 本身採用 MIT 或 Apache-2.0 授權。如果你重新封裝它並修改任何原始碼，你有責任確認你遵守所有上游授權。Tauri 以「現況」（AS-IS）提供，不對其適用於任何目的作出明確聲明。
+
+你可以在此查閱我們的[軟體物料清單](https://app.fossa.com/projects/git%2Bgithub.com%2Ftauri-apps%2Ftauri)。

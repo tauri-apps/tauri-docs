@@ -1,0 +1,207 @@
+---
+title: 單一執行個體
+description: 確保您的 Tauri 應用程式在同一時間只有一個執行個體在執行。
+plugin: single-instance
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+<PluginLinks plugin={frontmatter.plugin} showJsLinks={false} />
+
+使用單一執行個體外掛，確保您的 Tauri 應用程式在同一時間只有一個執行個體在執行。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝單一執行個體外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用您專案的套件管理器來新增相依性：
+
+    {' '}
+
+    <CommandTabs
+      npm="npm run tauri add single-instance"
+      yarn="yarn run tauri add single-instance"
+      pnpm="pnpm tauri add single-instance"
+      deno="deno task tauri add single-instance"
+      bun="bun tauri add single-instance"
+      cargo="cargo tauri add single-instance"
+    />
+
+  </TabItem>
+
+    <TabItem label="手動">
+      <Steps>
+
+        1. 在 `src-tauri` 資料夾中執行以下指令，將外掛加入專案在 `Cargo.toml` 中的相依性：
+
+            ```sh frame=none
+            cargo add tauri-plugin-single-instance --target 'cfg(any(target_os = "macos", windows, target_os = "linux"))'
+            ```
+
+        2.  修改 `lib.rs` 以初始化外掛：
+
+            ```rust title="lib.rs" ins={5-6}
+            #[cfg_attr(mobile, tauri::mobile_entry_point)]
+            pub fn run() {
+                tauri::Builder::default()
+                    .setup(|app| {
+                        #[cfg(desktop)]
+                        app.handle().plugin(tauri_plugin_single_instance::init(|app, args, cwd| {}));
+                        Ok(())
+                    })
+                    .run(tauri::generate_context!())
+                    .expect("error while running tauri application");
+            }
+            ```
+
+      </Steps>
+    </TabItem>
+
+</Tabs>
+
+:::note
+
+單一執行個體外掛必須是第一個註冊的外掛才能正常運作。這能確保它在其他外掛干擾之前先執行。
+
+:::
+
+## 使用方式
+
+外掛已經安裝並初始化完成，應該可以立即正常運作。不過，我們也可以透過 `init()` 方法來增強其功能。
+
+外掛的 `init()` 方法接收一個閉包（closure），當新的應用程式執行個體被啟動、但隨後被外掛關閉時，該閉包就會被呼叫。
+
+該閉包有三個引數：
+
+  <Steps>
+
+1. **`app`：** 應用程式的 [AppHandle](https://docs.rs/tauri/2.0.0/tauri/struct.AppHandle.html)。
+
+2. **`args`：** 使用者為了啟動這個新執行個體而傳入的引數清單。
+
+3. **`cwd`：** 目前工作目錄（Current Working Directory），表示新應用程式執行個體是從哪個目錄啟動的。
+
+  </Steps>
+
+因此，該閉包應如下所示：
+
+```rust
+# tauri::Builder::default()
+.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+  // Write your code here...
+}))
+```
+
+### 聚焦新執行個體
+
+預設情況下，當應用程式已經在執行時您又啟動一個新執行個體，將不會採取任何動作。若要在使用者嘗試開啟新執行個體時聚焦（focus）正在執行的執行個體視窗，請如下修改回呼閉包：
+
+```rust title="src-tauri/src/lib.rs" {1} {5-12}
+use tauri::{AppHandle, Manager};
+
+pub fn run() {
+    let mut builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            let _ = app.get_webview_window("main")
+                       .expect("no main window")
+                       .set_focus();
+        }));
+    }
+    builder
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+## 在 Snap 和 Flatpak 中使用
+
+在 Linux 上，單一執行個體外掛使用 DBus 來確保只有一個執行個體在執行。它會在第一個執行個體開始執行時，向 DBus 發布一項服務。
+
+接著，後續的執行個體會嘗試發布相同的服務；如果該服務已經發布，它們就會向該服務傳送請求以通知第一個執行個體，然後立即結束。
+
+儘管當您的應用程式打包為 deb 或 rpm 套件或 AppImage 時，這種方式運作得相當良好，但對於 snap 或 flatpak 套件，預設情況下它無法如預期運作，因為這些套件是在受限的沙箱環境中執行，如果沒有在打包資訊清單（manifest）中明確宣告，大多數與 DBus 服務的通訊都會被封鎖。
+
+以下指南說明如何宣告所需的權限，以在 snap 和 flatpak 套件中啟用單一執行個體功能：
+
+### 取得您的應用程式 ID
+
+單一執行個體外掛將發布一項名為 `org.{id}.SingleInstance` 的服務。
+
+`{id}` 將會是您 `tauri.conf.json` 檔案中的 `identifier`，但其中的點（`.`）和連字號（`-`）會被替換為底線（`_`）。
+
+例如，如果您的 identifier 是 `net.mydomain.MyApp`：
+
+- `net_mydomain_MyApp` 將會是您的應用程式 `{id}`
+- `org.net_mydomain_MyApp.SingleInstance` 將會是您的應用程式 SingleInstance 服務名稱
+
+您將需要該服務名稱，才能在 snap 和 flatpak 資訊清單中授權您的應用程式使用 DBus 服務，如下所示。
+
+### Snap
+
+在您的 snapcraft.yml 檔案中，為單一執行個體服務宣告一個 plug 和一個 slot，並在您的應用程式宣告中同時使用兩者：
+
+```yaml title="snapcraft.yml"
+# ...
+slots:
+  single-instance:
+    interface: dbus
+    bus: session
+    name: org.net_mydomain_MyApp.SingleInstance # Remember to change net_mydomain_MyApp to your app ID
+
+plugs:
+  single-instance-plug:
+    interface: dbus
+    bus: session
+    name: org.net_mydomain_MyApp.SingleInstance # Remember to change net_mydomain_MyApp to your app ID
+
+# .....
+apps:
+  my-app:
+    # ...
+    plugs:
+      # ....
+      - single-instance-plug
+    slots:
+      # ...
+      - single-instance
+    # ....
+```
+
+這將允許您的應用程式依照單一執行個體外掛的預期，傳送請求至 DBus 服務並接收來自該服務的請求。
+
+### Flatpak
+
+在您的 flatpak 資訊清單檔案（your.app.id.yml 或 your.app.id.json）中，使用該服務名稱宣告 `--talk-name` 和 `--own-name` finish args：
+
+```yaml title="net.mydomain.MyApp.yml"
+# ...
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --share=ipc
+  # ....
+  - --talk-name=org.net_mydomain_MyApp.SingleInstance # Remember to change net_mydomain_MyApp to your app ID
+  - --own-name=org.net_mydomain_MyApp.SingleInstance # Remember to change net_mydomain_MyApp to your app ID
+# ...
+```
+
+這將允許您的應用程式依照單一執行個體外掛的預期，傳送請求至 DBus 服務並接收來自該服務的請求。
+
+## 權限
+
+由於此外掛目前沒有 JavaScript API，您不需要設定 [capabilities](/zh-tw/security/capabilities/) 即可使用它。

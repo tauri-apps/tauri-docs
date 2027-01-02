@@ -1,0 +1,62 @@
+---
+title: 專案結構
+i18nReady: true
+---
+
+Tauri 專案通常由兩個部分組成：一個 Rust 專案和一個 JavaScript 專案（選用），
+典型的設定大致如下：
+
+```
+.
+├── package.json
+├── index.html
+├── src/
+│   ├── main.js
+├── src-tauri/
+│   ├── Cargo.toml
+│   ├── Cargo.lock
+│   ├── build.rs
+│   ├── tauri.conf.json
+│   ├── src/
+│   │   ├── main.rs
+│   │   └── lib.rs
+│   ├── icons/
+│   │   ├── icon.png
+│   │   ├── icon.icns
+│   │   └── icon.ico
+│   ├── capabilities/
+│   │   └── default.json
+│   └── gen/
+│       └── schemas/
+```
+
+在這個例子中，JavaScript 專案位於最上層，Rust 專案則在 `src-tauri/` 裡面，
+這個 Rust 專案是一個一般的 [Cargo 專案](https://doc.rust-lang.org/cargo/guide/project-layout.html)，只是多了一些檔案：
+
+- `tauri.conf.json` 是 Tauri 的主要設定檔，裡面包含了從應用程式識別碼到開發伺服器 URL 的所有設定，
+  這個檔案同時也是 [Tauri CLI](/zh-tw/reference/cli/) 用來尋找 Rust 專案的標記，
+  想瞭解更多，請見 [Tauri 設定](/zh-tw/develop/configuration-files/#tauri-config)
+- `capabilities/` 目錄是 Tauri 預設讀取 [capability 檔案](/zh-tw/security/capabilities/)的資料夾（簡單來說，你需要在這裡允許指令，才能在 JavaScript 程式碼中使用它們），
+  想瞭解更多，請見[安全性](/zh-tw/security/)
+- `gen/` 目錄包含 Tauri 產生的檔案。`gen/schemas/` 存放 [capability 檔案](/zh-tw/security/capabilities/)的 JSON schema，這些 schema 會在建置應用程式時由 `tauri_build::build()` 寫入，
+  而新專案的 `.gitignore` 會忽略 `/gen/schemas`。`tauri android init` 與 `tauri ios init` 指令會在 `gen/android/` 與 `gen/apple/` 中建立 Android 與 iOS 專案
+- `icons/` 目錄是 [`tauri icon`](/zh-tw/reference/cli/#icon) 指令的預設輸出目錄，通常會在 `tauri.conf.json > bundle > icon` 中被引用，用作應用程式的圖示
+- `build.rs` 包含 `tauri_build::build()`，用於 Tauri 的建置系統
+- `src/lib.rs` 包含 Rust 程式碼與行動裝置的進入點（以 `#[cfg_attr(mobile, tauri::mobile_entry_point)]` 標記的函式），
+  我們不直接寫在 `main.rs` 裡的原因是，在行動裝置建置時，我們會把你的應用程式編譯成函式庫，再透過平台框架載入
+- `src/main.rs` 是桌面版的主要進入點，我們會在 `main` 中執行 `app_lib::run()`，使用與行動裝置相同的進入點，
+  所以為了保持簡單，請不要修改這個檔案，改為修改 `lib.rs`。注意，`app_lib` 對應到 Cargo.toml 中的 `[lib.name]`。
+
+Tauri 的運作方式類似靜態網站主機，它的建置方式是：你先把 JavaScript 專案編譯成靜態檔案，
+然後再編譯 Rust 專案，並把那些靜態檔案封裝進去，
+所以 JavaScript 專案的設定基本上就跟建置一個靜態網站一樣，
+想瞭解更多，請見[前端設定](/zh-tw/start/frontend/)
+
+如果你只想使用 Rust 程式碼，只要移除其他所有東西，把 `src-tauri/` 資料夾當作最上層專案，或當作你的 Rust workspace 的成員即可
+
+## 下一步
+
+- [新增並設定前端框架](/zh-tw/start/frontend/)
+- [Tauri 命令列介面（CLI）參考](/zh-tw/reference/cli/)
+- [瞭解如何開發你的 Tauri 應用程式](/zh-tw/develop/)
+- [探索更多擴充 Tauri 的功能](/zh-tw/plugin/)

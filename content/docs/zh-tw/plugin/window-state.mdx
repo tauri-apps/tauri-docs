@@ -1,0 +1,159 @@
+---
+title: 視窗狀態
+description: 保存視窗的大小與位置。
+plugin: window-state
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+儲存視窗的位置與大小，並在應用程式重新開啟時還原它們。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 window-state 外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用你專案的套件管理工具來加入相依套件：
+
+    {' '}
+
+    <CommandTabs
+      npm="npm run tauri add window-state"
+      yarn="yarn run tauri add window-state"
+      pnpm="pnpm tauri add window-state"
+      deno="deno task tauri add window-state"
+      bun="bun tauri add window-state"
+      cargo="cargo tauri add window-state"
+    />
+
+  </TabItem>
+  <TabItem label="手動">
+    <Steps>
+
+      1. 在 `src-tauri` 資料夾中執行下列指令，將外掛加入 `Cargo.toml` 中專案的相依套件：
+
+          ```sh frame=none
+          cargo add tauri-plugin-window-state --target 'cfg(any(target_os = "macos", windows, target_os = "linux"))'
+          ```
+
+      2. 修改 `lib.rs` 來初始化外掛：
+
+          ```rust title="src-tauri/src/lib.rs" ins={4}
+          #[cfg_attr(mobile, tauri::mobile_entry_point)]
+          pub fn run() {
+              tauri::Builder::default()
+                  .setup(|app| {
+                      #[cfg(desktop)]
+                      app.handle().plugin(tauri_plugin_window_state::Builder::default().build());
+                      Ok(())
+                  })
+                  .run(tauri::generate_context!())
+                  .expect("error while running tauri application");
+          }
+          ```
+
+      3. 使用你偏好的 JavaScript 套件管理工具安裝 JavaScript Guest 綁定：
+
+          <CommandTabs
+            npm="npm install @tauri-apps/plugin-window-state"
+            yarn="yarn add @tauri-apps/plugin-window-state"
+            pnpm="pnpm add @tauri-apps/plugin-window-state"
+            deno="deno add npm:@tauri-apps/plugin-window-state"
+            bun="bun add @tauri-apps/plugin-window-state"
+          />
+
+    </Steps>
+  </TabItem>
+</Tabs>
+
+## 使用方式
+
+加入 window-state 外掛後，所有視窗都會在應用程式關閉時記住它們的狀態，並在下次啟動時還原到先前的狀態。
+
+你也可以在 JavaScript 與 Rust 中存取 window-state 外掛。
+
+:::tip
+狀態還原會在視窗建立之後發生，因此為了避免視窗閃爍，你可以在建立視窗時將 `visible` 設為 `false`，外掛會在還原狀態時顯示視窗。
+:::
+
+### JavaScript
+
+你可以使用 `saveWindowState` 手動儲存視窗狀態：
+
+```javascript
+import { saveWindowState, StateFlags } from '@tauri-apps/plugin-window-state';
+
+// when using `"withGlobalTauri": true`, you may use
+// const { saveWindowState, StateFlags } = window.__TAURI__.windowState;
+
+saveWindowState(StateFlags.ALL);
+```
+
+同樣地，你也可以手動從磁碟還原視窗的狀態：
+
+```javascript
+import {
+  restoreStateCurrent,
+  StateFlags,
+} from '@tauri-apps/plugin-window-state';
+
+// when using `"withGlobalTauri": true`, you may use
+// const { restoreStateCurrent, StateFlags } = window.__TAURI__.windowState;
+
+restoreStateCurrent(StateFlags.ALL);
+```
+
+### Rust
+
+你可以使用 `AppHandleExt` trait 提供的 `save_window_state()` 方法：
+
+```rust
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+
+# let app: tauri::AppHandle = todo!();
+
+// `tauri::AppHandle` now has the following additional method
+app.save_window_state(StateFlags::all()); // will save the state of all open windows to disk
+```
+
+同樣地，你可以使用 `WindowExt` trait 提供的 `restore_state()` 方法，手動從磁碟還原視窗的狀態：
+
+```rust
+use tauri_plugin_window_state::{WindowExt, StateFlags};
+
+# let window: tauri::Window = todo!();
+
+// all `Window` types now have the following additional method
+window.restore_state(StateFlags::all()); // will restore the window's state from disk
+```
+
+## 權限
+
+預設情況下，所有可能有危險性的外掛指令與範圍都會被封鎖，無法存取。你必須修改 `capabilities` 設定中的權限來啟用這些功能。
+
+更多資訊請參閱 [Capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4}
+{
+  "permissions": [
+    ...,
+    "window-state:default",
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

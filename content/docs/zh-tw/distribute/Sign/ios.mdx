@@ -1,0 +1,99 @@
+---
+title: iOS 程式碼簽署
+sidebar:
+  label: iOS
+  order: 14
+i18nReady: true
+---
+
+在 iOS 上，程式碼簽署是透過官方 [Apple App Store] 或歐盟可能的替代市集發布應用程式所必需的，一般而言也是在終端使用者裝置上安裝與執行所必需的。
+
+## 先決條件
+
+iOS 上的程式碼簽署需要加入 [Apple Developer] 計畫，撰寫本文時費用為每年 99 美元。
+您還需要一台 Apple 裝置來執行程式碼簽署。這是簽署程序以及 Apple 條款與條件所要求的。
+
+要發布 iOS 應用程式，您必須在 App Store Connect 中註冊您的 bundle identifier、
+一張合適的 iOS 程式碼簽署憑證，以及一個將它們連結起來並啟用您的應用程式所用 iOS 功能的 mobile provisioning profile。
+這些需求可以由 Xcode 自動管理，也可以手動提供。
+
+## 自動簽署
+
+讓 Xcode 管理您應用程式的簽署與佈建，是匯出 iOS 應用程式以供發布最方便的方式。
+它會自動註冊您的 bundle identifier、管理 iOS 功能變更，並根據您的匯出方式設定合適的憑證。
+
+自動簽署預設啟用，在本機使用時會使用 Xcode 中設定的帳號進行驗證。\
+要註冊您的帳號，請開啟 Xcode 應用程式，在 `Xcode > Settings` 選單中開啟 Settings 頁面，切換到 Accounts 索引標籤，然後按一下 `+` 圖示。
+
+要在 CI/CD 平台上使用自動簽署，您必須建立 App Store Connect API 金鑰，
+並定義 `APPLE_API_ISSUER`、`APPLE_API_KEY` 與 `APPLE_API_KEY_PATH` 環境變數。\
+開啟 [App Store Connect 的 Users and Access 頁面]，選取 Integrations 索引標籤，按一下 Add 按鈕，並選擇一個名稱與 Admin 存取權限。
+`APPLE_API_ISSUER`（Issuer ID）顯示在金鑰表格上方，`APPLE_API_KEY` 則是該表格 Key ID 欄位的值。
+您還需要下載私密金鑰，這只能進行一次，而且只有在重新載入頁面後才會顯示（按鈕會顯示在新建金鑰的表格列上）。
+私密金鑰檔案路徑必須透過 `APPLE_API_KEY_PATH` 環境變數設定。
+
+## 手動簽署
+
+要手動簽署您的 iOS 應用程式，您可以透過環境變數提供憑證與 mobile provisioning profile：
+
+- **IOS_CERTIFICATE**：從 Keychain 匯出的憑證的 base64 表示形式。
+- **IOS_CERTIFICATE_PASSWORD**：從 Keychain 匯出憑證時設定的憑證密碼。
+- **IOS_MOBILE_PROVISION**：provisioning profile 的 base64 表示形式。
+
+以下章節說明如何取得這些值。
+
+### 簽署憑證
+
+加入計畫後，前往 [Certificates] 頁面建立新的 Apple Distribution 憑證。
+下載新憑證並將它安裝到 macOS Keychain。
+
+要匯出憑證金鑰，請開啟「Keychain Access」應用程式，展開憑證項目，
+在金鑰項目上按右鍵，然後選取「Export \<key-name\>」項目。
+選取匯出的 .p12 檔案路徑，並記住其密碼。
+
+執行以下 `base64` 命令，將憑證轉換為 base64 並複製到剪貼簿：
+
+```
+base64 -i <path-to-certificate.p12> | pbcopy
+```
+
+剪貼簿中的值現在是簽署憑證的 base64 表示形式。
+將它儲存起來，並用作 `IOS_CERTIFICATE` 環境變數的值。
+
+憑證密碼必須設定到 `IOS_CERTIFICATE_PASSWORD` 變數。
+
+:::tip[選擇憑證類型]
+您必須為每種匯出方式使用合適的憑證類型：
+
+- **debugging**: Apple Development or iOS App Development
+- **app-store-connect**: Apple Distribution or iOS Distribution (App Store Connect and Ad Hoc)
+- **ad-hoc**: Apple Distribution or iOS Distribution (App Store Connect and Ad Hoc)
+
+:::
+
+### Provisioning Profile
+
+此外，您必須提供應用程式的 provisioning profile。
+在 [Identifiers](https://developer.apple.com/account/resources/identifiers/list) 頁面中，
+建立新的 App ID，並確保其「Bundle ID」值與 [`identifier`] 設定中設定的 identifier 相符。
+
+前往 [Profiles](https://developer.apple.com/account/resources/profiles/list) 頁面建立新的 provisioning profile。
+對於 App Store 發布，它必須是「App Store Connect」profile。
+選取合適的 App ID，並連結您先前建立的憑證。
+
+建立 provisioning profile 後，下載它並執行以下 `base64` 命令來轉換 profile 並複製到剪貼簿：
+
+```
+base64 -i <path-to-profile.mobileprovision> | pbcopy
+```
+
+剪貼簿中的值現在是 provisioning profile 的 base64 表示形式。
+將它儲存起來，並用作 `IOS_MOBILE_PROVISION` 環境變數的值。
+
+現在您可以建置 iOS 應用程式並在 App Store 上發布了！
+
+[Certificates]: https://developer.apple.com/account/resources/certificates/list
+[Apple Developer]: https://developer.apple.com
+[Apple App Store]: https://www.apple.com/app-store/
+[App Store Connect 的 Users and Access 頁面]: https://appstoreconnect.apple.com/access/users
+[`identifier`]: /zh-tw/reference/config/#identifier

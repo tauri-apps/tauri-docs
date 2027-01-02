@@ -1,0 +1,436 @@
+---
+title: 前置需求
+i18nReady: true
+sidebar:
+  order: 0
+---
+
+import { Tabs, TabItem, Card } from '@astrojs/starlight/components';
+
+要開始使用 Tauri 建置你的專案，你首先需要安裝一些相依項目：
+
+1. [系統相依項目](#系統相依項目)
+2. [Rust](#rust)
+3. [設定行動裝置目標](#設定行動裝置目標)（只有在為行動裝置開發時才需要）
+
+## 系統相依項目
+
+依照連結，開始為你使用的作業系統進行設定：
+
+- [Linux](#linux)（特定發行版請見下方）
+- [macOS Catalina (10.15) 與更新版本](#macos)
+- [Windows 7 與更新版本](#windows)
+
+### Linux
+
+在 Linux 上開發時，Tauri 需要各種系統相依項目。這些相依項目可能因你的發行版而異，不過我們在下方列出了一些熱門發行版，協助你完成設定。
+
+<Tabs syncKey="distro">
+  <TabItem label="Debian">
+
+```sh
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev \
+  build-essential \
+  curl \
+  wget \
+  file \
+  libxdo-dev \
+  libssl-dev \
+  libayatana-appindicator3-dev \
+  librsvg2-dev
+```
+
+  </TabItem>
+  <TabItem label="Arch">
+
+```sh
+sudo pacman -Syu
+sudo pacman -S --needed \
+  webkit2gtk-4.1 \
+  base-devel \
+  curl \
+  wget \
+  file \
+  openssl \
+  appmenu-gtk-module \
+  libappindicator-gtk3 \
+  librsvg \
+  xdotool
+```
+
+  </TabItem>
+  <TabItem label="Fedora">
+
+```sh
+sudo dnf check-update
+sudo dnf install webkit2gtk4.1-devel \
+  openssl-devel \
+  curl \
+  wget \
+  file \
+  libappindicator-gtk3-devel \
+  librsvg2-devel \
+  libxdo-devel
+sudo dnf group install "c-development"
+```
+
+  </TabItem>
+  <TabItem label="Gentoo">
+
+```sh
+sudo emerge --ask \
+  net-libs/webkit-gtk:4.1 \
+  dev-libs/libayatana-appindicator \
+  net-misc/curl \
+  net-misc/wget \
+  sys-apps/file
+```
+
+  </TabItem>
+  <TabItem label="OSTree">
+
+```sh
+sudo rpm-ostree install webkit2gtk4.1-devel \
+  openssl-devel \
+  curl \
+  wget \
+  file \
+  libappindicator-gtk3-devel \
+  librsvg2-devel \
+  libxdo-devel \
+  gcc \
+  gcc-c++ \
+  make
+sudo systemctl reboot
+```
+
+  </TabItem>
+  <TabItem label="openSUSE">
+
+```sh
+sudo zypper up
+sudo zypper in webkit2gtk3-devel \
+  libopenssl-devel \
+  curl \
+  wget \
+  file \
+  libappindicator3-1 \
+  librsvg-devel
+sudo zypper in -t pattern devel_basis
+```
+
+  </TabItem>
+  <TabItem label="Alpine">
+```sh
+sudo apk add \
+  build-base \
+  webkit2gtk-4.1-dev \
+  curl \
+  wget \
+  file \
+  openssl \
+  libayatana-appindicator-dev \
+  librsvg
+```
+
+> 注意：Alpine Linux 容器預設不包含任何字型。為了確保文字能在你的 Tauri 應用程式中正確呈現，請至少安裝一個字型套件（例如 `font-dejavu `）。
+
+> 注意：Alpine 使用 musl C 函式庫，因此 Rust 建置會靜態連結多個系統函式庫。如果 `cargo`/`pnpm tauri build` 因 `pkg-config` 回報存在的函式庫符號出現連結錯誤而失敗，請在上方 `-dev` 套件之外，一併安裝對應的 `*-static` 套件：
+>
+> ```sh
+> sudo apk add --no-cache \
+>   openssl-libs-static \
+>   cairo-static \
+>   harfbuzz-static \
+>   glib-static \
+>   wayland-static \
+>   zlib-static
+> ```
+>
+> 並非 Tauri 引入的每個相依項目在 Alpine 上都有 `*-static` 套件；在這種情況下，你可能需要從原始碼建置缺少的靜態函式庫。
+
+  </TabItem>
+  <TabItem label="NixOS">
+
+:::note
+Nix/NixOS 的說明可以在 [NixOS Wiki](https://wiki.nixos.org/wiki/Tauri) 中找到。
+:::
+
+  </TabItem>
+</Tabs>
+
+如果上方沒有包含你的發行版，你可以查看 GitHub 上的 [Awesome Tauri](https://github.com/tauri-apps/awesome-tauri#guides)，看看是否有人已經寫了指南。
+
+下一步：[安裝 Rust](#rust)
+
+### macOS
+
+Tauri 使用 [Xcode](https://developer.apple.com/xcode/resources/) 以及各種 macOS 與 iOS 開發相依項目。
+
+從以下任一處下載並安裝 Xcode：
+
+- [Mac App Store](https://apps.apple.com/gb/app/xcode/id497799835?mt=12)
+- [Apple Developer 網站](https://developer.apple.com/xcode/resources/)。
+
+安裝後請務必啟動 Xcode，讓它完成設定。
+
+<details>
+<summary>只為桌面目標開發？</summary>
+如果你只打算開發桌面應用程式，不以 iOS 為目標，那麼你可以改為安裝 Xcode Command Line Tools：
+
+```sh
+xcode-select --install
+```
+
+</details>
+
+下一步：[安裝 Rust](#rust)
+
+### Windows
+
+Tauri 使用 Microsoft C++ Build Tools 進行開發，同時也使用 Microsoft Edge WebView2。這兩者在 Windows 上開發時都是必需的。
+
+依照以下步驟安裝所需的相依項目。
+
+#### Microsoft C++ Build Tools
+
+1. 下載 [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 安裝程式並開啟它，開始安裝。
+2. 安裝期間，勾選「Desktop development with C++」（使用 C++ 的桌面開發）選項。
+
+![Visual Studio C++ Build Tools 安裝程式截圖](@assets/start/prerequisites/visual-studio-build-tools-installer.png)
+
+下一步：[安裝 WebView2](#webview2)。
+
+#### WebView2
+
+:::tip
+WebView2 已經安裝在 Windows 10（1803 版起）與更新版本的 Windows 上。如果你是在其中一個版本上開發，可以略過這一步，直接前往[安裝 Rust](#rust)。
+:::
+
+Tauri 使用 Microsoft Edge WebView2 在 Windows 上呈現內容。
+
+前往 [WebView2 Runtime 下載區](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section)安裝 WebView2。下載「Evergreen Bootstrapper」並安裝它。
+
+下一步：[檢查 VBSCRIPT](#vbscript-msi-安裝程式用)
+
+#### VBSCRIPT (MSI 安裝程式用)
+
+:::note[僅建置 MSI 套件時需要]
+只有在你打算建置 MSI 安裝套件時才需要（`tauri.conf.json` 中的 `"targets": "msi"` 或 `"targets": "all"`）。
+:::
+
+在 Windows 上建置 MSI 套件需要啟用 VBSCRIPT 選用功能。這個功能在大多數 Windows 安裝中預設已啟用，但可能在某些系統上已被停用。
+
+如果建置 MSI 套件時遇到 `failed to run light.exe` 之類的錯誤，你可能需要啟用 VBSCRIPT 功能：
+
+1. 開啟**設定** → **應用程式** → **選用功能** → **更多 Windows 功能**
+2. 在清單中找到 **VBSCRIPT**，並確認它已被勾選
+3. 按一下**下一步**，並在提示時重新啟動電腦
+
+**注意：** VBSCRIPT 目前在大多數 Windows 安裝中預設已啟用，但它[正在被淘汰](https://techcommunity.microsoft.com/blog/windows-itpro-blog/vbscript-deprecation-timelines-and-next-steps/4148301)，未來版本的 Windows 可能會將它停用。
+
+下一步：[安裝 Rust](#rust)
+
+## Rust
+
+Tauri 是以 [Rust](https://www.rust-lang.org) 建置的，開發時也需要 Rust。使用以下任一方式安裝 Rust。你可以在 https://www.rust-lang.org/tools/install 查看更多安裝方式。
+
+<Tabs syncKey="OS">
+  <TabItem label="Linux 與 macOS" class="content">
+
+使用以下指令，透過 [`rustup`](https://github.com/rust-lang/rustup) 安裝：
+
+```sh
+curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh
+```
+
+:::tip[安全性提示]
+我們已經稽核過這個 bash 腳本，它確實會做它宣稱要做的事。不過，在不加思索地用 curl 執行一個腳本之前，先看過它永遠是明智的。
+
+這是該檔案的純腳本版本：[rustup.sh](https://sh.rustup.rs/)
+:::
+
+  </TabItem>
+  <TabItem label="Windows">
+
+前往 https://www.rust-lang.org/tools/install 安裝 `rustup`。
+
+或者，你也可以在 PowerShell 中使用以下指令，用 `winget` 安裝 rustup：
+
+```powershell
+winget install --id Rustlang.Rustup
+```
+
+:::caution[預設使用 MSVC 工具鏈]
+
+為了完整支援 Tauri 與 [`trunk`](https://trunk-rs.github.io/trunk/) 之類的工具，請確認在安裝程式對話框中，MSVC Rust 工具鏈是所選的 `default host triple`。視你的系統而定，它應該是 `x86_64-pc-windows-msvc`、`i686-pc-windows-msvc` 或 `aarch64-pc-windows-msvc` 其中之一。
+
+如果你已經安裝了 Rust，可以執行以下指令，確認正確的工具鏈已安裝：
+
+```powershell
+rustup default stable-msvc
+```
+
+:::
+
+  </TabItem>
+</Tabs>
+
+**請務必重新啟動你的終端機（在某些情況下還需要重新啟動系統），讓變更生效。**
+
+下一步：如果你想為 Android 與 iOS 建置，請前往[設定行動裝置目標](#設定行動裝置目標)；如果你想使用 JavaScript 框架，請[安裝 Node](#nodejs)。否則，請前往[建立專案](/zh-tw/start/create-project/)。
+
+## Node.js
+
+:::note[JavaScript 生態系]
+只有在你打算使用 JavaScript 前端框架時才需要
+:::
+
+1. 前往 [Node.js 網站](https://nodejs.org)，下載長期支援（LTS）版本並安裝它。
+2. 執行以下指令，檢查 Node 是否安裝成功：
+
+```sh
+node -v
+# v20.10.0
+npm -v
+# 10.2.3
+```
+
+重新啟動終端機很重要，這樣它才能辨識新的安裝。在某些情況下，你可能需要重新啟動電腦。
+
+雖然 npm 是 Node.js 的預設套件管理器，你也可以使用 pnpm 或 yarn 等其他工具。要啟用這些工具，請在終端機中執行 `corepack enable`。這一步是選用的，只有在你偏好使用 npm 以外的套件管理器時才需要。
+
+下一步：[設定行動裝置目標](#設定行動裝置目標)或[建立專案](/zh-tw/start/create-project/)。
+
+## 設定行動裝置目標
+
+如果你想讓你的應用程式以 Android 或 iOS 為目標，那麼還有一些額外的相依項目需要安裝：
+
+- [Android](#android)
+- [iOS](#ios)
+
+### Android
+
+1. 從 [Android Developers 網站下載並安裝 Android Studio](https://developer.android.com/studio)
+2. 設定 `JAVA_HOME` 環境變數：
+
+{/* TODO: Can this be done in the 4th step? */}
+
+<Tabs syncKey="prereqs">
+<TabItem label="Linux">
+
+```sh
+export JAVA_HOME=/opt/android-studio/jbr
+```
+
+</TabItem>
+<TabItem label="macOS">
+
+```sh
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```ps
+[System.Environment]::SetEnvironmentVariable("JAVA_HOME", "C:\Program Files\Android\Android Studio\jbr", "User")
+```
+
+</TabItem>
+</Tabs>
+3. 使用 Android Studio 中的 SDK Manager 安裝以下項目：
+
+- Android SDK Platform
+- Android SDK Platform-Tools
+- NDK (Side by side)
+- Android SDK Build-Tools
+- Android SDK Command-line Tools
+
+在 SDK Manager 中選取「Show Package Details」可以安裝較舊的套件版本。只有在必要時才安裝舊版本，因為它們可能帶來相容性問題或安全風險。
+
+4. 設定 `ANDROID_HOME` 與 `NDK_HOME` 環境變數。
+
+<Tabs syncKey="prereqs">
+<TabItem label="Linux">
+
+```sh
+export ANDROID_HOME="$HOME/Android/Sdk"
+export NDK_HOME="$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)"
+```
+
+</TabItem>
+<TabItem label="macOS">
+
+```sh
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export NDK_HOME="$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)"
+```
+
+</TabItem>
+<TabItem label="Windows">
+
+```ps
+[System.Environment]::SetEnvironmentVariable("ANDROID_HOME", "$env:LocalAppData\Android\Sdk", "User")
+$VERSION = Get-ChildItem -Name "$env:LocalAppData\Android\Sdk\ndk" | Select-Object -Last 1
+[System.Environment]::SetEnvironmentVariable("NDK_HOME", "$env:LocalAppData\Android\Sdk\ndk\$VERSION", "User")
+```
+
+:::tip
+大多數應用程式不會自動重新整理環境變數，所以要讓它們取得變更，
+你可以重新啟動終端機與 IDE，或在目前的 PowerShell 工作階段中，用以下指令重新整理：
+
+```ps
+[System.Environment]::GetEnvironmentVariables("User").GetEnumerator() | % { Set-Item -Path "Env:\$($_.key)" -Value $_.value }
+```
+
+:::
+
+</TabItem>
+
+</Tabs>
+
+5. 使用 `rustup` 新增 Android 目標：
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+```
+
+下一步：[設定 iOS](#ios)或[建立專案](/zh-tw/start/create-project/)。
+
+### iOS
+
+:::caution[僅限 macOS]
+iOS 開發需要 Xcode，且只能在 macOS 上進行。請確認你已經在 [macOS 系統相依項目章節](#macos)中安裝了 Xcode，而不是 Xcode Command Line Tools。
+:::
+
+1. 在終端機中使用 `rustup` 新增 iOS 目標：
+
+```sh
+rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
+```
+
+2. 安裝 [Homebrew](https://brew.sh)：
+
+```sh
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+3. 使用 Homebrew 安裝 [Cocoapods](https://cocoapods.org)：
+
+```sh
+brew install cocoapods
+```
+
+下一步：[建立專案](/zh-tw/start/create-project/)。
+
+## 疑難排解
+
+如果你在安裝過程中遇到任何問題，請務必查看[疑難排解指南](/zh-tw/develop/debug/)，或前往 [Tauri Discord](https://discord.com/invite/tauri) 尋求協助。
+
+<Card title="下一步" icon="rocket">
+
+現在你已經安裝了所有前置需求，可以準備[建立你的第一個 Tauri 專案](/zh-tw/start/create-project/)了！
+
+</Card>

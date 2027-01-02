@@ -1,0 +1,97 @@
+---
+title: 持久化範圍
+description: 將執行階段的範圍變更持久化到檔案系統中。
+plugin: persisted-scope
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+<PluginLinks plugin={frontmatter.plugin} showJsLinks={false} />
+
+儲存檔案系統與資產範圍，並在應用程式重新開啟時還原它們。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 persisted-scope 外掛即可開始。
+
+<Tabs>
+
+  <TabItem label="自動" >
+
+    使用你專案的套件管理器來新增相依性：
+
+    { ' ' }
+
+    <CommandTabs
+      npm="npm run tauri add persisted-scope"
+      yarn="yarn run tauri add persisted-scope"
+      pnpm="pnpm tauri add persisted-scope"
+      deno="deno task tauri add persisted-scope"
+      bun="bun tauri add persisted-scope"
+      cargo="cargo tauri add persisted-scope"
+    />
+
+  </TabItem>
+
+  <TabItem label = "手動">
+
+    <Steps>
+
+    1. 在 `src-tauri` 資料夾中執行以下命令，將外掛新增到專案在 `Cargo.toml` 中的相依性：
+
+        ```sh frame=none
+        cargo add tauri-plugin-persisted-scope
+        ```
+
+    2.  修改 `lib.rs` 以初始化外掛：
+
+        ```rust title="src-tauri/src/lib.rs" ins={4}
+        #[cfg_attr(mobile, tauri::mobile_entry_point)]
+        pub fn run() {
+            tauri::Builder::default()
+                .plugin(tauri_plugin_persisted_scope::init())
+                .run(tauri::generate_context!())
+                .expect("error while running tauri application");
+        }
+        ```
+
+    </Steps>
+
+  </TabItem>
+
+</Tabs>
+
+:::caution
+
+`persisted-scope` 外掛 _必須_ 在 `fs` 外掛之後註冊與初始化，如以下範例所示：
+
+```rs
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_fs::init()) // fs MUST BE before persisted scope!
+        .plugin(tauri_plugin_persisted_scope::init())
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+**如果不這樣做，持久化範圍將無法運作！** 你也應該會在以開發模式啟動應用程式時看到類似以下的警告訊息：
+
+```
+Please make sure to register the `fs` plugin before the `persisted-scope` plugin!
+```
+
+:::
+
+## 使用方式
+
+設定完成後，外掛會自動儲存並還原檔案系統與資產範圍。

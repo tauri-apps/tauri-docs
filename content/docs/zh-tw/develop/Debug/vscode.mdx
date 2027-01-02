@@ -1,0 +1,158 @@
+---
+title: 在 VS Code 中除錯
+i18nReady: true
+---
+
+本指南將帶你設定 VS Code，以除錯你的 [Tauri 應用程式核心程序](/zh-tw/concept/process-model/#the-core-process)。
+
+## 在所有平台上使用 vscode-lldb 擴充功能
+
+### 先決條件
+
+安裝 [`vscode-lldb`] 擴充功能。
+
+[`vscode-lldb`]: https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb
+
+### 設定 launch.json
+
+建立 `.vscode/launch.json` 檔案，並將以下 JSON 內容貼入其中：
+
+```json title=".vscode/launch.json"
+{
+  // Use IntelliSense to learn about possible attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Tauri Development Debug",
+      "cargo": {
+        "args": [
+          "build",
+          "--manifest-path=./src-tauri/Cargo.toml",
+          "--no-default-features"
+        ]
+      },
+      // task for the `beforeDevCommand` if used, must be configured in `.vscode/tasks.json`
+      "preLaunchTask": "ui:dev"
+    },
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Tauri Production Debug",
+      "cargo": {
+        "args": ["build", "--release", "--manifest-path=./src-tauri/Cargo.toml"]
+      },
+      // task for the `beforeBuildCommand` if used, must be configured in `.vscode/tasks.json`
+      "preLaunchTask": "ui:build"
+    }
+  ]
+}
+```
+
+這會直接使用 `cargo` 來建置 Rust 應用程式，並以開發與正式兩種模式載入它。
+
+請注意，它不使用 Tauri CLI，因此 CLI 專屬功能不會被執行。`beforeDevCommand` 與 `beforeBuildCommand` 指令碼必須事先執行，或設定為 `preLaunchTask` 欄位中的工作。以下是一個 `.vscode/tasks.json` 檔案範例，其中有兩個工作：一個是啟動開發伺服器的 `beforeDevCommand`，另一個是 `beforeBuildCommand`：
+
+```json title=".vscode/tasks.json"
+{
+  // See https://go.microsoft.com/fwlink/?LinkId=733558
+  // for the documentation about the tasks.json format
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ui:dev",
+      "type": "shell",
+      // `dev` keeps running in the background
+      // ideally you should also configure a `problemMatcher`
+      // see https://code.visualstudio.com/docs/editor/tasks#_can-a-background-task-be-used-as-a-prelaunchtask-in-launchjson
+      "isBackground": true,
+      // change this to your `beforeDevCommand`:
+      "command": "yarn",
+      "args": ["dev"]
+    },
+    {
+      "label": "ui:build",
+      "type": "shell",
+      // change this to your `beforeBuildCommand`:
+      "command": "yarn",
+      "args": ["build"]
+    }
+  ]
+}
+```
+
+現在你可以在 `src-tauri/src/main.rs` 或任何其他 Rust 檔案中設定中斷點，並按下 `F5` 開始除錯。
+
+## 在 Windows 上使用 Visual Studio Windows Debugger
+
+Visual Studio Windows Debugger 是僅限 Windows 的除錯器，通常比 [`vscode-lldb`] 更快，對某些 Rust 功能（例如 enum）的支援也更好。
+
+### 先決條件
+
+安裝 [C/C++](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) 擴充功能，並依照 https://code.visualstudio.com/docs/cpp/config-msvc#_prerequisites 安裝 Visual Studio Windows Debugger。
+
+### 設定 launch.json 與 tasks.json
+
+```json title=".vscode/launch.json"
+{
+  // Use IntelliSense to learn about possible attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Launch App Debug",
+      "type": "cppvsdbg",
+      "request": "launch",
+      // change the exe name to your actual exe name
+      // (to debug release builds, change `target/debug` to `release/debug`)
+      "program": "${workspaceRoot}/src-tauri/target/debug/your-app-name-here.exe",
+      "cwd": "${workspaceRoot}",
+      "preLaunchTask": "ui:dev"
+    }
+  ]
+}
+```
+
+請注意，它不使用 Tauri CLI，因此 CLI 專屬功能不會被執行。`tasks.json` 與使用 `lldb` 時相同，差別在於：如果你希望它在啟動前一律先編譯，你需要加入一個設定群組，並將 `launch.json` 中的 `preLaunchTask` 指向它。
+
+以下是一個將開發伺服器（等同於 `beforeDevCommand`）與編譯（`cargo build`）以群組方式執行的範例；若要使用它，請將 `launch.json` 中的 `preLaunchTask` 設定變更為 `dev`（或你為群組取的任何名稱）。
+
+```json title=".vscode/tasks.json"
+{
+  // See https://go.microsoft.com/fwlink/?LinkId=733558
+  // for the documentation about the tasks.json format
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build:debug",
+      "type": "cargo",
+      "command": "build",
+      "options": {
+        "cwd": "${workspaceRoot}/src-tauri"
+      }
+    },
+    {
+      "label": "ui:dev",
+      "type": "shell",
+      // `dev` keeps running in the background
+      // ideally you should also configure a `problemMatcher`
+      // see https://code.visualstudio.com/docs/editor/tasks#_can-a-background-task-be-used-as-a-prelaunchtask-in-launchjson
+      "isBackground": true,
+      // change this to your `beforeDevCommand`:
+      "command": "yarn",
+      "args": ["dev"]
+    },
+    {
+      "label": "dev",
+      "dependsOn": ["build:debug", "ui:dev"],
+      "group": {
+        "kind": "build"
+      }
+    }
+  ]
+}
+```

@@ -1,0 +1,139 @@
+---
+title: 行動裝置上的檔案關聯
+sidebar:
+  order: 3
+i18nReady: false
+---
+
+Tauri 支援 Android 與 iOS 上的檔案關聯，讓你的應用程式能註冊為特定檔案類型的處理程式。當使用者開啟符合你所宣告關聯的檔案時，作業系統會啟動你的應用程式並傳遞檔案 URL。
+
+在 **Android** 上，檔案關聯是使用 [intent filters](https://developer.android.com/training/app-links/deep-linking) 實作，Tauri 建置系統會依你的設定自動產生。
+
+在 **iOS** 上，檔案關聯使用 [CFBundleDocumentTypes](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundledocumenttypes)，自訂檔案類型則可選擇使用 [UTExportedTypeDeclarations](https://developer.apple.com/documentation/bundleresources/information-property-list/utexportedtypedeclarations)。
+
+## 設定
+
+檔案關聯在 `tauri.conf.json` 的 `bundle.fileAssociations` 下宣告。Tauri CLI 使用此設定產生適當的平台專屬中繼資料（`AndroidManifest.xml` 中的 Android intent filters、`Info.plist` 中的 iOS 文件類型）。
+
+陣列中的每個項目代表你的應用程式可處理的一種檔案類型：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": ["png"],
+        "mimeType": "image/png"
+      },
+      {
+        "ext": ["jpg", "jpeg"],
+        "mimeType": "image/jpeg"
+      }
+    ]
+  }
+}
+```
+
+### 設定選項
+
+- `ext` — 要關聯的副檔名清單（不含開頭的點）。
+- `mimeType` — 檔案的 MIME 類型（例如 `image/png`）。Android 上進行 intent filter 比對時為必填。未指定時，Tauri 會依副檔名推斷常見的 MIME 類型。
+- `role` — 應用程式相對於該檔案類型的角色。對應 Apple 平台上的 `CFBundleTypeRole`。值：`Editor`（預設）、`Viewer`、`Shell`、`QLGenerator`、`None`。
+- `rank` — 在處理此檔案類型的應用程式中的排名。對應 Apple 平台上的 `LSHandlerRank`。值：`Default`（預設）、`Owner`、`Alternate`、`None`。
+- `name` — 檔案類型的顯示名稱。預設為第一個副檔名。
+- `exportedType` — 定義由你的應用程式擁有的自訂檔案類型。在 Apple 平台上關聯非標準副檔名時為必填。
+- `androidIntentActionFilters` — 要註冊哪些 Android intent 動作。值：`Send`、`SendMultiple`、`View`。預設使用全部三者。
+
+### 自訂檔案類型
+
+對於非標準副檔名，你應定義 `exportedType`，讓 Apple 平台能辨識該檔案類型。`identifier` 應為對你的應用程式唯一的反向 DNS 字串，`conformsTo` 則列出上層類型：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": ["mydata"],
+        "mimeType": "application/octet-stream",
+        "exportedType": {
+          "identifier": "com.example.myapp.mydata",
+          "conformsTo": ["public.data"]
+        }
+      }
+    ]
+  }
+}
+```
+
+常見的 `conformsTo` 值包括 `public.data`、`public.image`、`public.json` 與 `public.plain-text`。
+
+## 處理開啟的檔案
+
+當檔案以你的應用程式開啟時，Tauri 會發出包含檔案 URL 的 `RunEvent::Opened` 事件。此事件可在 macOS、iOS 與 Android 上使用。
+
+你需要處理兩種情況：
+
+1. **應用程式已在執行** — 事件在執行期間傳遞。
+2. **應用程式由檔案開啟而啟動** — 事件在啟動期間觸發，因此你應儲存這些 URL，並讓前端能取得它們。
+
+### Rust
+
+將傳入的 URL 儲存在受管理狀態中，以前端可在啟動時呼叫的指令公開它們，並在 `RunEvent::Opened` 觸發時發出 Tauri 事件，讓前端能在應用程式已執行時作出反應：
+
+```rust title="src-tauri/src/lib.rs"
+use std::sync::Mutex;
+use tauri::Manager;
+
+struct OpenedUrls(Mutex<Vec<tauri::Url>>);
+
+#[tauri::command]
+fn opened_urls(app: tauri::AppHandle) -> Vec<tauri::Url> {
+    app.state::<OpenedUrls>().0.lock().unwrap().clone()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .manage(OpenedUrls(Mutex::new(vec![])))
+        .invoke_handler(tauri::generate_handler![opened_urls])
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
+            if let tauri::RunEvent::Opened { urls } = event {
+                use tauri::Emitter;
+                app.state::<OpenedUrls>()
+                    .0
+                    .lock()
+                    .unwrap()
+                    .extend(urls.clone());
+                app.emit("opened", urls).unwrap();
+            }
+        });
+}
+```
+
+### JavaScript
+
+以下前端在兩個地方與該 Rust 程式碼連接：
+
+- **`invoke('opened_urls')`** 呼叫 `opened_urls` 指令，讓 webview 能讀取在 UI 載入完成前已儲存的 URL（由檔案開啟而冷啟動）。
+- **`listen('opened', …)`** 訂閱傳遞給 Rust 中 **`app.emit("opened", urls)`** 的相同事件名稱，讓應用程式已執行時觸發的檔案開啟事件能立即傳遞。
+
+```javascript
+function handleFiles(/** @type {string[]} */ urls) {}
+// ---cut---
+import { listen } from '@tauri-apps/api/event';
+import { invoke } from '@tauri-apps/api/core';
+
+// Cold start: URLs may already be in Rust state before the frontend loads
+const initialUrls = await invoke('opened_urls');
+if (initialUrls.length > 0) {
+  handleFiles(initialUrls);
+}
+
+// Warm: Rust emits the "opened" event when RunEvent::Opened fires
+await listen('opened', (event) => {
+  handleFiles(event.payload);
+});
+```

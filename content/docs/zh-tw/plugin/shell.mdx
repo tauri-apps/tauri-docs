@@ -1,0 +1,161 @@
+---
+title: Shell
+description: 存取系統 shell 以產生子處理程序。
+plugin: shell
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+存取系統 shell。讓您產生子處理程序。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## Opener
+
+如果您正在尋找 `shell.open` API 的文件，請改為查看新的 [Opener 外掛](../opener/)。
+
+## 設定
+
+安裝 shell 外掛即可開始使用。
+
+<Tabs>
+	<TabItem label="自動">
+
+		使用您專案的套件管理員加入相依套件：
+
+    	{' '}
+
+    	<CommandTabs
+            npm="npm run tauri add shell"
+            yarn="yarn run tauri add shell"
+            pnpm="pnpm tauri add shell"
+            deno="deno task tauri add shell"
+            bun="bun tauri add shell"
+            cargo="cargo tauri add shell"
+    	/>
+
+    </TabItem>
+    <TabItem label="手動">
+
+    	<Steps>
+
+          1. 在 `src-tauri` 資料夾中執行下列指令，將外掛加入專案在 `Cargo.toml` 中的相依套件：
+
+              ```sh frame=none
+              cargo add tauri-plugin-shell
+              ```
+
+          2. 修改 `lib.rs` 以初始化外掛：
+
+              ```rust title="src-tauri/src/lib.rs" ins={4}
+              #[cfg_attr(mobile, tauri::mobile_entry_point)]
+              pub fn run() {
+                  tauri::Builder::default()
+                      .plugin(tauri_plugin_shell::init())
+                      .run(tauri::generate_context!())
+                      .expect("error while running tauri application");
+              }
+              ```
+
+          3. 使用您偏好的 JavaScript 套件管理員安裝 JavaScript Guest 綁定：
+
+              <CommandTabs
+                  npm="npm install @tauri-apps/plugin-shell"
+                  yarn="yarn add @tauri-apps/plugin-shell"
+                  pnpm="pnpm add @tauri-apps/plugin-shell"
+                  deno="deno add npm:@tauri-apps/plugin-shell"
+                  bun="bun add @tauri-apps/plugin-shell"
+              />
+
+    	</Steps>
+
+    </TabItem>
+
+</Tabs>
+
+## 使用方式
+
+shell 外掛同時可在 JavaScript 與 Rust 中使用。
+
+<Tabs syncKey="lang">
+	<TabItem label="JavaScript">
+
+```javascript
+import { Command } from '@tauri-apps/plugin-shell';
+// when using `"withGlobalTauri": true`, you may use
+// const { Command } = window.__TAURI__.shell;
+
+let result = await Command.create('exec-sh', [
+  '-c',
+  "echo 'Hello World!'",
+]).execute();
+console.log(result);
+```
+
+    </TabItem>
+    <TabItem label="Rust">
+
+```rust
+use tauri_plugin_shell::ShellExt;
+# let app_handle: tauri::AppHandle = todo!();
+
+let shell = app_handle.shell();
+let output = tauri::async_runtime::block_on(async move {
+		shell
+				.command("echo")
+				.args(["Hello from Rust!"])
+				.output()
+				.await
+				.unwrap()
+});
+
+if output.status.success() {
+		println!("Result: {:?}", String::from_utf8(output.stdout));
+} else {
+		println!("Exit with code: {}", output.status.code().unwrap());
+}
+```
+
+    </TabItem>
+
+</Tabs>
+
+## 權限
+
+預設情況下，所有可能具有危險性的外掛指令和範圍（scopes）都會被封鎖，無法存取。您必須修改 `capabilities` 設定中的權限才能啟用這些功能。
+
+如需更多資訊，請參閱 [capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={6-18}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "name": "exec-sh",
+          "cmd": "sh",
+          "args": ["-c", "echo 'Hello World!'"],
+          "sidecar": false
+        }
+      ]
+    }
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

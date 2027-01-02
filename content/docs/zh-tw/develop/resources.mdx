@@ -1,0 +1,406 @@
+---
+title: 嵌入額外檔案
+i18nReady: true
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+你可能需要在應用程式封裝中加入額外檔案，這些檔案不直接屬於你的前端（你的 `frontendDist`），或者太大而無法內嵌到執行檔中。我們稱這些檔案為 `resources`（資源）。
+
+:::note
+資源與前端的資產並不相同。前端資產是 [`frontendDist`](/zh-tw/reference/config/#frontenddist) 所指向的檔案。當你建置應用程式時，Tauri 會將它們嵌入應用程式執行檔並提供給 web view 使用，也可以透過 Rust 的 [`AppHandle::asset_resolver()`](https://docs.rs/tauri/latest/tauri/struct.AppHandle.html#method.asset_resolver) 讀取。資源則是列在 `bundle > resources` 中的獨立檔案，會與應用程式一併封裝，並在執行階段從檔案系統讀取，如下所述。
+:::
+
+## 設定
+
+若要封裝你選擇的檔案，請在 `tauri.conf.json` 檔案的 `bundle` 物件中加入 `resources` 屬性。
+
+若要加入檔案清單：
+
+<Tabs syncKey="explanation">
+<TabItem label="語法">
+
+```json title=tauri.conf.json
+{
+  "bundle": {
+    "resources": [
+      "./path/to/some-file.txt",
+      "/absolute/path/to/textfile.txt",
+      "../relative/path/to/jsonfile.json",
+      "some-folder/",
+      "resources/**/*.md"
+    ]
+  }
+}
+```
+
+</TabItem>
+<TabItem label="說明">
+
+```json title=tauri.conf.json5
+{
+  "bundle": {
+    "resources": [
+      // Will be placed to `$RESOURCE/path/to/some-file.txt`
+      "./path/to/some-file.txt",
+
+      // The root in an absolute path will be replaced by `_root_`,
+      // so `textfile.txt` will be placed to `$RESOURCE/_root_/absolute/path/to/textfile.txt`
+      "/absolute/path/to/textfile.txt",
+
+      // `..` in a relative path will be replaced by `_up_`,
+      // so `jsonfile.json` will be placed to `$RESOURCE/_up_/relative/path/to/textfile.txt`,
+      "../relative/path/to/jsonfile.json",
+
+      // If the path is a directory, the entire directory will be copied to the `$RESOURCE` directory,
+      // preserving the original structures, for example:
+      //   - `some-folder/file.txt`                   -> `$RESOURCE/some-folder/file.txt`
+      //   - `some-folder/another-folder/config.json` -> `$RESOURCE/some-folder/another-folder/config.json`
+      // This is the same as `some-folder/**/*`
+      "some-folder/",
+
+      // You can also include multiple files at once through glob patterns.
+      // All the `.md` files inside `resources` will be placed to `$RESOURCE/resources/`,
+      // preserving their original directory structures, for example:
+      //   - `resources/index.md`      -> `$RESOURCE/resources/index.md`
+      //   - `resources/docs/setup.md` -> `$RESOURCE/resources/docs/setup.md`
+      "resources/**/*.md"
+    ]
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+封裝的檔案會位於 `$RESOURCES/` 中，並保留原始目錄結構，
+例如：`./path/to/some-file.txt` -> `$RESOURCE/path/to/some-file.txt`
+
+若要精確控制檔案複製到的位置，請改用對應表（map）：
+
+<Tabs syncKey="explanation">
+<TabItem label="語法">
+
+```json title=tauri.conf.json
+{
+  "bundle": {
+    "resources": {
+      "/absolute/path/to/textfile.txt": "resources/textfile.txt",
+      "relative/path/to/jsonfile.json": "resources/jsonfile.json",
+      "resources/": "",
+      "docs/**/*md": "website-docs/"
+    }
+  }
+}
+```
+
+</TabItem>
+<TabItem label="說明">
+
+```json title=tauri.conf.json5
+{
+  "bundle": {
+    "resources": {
+      // `textfile.txt` will be placed to `$RESOURCE/resources/textfile.txt`
+      "/absolute/path/to/textfile.txt": "resources/textfile.txt",
+
+      // `jsonfile.json` will be placed to `$RESOURCE/resources/jsonfile.json`
+      "relative/path/to/jsonfile.json": "resources/jsonfile.json",
+
+      // Copy the entire directory to `$RESOURCE`, preserving the original structures,
+      // the target is "" which means it will be placed directly in the resource directory `$RESOURCE`, for example:
+      //   - `resources/file.txt`                -> `$RESOURCE/file.txt`
+      //   - `resources/some-folder/config.json` -> `$RESOURCE/some-folder/config.json`
+      "resources/": "",
+
+      // When using glob patterns, the behavior is different from the list one,
+      // all the matching files will be placed to the target directory without preserving the original file structures
+      // for example:
+      //   - `docs/index.md`         -> `$RESOURCE/website-docs/index.md`
+      //   - `docs/plugins/setup.md` -> `$RESOURCE/website-docs/setup.md`
+      "docs/**/*md": "website-docs/"
+    }
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+若要瞭解 `$RESOURCE` 在各個平台上會解析到哪裡，請參閱 [`resource_dir`] 的文件。
+
+<details>
+<summary>來源路徑語法</summary>
+
+在以下說明中，「目標資源目錄」指的是物件標記法中冒號後面的值，或是陣列標記法中原始檔案路徑的重建結果。
+
+- `"dir/file.txt"`：將 `file.txt` 檔案複製到目標資源目錄中。
+- `"dir/"`：將所有檔案**與目錄**_遞迴地_複製到目標資源目錄中。如果你也想保留檔案與目錄的檔案系統結構，請使用此方式。
+- `"dir/*"`：將 `dir` 目錄中的所有檔案_非遞迴地_（子目錄將被忽略）複製到目標資源目錄中。
+- `"dir/**`：會拋出錯誤，因為 `**` 只會比對目錄，因此找不到任何檔案。
+- `"dir/**/*"`：將 `dir` 目錄中的所有檔案_遞迴地_（`dir/` 中的所有檔案，以及所有子目錄中的所有檔案）複製到目標資源目錄中。
+- `"dir/**/**`：會拋出錯誤，因為 `**` 只會比對目錄，因此找不到任何檔案。
+
+</details>
+
+## 解析資源檔案路徑
+
+若要解析資源檔案的路徑，不要手動計算路徑，請使用以下 API：
+
+<Tabs syncKey="lang">
+<TabItem label="Rust">
+
+在 Rust 端，你需要一個 [`PathResolver`] 執行個體，你可以從 [`App`] 與 [`AppHandle`] 取得，
+然後呼叫 [`PathResolver::resolve`]：
+
+```rust
+# use tauri::{path::BaseDirectory, Manager};
+tauri::Builder::default()
+  .setup(|app| {
+    let resource_path = app.path().resolve("lang/de.json", BaseDirectory::Resource)?;
+    Ok(())
+  })
+```
+
+若要在指令中使用：
+
+```rust
+# use tauri::{path::BaseDirectory, Manager};
+#[tauri::command]
+fn hello(handle: tauri::AppHandle) {
+  let resource_path = handle.path().resolve("lang/de.json", BaseDirectory::Resource).unwrap();
+}
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+若要在 JavaScript 中解析路徑，請使用 [`resolveResource`]：
+
+```javascript
+import { resolveResource } from '@tauri-apps/api/path';
+const resourcePath = await resolveResource('lang/de.json');
+```
+
+</TabItem>
+</Tabs>
+
+### 路徑語法
+
+API 呼叫中的路徑可以是一般的相對路徑，例如 `folder/json_file.json`，它會解析為 `$RESOURCE/folder/json_file.json`；
+也可以是像 `../relative/folder/toml_file.toml` 這樣的路徑，它會解析為 `$RESOURCE/_up_/relative/folder/toml_file.toml`。
+這些 API 使用與你撰寫 `tauri.conf.json > bundle > resources` 時相同的規則，例如：
+
+```json title=tauri.conf.json
+{
+  "bundle": {
+    "resources": ["folder/json_file.json", "../relative/folder/toml_file.toml"]
+  }
+}
+```
+
+```rust
+# use tauri::{path::BaseDirectory, Manager};
+# fn example(app: &tauri::App) -> tauri::Result<()> {
+let json_path = app.path().resolve("folder/json_file.json", BaseDirectory::Resource)?;
+let toml_path = app.path().resolve("../relative/folder/toml_file.toml", BaseDirectory::Resource)?;
+# Ok(())
+# }
+```
+
+### Android
+
+目前資源會以資產的形式儲存在 APK 中，因此這些 API 的傳回值並非一般的檔案系統路徑。
+我們在這裡使用特殊的 URI 前置詞 `asset://localhost/`，它可以與 [`fs` 外掛]搭配使用；
+如此一來，你就可以透過 [`FsExt::fs`] 像這樣讀取檔案：
+
+```rust
+# use tauri::{path::BaseDirectory, Manager};
+# use tauri_plugin_fs::FsExt;
+# let app: tauri::AppHandle = todo!();
+let resource_path = app.path().resolve("lang/de.json", BaseDirectory::Resource).unwrap();
+let json = app.fs().read_to_string(&resource_path);
+```
+
+如果你希望或必須讓資源檔案位於真正的檔案系統上，請透過 [`fs` 外掛]手動將內容複製出來。
+
+## 讀取資源檔案
+
+在這個範例中，我們想封裝額外的 i18n json 檔案，如下所示：
+
+```
+.
+├── src-tauri/
+│   ├── tauri.conf.json
+│   ├── lang/
+│   │   ├── de.json
+│   │   └── en.json
+│   └── ...
+└── ...
+```
+
+```json title=tauri.conf.json
+{
+  "bundle": {
+    "resources": ["lang/*"]
+  }
+}
+```
+
+```json title=lang/de.json
+{
+  "hello": "Guten Tag!",
+  "bye": "Auf Wiedersehen!"
+}
+```
+
+### Rust
+
+在 Rust 端，你需要一個 [`PathResolver`] 執行個體，你可以從 [`App`] 與 [`AppHandle`] 取得：
+
+```rust
+# use tauri::{path::BaseDirectory, Manager};
+tauri::Builder::default()
+  .setup(|app| {
+    // The path specified must follow the same syntax as defined in
+    // `tauri.conf.json > bundle > resources`
+    let resource_path = app.path().resolve("lang/de.json", BaseDirectory::Resource)?;
+
+    let json = std::fs::read_to_string(&resource_path).unwrap();
+    // Or when dealing with Android, use the file system plugin instead
+    // let json = app.fs().read_to_string(&resource_path);
+
+    let lang_de: serde_json::Value = serde_json::from_str(&json).unwrap();
+
+    // This will print 'Guten Tag!' to the terminal
+    println!("{}", lang_de.get("hello").unwrap());
+
+    Ok(())
+  })
+```
+
+```rust
+# use tauri::{path::BaseDirectory, Manager};
+#[tauri::command]
+fn hello(handle: tauri::AppHandle) -> String {
+    let resource_path = handle.path().resolve("lang/de.json", BaseDirectory::Resource).unwrap();
+
+    let json = std::fs::read_to_string(&resource_path).unwrap();
+    // Or when dealing with Android, use the file system plugin instead
+    // let json = handle.fs().read_to_string(&resource_path);
+
+    let lang_de: serde_json::Value = serde_json::from_str(&json).unwrap();
+
+    lang_de.get("hello").unwrap().as_str().unwrap().to_string()
+}
+```
+
+### JavaScript
+
+在 JavaScript 端，你可以使用像上面那樣的指令，並透過 `await invoke('hello')` 呼叫它，或者使用 [`fs` 外掛]存取檔案。
+
+使用 [`fs` 外掛]時，除了[基本設定]之外，你還需要設定存取控制清單，以啟用你需要的任何外掛 API，以及存取 `$RESOURCE` 資料夾的權限：
+
+```json title=src-tauri/capabilities/default.json ins={8-9}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "fs:allow-read-text-file",
+    "fs:allow-resource-read-recursive"
+  ]
+}
+```
+
+:::note
+在這裡我們使用 `fs:allow-resource-read-recursive`，以允許對完整的 `$RESOURCE` 資料夾、檔案與子目錄進行完整的遞迴讀取存取。
+如需更多資訊，請閱讀[範圍權限]以瞭解其他選項，或閱讀[範圍]以進行更精細的控制。
+:::
+
+```javascript
+import { resolveResource } from '@tauri-apps/api/path';
+import { readTextFile } from '@tauri-apps/plugin-fs';
+
+const resourcePath = await resolveResource('lang/de.json');
+const langDe = JSON.parse(await readTextFile(resourcePath));
+console.log(langDe.hello); // This will print 'Guten Tag!' to the devtools console
+```
+
+## 權限
+
+由於我們在使用清單時，會將相對路徑中的 `../` 替換為 `_up_`，並將絕對路徑中的根目錄替換為 `_root_`，
+這些檔案將會位於資源目錄內的子資料夾中。
+若要在 Tauri 的[權限系統](/zh-tw/security/capabilities/)中允許這些路徑，
+請使用 `$RESOURCE/**/*` 以允許遞迴存取這些檔案。
+
+### 範例
+
+以這樣封裝的檔案為例：
+
+```json title=tauri.conf.json
+{
+  "bundle": {
+    "resources": ["../relative/path/to/jsonfile.json"]
+  }
+}
+```
+
+若要搭配 [`fs` 外掛]使用：
+
+```json title=src-tauri/capabilities/default.json ins={8-15}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "fs:allow-stat",
+    "fs:allow-read-text-file",
+    "fs:allow-resource-read-recursive",
+    {
+      "identifier": "fs:scope",
+      "allow": ["$RESOURCE/**/*"],
+      "deny": ["$RESOURCE/secret.txt"]
+    }
+  ]
+}
+```
+
+若要搭配 [`opener` 外掛]使用：
+
+```json title=src-tauri/capabilities/default.json ins={8-15}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        {
+          "path": "$RESOURCE/**/*"
+        }
+      ]
+    }
+  ]
+}
+```
+
+[`resource_dir`]: https://docs.rs/tauri/latest/tauri/path/struct.PathResolver.html#method.resource_dir
+[`pathresolver`]: https://docs.rs/tauri/latest/tauri/path/struct.PathResolver.html
+[`PathResolver::resolve`]: https://docs.rs/tauri/latest/tauri/path/struct.PathResolver.html#method.resolve
+[`resolveResource`]: /zh-tw/reference/javascript/api/namespacepath/#resolveresource
+[`app`]: https://docs.rs/tauri/latest/tauri/struct.App.html
+[`apphandle`]: https://docs.rs/tauri/latest/tauri/struct.AppHandle.html
+[`fs` 外掛]: /zh-tw/plugin/file-system/
+[`FsExt::fs`]: https://docs.rs/tauri-plugin-fs/latest/tauri_plugin_fs/trait.FsExt.html#tymethod.fs
+[基本設定]: /zh-tw/plugin/file-system/#設定
+[範圍權限]: /zh-tw/plugin/file-system/#範圍
+[範圍]: /zh-tw/plugin/file-system/#範圍
+[`opener` 外掛]: /zh-tw/plugin/opener/

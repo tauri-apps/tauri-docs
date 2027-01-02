@@ -1,0 +1,58 @@
+---
+title: Leptos
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+i18nReady: true
+---
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+Leptos 是一個以 Rust 為基礎的 Web 框架。你可以在它的[官方網站](https://leptos.dev/)了解更多關於 Leptos 的資訊。本指南以 Leptos 0.6 版為準。
+
+## 檢查清單
+
+- 使用 SSG，Tauri 不正式支援以伺服器為基礎的解決方案。
+- 使用 `serve.ws_protocol = "ws"`，讓熱重新載入（hot-reload）的 websocket 在行動裝置開發時能正確連線。
+- 啟用 `withGlobalTauri`，確保 Tauri API 可以在 `window.__TAURI__` 變數中取得，並能使用 `wasm-bindgen` 匯入。
+
+## 設定範例
+
+<Steps>
+
+1. ##### 更新 Tauri 設定
+
+   ```json
+   // src-tauri/tauri.conf.json
+   {
+     "build": {
+       "beforeDevCommand": "trunk serve",
+       "devUrl": "http://localhost:1420",
+       "beforeBuildCommand": "trunk build",
+       "frontendDist": "../dist"
+     },
+     "app": {
+       "withGlobalTauri": true
+     }
+   }
+   ```
+
+1. ##### 更新 Trunk 設定
+
+   ```toml
+   // Trunk.toml
+   [build]
+   target = "./index.html"
+
+   [watch]
+   ignore = ["./src-tauri"]
+
+   [serve]
+   port = 1420
+   open = false
+   ws_protocol = "ws"
+
+   ```
+
+</Steps>

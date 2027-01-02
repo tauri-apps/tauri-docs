@@ -1,0 +1,437 @@
+---
+title: 日誌記錄
+description: 可設定的日誌記錄。
+plugin: log
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+import PluginPermissions from '@components/PluginPermissions.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+為您的 Tauri 應用程式提供可設定的日誌記錄。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 log 外掛即可開始使用。
+
+<Tabs>
+  <TabItem label="自動">
+
+    使用您專案的套件管理器加入相依性：
+
+    {' '}
+
+    <CommandTabs
+      npm="npm run tauri add log"
+      yarn="yarn run tauri add log"
+      pnpm="pnpm tauri add log"
+      deno="deno task tauri add log"
+      bun="bun tauri add log"
+      cargo="cargo tauri add log"
+    />
+
+  </TabItem>
+  <TabItem label="手動">
+    <Steps>
+
+    1. 在 `src-tauri` 資料夾中執行以下命令，將外掛加入專案在 `Cargo.toml` 中的相依性：
+
+        ```sh frame=none
+        cargo add tauri-plugin-log
+        ```
+
+    2.  修改 `lib.rs` 以初始化外掛：
+
+        ```rust title="src-tauri/src/lib.rs" ins={4}
+        #[cfg_attr(mobile, tauri::mobile_entry_point)]
+        pub fn run() {
+            tauri::Builder::default()
+                .plugin(tauri_plugin_log::Builder::new().build())
+                .run(tauri::generate_context!())
+                .expect("error while running tauri application");
+        }
+        ```
+
+    3.  使用您偏好的 JavaScript 套件管理器安裝 JavaScript Guest 繫結：
+
+        <CommandTabs
+          npm="npm install @tauri-apps/plugin-log"
+          yarn="yarn add @tauri-apps/plugin-log"
+          pnpm="pnpm add @tauri-apps/plugin-log"
+          deno="deno add npm:@tauri-apps/plugin-log"
+          bun="bun add @tauri-apps/plugin-log"
+        />
+
+    </Steps>
+
+  </TabItem>
+</Tabs>
+
+## 使用方式
+
+  <Steps>
+
+1.  首先，您需要向 Tauri 註冊外掛。
+
+    ```rust title="src-tauri/src/lib.rs" {1} {6-14}
+    use tauri_plugin_log::{Target, TargetKind};
+
+    #[cfg_attr(mobile, tauri::mobile_entry_point)]
+    pub fn run() {
+        tauri::Builder::default()
+            .plugin(tauri_plugin_log::Builder::new().build())
+            .run(tauri::generate_context!())
+            .expect("error while running tauri application");
+    }
+    ```
+
+2.  之後，外掛的所有 API 都可透過 JavaScript guest 繫結使用：
+
+    ```javascript
+    import {
+      warn,
+      debug,
+      trace,
+      info,
+      error,
+      attachConsole,
+      attachLogger,
+    } from '@tauri-apps/plugin-log';
+    // when using `"withGlobalTauri": true`, you may use
+    // const { warn, debug, trace, info, error, attachConsole, attachLogger } = window.__TAURI__.log;
+    ```
+
+  </Steps>
+
+## 日誌記錄
+
+<Tabs syncKey="lang">
+  <TabItem label="JavaScript">
+
+使用外掛的 `warn`、`debug`、`trace`、`info` 或 `error` API，從 JavaScript 程式碼產生日誌記錄：
+
+```js
+import { warn, debug, trace, info, error } from '@tauri-apps/plugin-log';
+
+trace('Trace');
+info('Info');
+error('Error');
+```
+
+若要自動將所有 `console` 訊息轉發至 log 外掛，您可以改寫它們：
+
+```ts
+import { warn, debug, trace, info, error } from '@tauri-apps/plugin-log';
+
+function forwardConsole(
+  fnName: 'log' | 'debug' | 'info' | 'warn' | 'error',
+  logger: (message: string) => Promise<void>
+) {
+  const original = console[fnName];
+  console[fnName] = (message) => {
+    original(message);
+    logger(message);
+  };
+}
+
+forwardConsole('log', trace);
+forwardConsole('debug', debug);
+forwardConsole('info', info);
+forwardConsole('warn', warn);
+forwardConsole('error', error);
+```
+
+</TabItem>
+
+<TabItem label="Rust">
+
+若要在 Rust 端建立您自己的日誌，您可以使用 [`log` crate]：
+
+```rust
+log::error!("something bad happened!");
+log::info!("Tauri is awesome!");
+```
+
+請注意，必須將 [`log` crate] 加入您的 `Cargo.toml` 檔案：
+
+```toml
+[dependencies]
+log = "0.4"
+```
+
+</TabItem>
+</Tabs>
+
+## 日誌目標
+
+log 外掛的 builder 有一個 `targets` 函式，可讓您設定應用程式所有日誌的共同目的地。
+
+:::note
+預設情況下，外掛會將日誌輸出至 stdout，以及應用程式日誌目錄中的檔案。
+
+若只想使用您自己的日誌目標，請呼叫 `clear_targets`：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+.clear_targets()
+.build()
+# )
+```
+
+:::
+
+### 將日誌輸出至終端機
+
+若要將所有日誌轉發至終端機，請啟用 `Stdout` 或 `Stderr` 目標：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .target(tauri_plugin_log::Target::new(
+    tauri_plugin_log::TargetKind::Stdout,
+  ))
+  .build()
+# )
+```
+
+此目標預設已啟用。
+
+### 將日誌記錄至 webview 主控台
+
+若要在 webview 主控台中檢視所有 Rust 日誌，請啟用 `Webview` 目標，並在前端執行 `attachConsole`：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .target(tauri_plugin_log::Target::new(
+    tauri_plugin_log::TargetKind::Webview,
+  ))
+  .build()
+# )
+```
+
+```js
+import { attachConsole } from '@tauri-apps/plugin-log';
+
+const detach = await attachConsole();
+// call detach() if you do not want to print logs to the console anymore
+```
+
+### 持久保存日誌
+
+若要將所有日誌寫入檔案，您可以使用 `LogDir` 或 `Folder` 目標。
+
+- `LogDir`：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .target(tauri_plugin_log::Target::new(
+    tauri_plugin_log::TargetKind::LogDir {
+      file_name: Some("logs".to_string()),
+    },
+  ))
+  .build()
+# )
+```
+
+使用 LogDir 目標時，所有日誌都會儲存在建議的日誌目錄中。
+
+下表說明各平台的日誌位置：
+
+| 平台    | 值                                                                                       | 範例                                              |
+| ------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Linux   | `$XDG_DATA_HOME/{bundleIdentifier}/logs` 或 `$HOME/.local/share/{bundleIdentifier}/logs` | `/home/alice/.local/share/com.tauri.dev/logs`     |
+| macOS   | `{homeDir}/Library/Logs/{bundleIdentifier}`                                              | `/Users/Alice/Library/Logs/com.tauri.dev`         |
+| Windows | `{FOLDERID_LocalAppData}/{bundleIdentifier}/logs`                                        | `C:\Users\Alice\AppData\Local\com.tauri.dev\logs` |
+
+- `Folder`：
+
+Folder 目標可讓您將日誌寫入檔案系統中的自訂位置。
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .target(tauri_plugin_log::Target::new(
+    tauri_plugin_log::TargetKind::Folder {
+      path: std::path::PathBuf::from("/path/to/logs"),
+      file_name: None,
+    },
+  ))
+  .build()
+# )
+```
+
+預設的 `file_name` 是應用程式名稱。
+
+#### 設定日誌檔案行為
+
+預設情況下，日誌檔案達到最大大小時會被捨棄。
+
+最大檔案大小可透過 builder 的 `max_file_size` 函式設定：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .max_file_size(50_000 /* bytes */)
+  .build()
+# )
+```
+
+Tauri 可以在日誌檔案達到大小限制時自動輪替它，而不是捨棄先前的檔案。
+
+此行為可使用 `rotation_strategy` 設定：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepAll)
+  .build()
+# )
+```
+
+### 篩選
+
+預設情況下，**所有**日誌都會被處理。有一些機制可以減少日誌數量，只篩選相關資訊。
+
+### 最高日誌層級
+
+若要設定最高日誌層級，請使用 `level` 函式：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .level(log::LevelFilter::Info)
+  .build()
+# )
+```
+
+在此範例中，debug 和 trace 日誌會被捨棄，因為它們的層級低於 _info_。
+
+也可以為個別模組定義不同的最高層級：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .level(log::LevelFilter::Info)
+  // verbose logs only for the commands module
+  .level_for("my_crate_name::commands", log::LevelFilter::Trace)
+  .build()
+# )
+```
+
+請注意，這些 API 使用 [`log` crate]，必須將其加入您的 `Cargo.toml` 檔案：
+
+```toml
+[dependencies]
+log = "0.4"
+```
+
+### 目標篩選
+
+可以定義 `filter` 函式，透過檢查日誌的中繼資料來捨棄不需要的日誌：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  // exclude logs with target `"hyper"`
+  .filter(|metadata| metadata.target() != "hyper")
+  .build()
+# )
+```
+
+### 格式化
+
+log 外掛會將每筆日誌記錄格式化為 `DATE[TARGET][LEVEL] MESSAGE`。
+
+可以使用 `format` 提供自訂格式函式：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .format(|out, message, record| {
+    out.finish(format_args!(
+      "[{} {}] {}",
+      record.level(),
+      record.target(),
+      message
+    ))
+  })
+  .build()
+# )
+```
+
+### 對目標套用不同格式
+
+您可以使用 `tauri_plugin_log::Target` 上的 `format` 方法
+為特定目標指定自己的日誌格式。您可能也會想在 builder 上呼叫 `clear_format`
+以移除套用到所有目標的預設格式化器：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+    .clear_format()
+    .targets([
+        tauri_plugin_log::Target::new(
+            tauri_plugin_log::TargetKind::Stdout
+        )
+        .format(move |out, message, record| {
+            // custom formatter for stdout
+        }),
+        tauri_plugin_log::Target::new(
+            tauri_plugin_log::TargetKind::LogDir { file_name: None }
+        )
+        .format(move |out, message, record| {
+            // custom formatter for log files
+        }),
+    ])
+    .build(),
+# )
+```
+
+#### 日誌日期
+
+預設情況下，log 外掛使用 UTC 時區來格式化日期
+
+但您可以使用 `timezone_strategy` 將其設定為使用本機時區：
+
+```rust
+# tauri::Builder::default().plugin(
+tauri_plugin_log::Builder::new()
+  .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
+  .build()
+# )
+```
+
+## 權限
+
+預設情況下，所有外掛命令都會被封鎖，無法存取。
+
+您必須在 `capabilities` 設定中定義權限清單。
+
+更多資訊請參閱 [Capabilities 總覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={6}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Capability for the main window",
+  "windows": ["main"],
+  "permissions": ["log:default"]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />
+
+[`log` crate]: https://crates.io/crates/log

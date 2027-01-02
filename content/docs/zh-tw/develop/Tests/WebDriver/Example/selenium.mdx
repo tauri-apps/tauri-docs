@@ -1,0 +1,250 @@
+---
+title: Selenium
+sidebar:
+  order: 31
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+:::note
+
+請先完成[前置需求說明]，才能跟著本指南操作。
+
+:::
+
+這個 WebDriver 測試範例會使用 [Selenium] 與一套熱門的 Node.js 測試套件。假設你已經
+安裝 Node.js，以及 `npm` 或 `yarn`，不過[完成的範例專案]使用的是 `pnpm`。
+
+## 為測試建立目錄
+
+讓我們在專案中建立一個撰寫這些測試的空間。這個範例專案會使用巢狀目錄，因為
+稍後我們也會介紹其他框架，但通常你只需要使用其中一個。用 `mkdir -p e2e-tests` 建立
+我們要使用的目錄。本指南其餘部分假設你位於
+`e2e-tests` 目錄中。
+
+## 初始化 Selenium 專案
+
+我們會使用既有的 `package.json` 來啟動這個測試套件，因為我們已經選好要使用的特定
+相依套件，並想展示一個簡單可行的解決方案。本節底部有一份摺疊的
+從零開始設定指南。
+
+`package.json`:
+
+```json
+{
+  "name": "selenium",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "mocha"
+  },
+  "dependencies": {
+    "chai": "^5.2.1",
+    "mocha": "^11.7.1",
+    "selenium-webdriver": "^4.34.0"
+  }
+}
+```
+
+我們有一個指令碼，以 `test` 指令的形式執行 [Mocha] 測試框架。我們也有執行測試時會用到的各種相依套件：
+[Mocha] 作為測試框架、[Chai] 作為斷言程式庫，以及
+Node.js 的 [Selenium] 套件 [`selenium-webdriver`]。
+
+<details>
+  <summary>如果你想查看如何從零開始設定專案，請點我</summary>
+
+如果你想從零開始安裝相依套件，只要執行以下指令即可。
+
+<CommandTabs
+  npm="npm install mocha chai selenium-webdriver"
+  yarn="yarn add mocha chai selenium-webdriver"
+  pnpm="pnpm add mocha chai selenium-webdriver"
+/>
+
+我也建議在 `package.json` 的 `"scripts"` 鍵中加入 `"test": "mocha"` 項目，這樣就能
+簡單地用以下指令
+執行 Mocha
+
+<CommandTabs npm="npm test" yarn="yarn test" pnpm="pnpm test" />
+
+</details>
+
+## 測試
+
+與 [WebdriverIO 測試套件](/zh-tw/develop/tests/webdriver/example/webdriverio/#設定) 不同，Selenium 並未內建測試套件，
+而是讓開發者自行建立。我們選擇了 [Mocha]，它相當中立且與 WebDriver 無關，因此我們的指令碼需要做一些工作，以正確順序替我們設定好一切。[Mocha] 預設預期
+測試檔案位於 `test/test.js`，所以讓我們現在建立該檔案。
+
+`test/test.js`:
+
+```javascript
+import os from 'os';
+import path from 'path';
+import { expect } from 'chai';
+import { spawn, spawnSync } from 'child_process';
+import { Builder, By, Capabilities } from 'selenium-webdriver';
+import { fileURLToPath } from 'url';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+
+// create the path to the expected application binary
+const application = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  'src-tauri',
+  'target',
+  'debug',
+  'tauri-app'
+);
+
+// keep track of the webdriver instance we create
+let driver;
+
+// keep track of the tauri-driver process we start
+let tauriDriver;
+let exit = false;
+
+before(async function () {
+  // set timeout to 2 minutes to allow the program to build if it needs to
+  this.timeout(120000);
+
+  // ensure the app has been built
+  spawnSync('yarn', ['tauri', 'build', '--debug', '--no-bundle'], {
+    cwd: path.resolve(__dirname, '../..'),
+    stdio: 'inherit',
+    shell: true,
+  });
+
+  // start tauri-driver
+  tauriDriver = spawn(
+    path.resolve(os.homedir(), '.cargo', 'bin', 'tauri-driver'),
+    [],
+    { stdio: [null, process.stdout, process.stderr] }
+  );
+  tauriDriver.on('error', (error) => {
+    console.error('tauri-driver error:', error);
+    process.exit(1);
+  });
+  tauriDriver.on('exit', (code) => {
+    if (!exit) {
+      console.error('tauri-driver exited with code:', code);
+      process.exit(1);
+    }
+  });
+
+  const capabilities = new Capabilities();
+  capabilities.set('tauri:options', { application });
+  capabilities.setBrowserName('wry');
+
+  // start the webdriver client
+  driver = await new Builder()
+    .withCapabilities(capabilities)
+    .usingServer('http://127.0.0.1:4444/')
+    .build();
+});
+
+after(async function () {
+  // stop the webdriver session
+  await closeTauriDriver();
+});
+
+describe('Hello Tauri', () => {
+  it('should be cordial', async () => {
+    const text = await driver.findElement(By.css('body > h1')).getText();
+    expect(text).to.match(/^[hH]ello/);
+  });
+
+  it('should be excited', async () => {
+    const text = await driver.findElement(By.css('body > h1')).getText();
+    expect(text).to.match(/!$/);
+  });
+
+  it('should be easy on the eyes', async () => {
+    // selenium returns color css values as rgb(r, g, b)
+    const text = await driver
+      .findElement(By.css('body'))
+      .getCssValue('background-color');
+
+    const rgb = text.match(/^rgb\((?<r>\d+), (?<g>\d+), (?<b>\d+)\)$/).groups;
+    expect(rgb).to.have.all.keys('r', 'g', 'b');
+
+    const luma = 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
+    expect(luma).to.be.lessThan(100);
+  });
+});
+
+async function closeTauriDriver() {
+  exit = true;
+  // kill the tauri-driver process
+  tauriDriver.kill();
+  // stop the webdriver session
+  await driver.quit();
+}
+
+function onShutdown(fn) {
+  const cleanup = () => {
+    try {
+      fn();
+    } finally {
+      process.exit();
+    }
+  };
+
+  process.on('exit', cleanup);
+  process.on('SIGINT', cleanup);
+  process.on('SIGTERM', cleanup);
+  process.on('SIGHUP', cleanup);
+  process.on('SIGBREAK', cleanup);
+}
+
+onShutdown(() => {
+  closeTauriDriver();
+});
+```
+
+如果你熟悉 JS 測試框架，`describe`、`it` 與 `expect` 應該不陌生。我們也有
+半複雜的 `before()` 與 `after()` 回呼，用來設定與拆除 Mocha。非測試本身的程式碼行
+都有註解說明設定與拆除程式碼。如果你熟悉
+[WebdriverIO 範例](/zh-tw/develop/tests/webdriver/example/webdriverio/#測試規格) 中的 Spec 檔案，你會注意到多了許多非測試的程式碼，因為我們必須多設定幾項
+與 WebDriver 相關的東西。
+
+## 執行測試套件
+
+現在相依套件與測試指令碼都設定好了，讓我們執行它！
+
+<CommandTabs npm="npm test" yarn="yarn test" pnpm="pnpm test" />
+
+我們應該會看到以下輸出：
+
+```text
+➜  selenium git:(main) ✗ yarn test
+yarn run v1.22.11
+$ Mocha
+
+
+  Hello Tauri
+    ✔ should be cordial (120ms)
+    ✔ should be excited
+    ✔ should be easy on the eyes
+
+
+  3 passing (588ms)
+
+Done in 0.93s.
+```
+
+我們可以看到，用 `describe` 建立的 `Hello Tauri` 測試套件中，用 `it` 建立的 3 個項目全都通過了
+測試！
+
+透過 [Selenium] 並將它連接到測試套件，我們完全沒有修改 Tauri
+應用程式，就啟用了端對端（e2e）測試！
+
+[前置需求說明]: /zh-tw/develop/tests/webdriver/manual-setup/
+[selenium]: https://selenium.dev/
+[完成的範例專案]: https://github.com/tauri-apps/webdriver-example
+[mocha]: https://mochajs.org/
+[chai]: https://www.chaijs.com/
+[`selenium-webdriver`]: https://www.npmx.dev/package/selenium-webdriver

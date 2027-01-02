@@ -1,0 +1,68 @@
+---
+title: Tauri 1.5.0 發布公告
+date: 2023-09-28
+authors: lucasfernog
+excerpt: Tauri 團隊很高興宣布 1.5.0 版本發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+![Tauri 1.5 Launch Hero Image](./tauri_1_5_images/header.png)
+
+Tauri 團隊很高興宣布 1.5 版本發布。此版本包含數項新功能與重要的錯誤修正，例如改善的資源打包、程式碼簽署增強功能、macOS 上的 `notarytool` 遷移與 Bun 支援。
+
+## 升級
+
+請確保將 NPM 與 Cargo 相依套件都更新至 1.5.0 版本。你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@latest @tauri-apps/api@latest"
+  yarn="yarn upgrade @tauri-apps/cli @tauri-apps/api --latest"
+  pnpm="pnpm update @tauri-apps/cli @tauri-apps/api --latest"
+  cargo="cargo update"
+/>
+
+## 1.5.0 的內容
+
+### Notarytool
+
+在 WWDC 2021 上，Apple 推出了 notarytool，這是一個用於與 Apple 公證服務互動的新工具。
+在 1.5 版本之前，Tauri 使用 altool 來公證你的應用程式，但該工具已被棄用，並將於 2023-11-01 停止用於公證。
+你**必須**在此之前將你的 Tauri CLI 升級至 1.5。
+
+如果你使用 API 金鑰向公證服務進行驗證，notarytool 不再自動搜尋你的 APi 金鑰 `.p8` 檔案。
+我們建議使用者透過 `APPLE_API_KEY_PATH` 環境變數定義其路徑，不過為了避免破壞性變更，如果你沒有設定環境變數，我們會執行與 altool 相同的查詢來尋找你的金鑰檔案。
+未來這可能會變更，因此請相應調整你的發布管線。
+
+### Bun 支援
+
+Tauri CLI 現在支援 [Bun](https://bun.sh/) 套件管理員。
+
+我們要感謝 [@colinhacks](https://github.com/colinhacks) 提交此功能的 pull requests！
+
+### 程式碼簽署改善
+
+從 Tauri 1.5 開始，我們的打包工具現在會簽署所有可執行檔（包括 sidecar、應用程式可執行檔與 NSIS 解除安裝程式）與 macOS frameworks。
+我們也改善了公證演算法，新增對 `APPLE_TEAM_ID` 環境變數的支援，以在你屬於多個團隊的情況下，正確定義與你的帳號關聯的團隊 ID。
+
+我們要感謝 [@tr3ysmith](https://github.com/tr3ysmith) 提交此功能的 pull requests！
+
+### macOS frameworks
+
+此版本帶來增強的 macOS frameworks 支援，透過簽署你透過 `tauri.conf.json > tauri > bundle > macOS > frameworks` 注入的所有自訂 frameworks，並定義 `@rpath` 值，修正更新應用程式時的當機問題。
+
+我們要感謝 [@tr3ysmith](https://github.com/tr3ysmith) 提交此功能的 pull requests！
+
+### Windows 上的混合內容
+
+我們現在提供一個設定選項，可以將我們在 Windows 上的自訂通訊協定切換為使用 `http` 配置，而非 `https`。
+這會降低你的應用程式在 Windows 上的安全性，因為它允許連接到不安全的端點，例如 `ws://url`，
+但它與 Linux 與 macOS 自訂通訊協定的行為相符。若要啟用它，請將 `tauri.conf.json > tauri > security > dangerousUseHttpScheme` 設定為 true。
+
+### 其他變更
+
+請查看完整的變更清單：
+
+- [tauri](https://github.com/tauri-apps/tauri/releases/tag/tauri-v1.5.0)
+- [tauri-cli](https://github.com/tauri-apps/tauri/releases/tag/tauri-cli-v1.5.0)
+- [tauri-bundler](https://github.com/tauri-apps/tauri/releases/tag/tauri-bundler-v1.4.0)

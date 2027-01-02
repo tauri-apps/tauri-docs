@@ -1,0 +1,329 @@
+---
+title: 從 Rust 呼叫前端
+---
+
+`@tauri-apps/api` NPM 套件提供了監聽全域事件與 webview 專屬事件的 API。
+
+- 監聽全域事件
+
+  ```ts
+  import { listen } from '@tauri-apps/api/event';
+
+  type DownloadStarted = {
+    url: string;
+    downloadId: number;
+    contentLength: number;
+  };
+
+  listen<DownloadStarted>('download-started', (event) => {
+    console.log(
+      `downloading ${event.payload.contentLength} bytes from ${event.payload.url}`
+    );
+  });
+  ```
+
+- 監聽 webview 專屬事件
+
+  ```ts
+  import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+
+  const appWebview = getCurrentWebviewWindow();
+  appWebview.listen<string>('logged-in', (event) => {
+    localStorage.setItem('session-token', event.payload);
+  });
+  ```
+
+`listen` 函式會在應用程式的整個生命週期內保持事件監聽器處於註冊狀態。
+若要停止監聽某個事件，你可以使用 `listen` 函式回傳的 `unlisten` 函式：
+
+```js
+import { listen } from '@tauri-apps/api/event';
+
+const unlisten = await listen('download-started', (event) => {});
+unlisten();
+```
+
+:::note
+當你的執行環境離開作用域時（例如元件卸載時），
+請務必使用 unlisten 函式。
+
+當頁面重新載入或你導覽到另一個 URL 時，監聽器會自動取消註冊。
+但這不適用於單頁應用程式（SPA）的路由器。
+:::
+
+#### 常見陷阱
+
+##### 不要在監聽器 resolve 前呼叫 `unlisten()`
+
+`listen` 函式會回傳一個 Promise，該 Promise 會 resolve 為 `unlisten` 控制代碼。
+如果你沒有 await 它，`unlisten` 保存的會是 Promise 而非函式，
+因此呼叫 `unlisten()` 會拋出 `TypeError`，且監聽器永遠不會被移除：
+
+```js ignore
+// Wrong: unlisten is called before the listener is registered
+const unlisten = listen('sync-complete', (event) => {
+  console.log('sync finished');
+});
+unlisten(); // unlisten is a Promise here, not a function -- the listener is not cleaned up
+```
+
+```js
+import { listen } from '@tauri-apps/api/event';
+// ---cut---
+// Correct: await the Promise to get the unlisten handle
+const unlisten = await listen('sync-complete', (event) => {
+  console.log('sync finished');
+});
+// Now you can store and call it later, e.g. in a cleanup function
+unlisten();
+```
+
+##### setup hook 的時機
+
+在 React、Vue 與 Svelte 等框架中，setup 或 mount hook 會在
+元件完全渲染之前執行。如果你在 setup 期間監聽事件，
+請確保事件處理器不依賴尚未渲染的 DOM 元素，
+或將監聽器註冊延後到 mount 之後執行的 effect／hook。
+
+```jsx
+import { useEffect, useRef } from 'react';
+import { listen } from '@tauri-apps/api/event';
+
+// Wrong: DOM ref may not be available yet
+function MyComponent() {
+  const ref = useRef(null);
+  listen('scroll-to', (event) => {
+    ref.current.scrollIntoView(); // ref.current may be null during setup
+  });
+  return <div ref={ref} />;
+}
+```
+
+```jsx
+import { useEffect, useRef } from 'react';
+import { listen } from '@tauri-apps/api/event';
+// ---cut---
+// Correct: use useEffect which runs after the component mounts
+function MyComponent() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const unlisten = listen('scroll-to', (event) => {
+      ref.current?.scrollIntoView();
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+  return <div ref={ref} />;
+}
+```
+
+##### 事件順序與非同步監聽器
+
+事件監聽器會依註冊順序被呼叫，但如果監聽器
+是非同步的，且事件發送者快速連續傳送多個事件，
+監聽器可能會以不同順序處理事件。若需要有序、高吞吐量的
+資料傳遞，請考慮使用 [Channels](/zh-tw/develop/calling-frontend/#channels)，
+而非事件系統。
+
+#### 各框架的清理範例
+
+使用前端框架時，你應該在元件卸載時清理事件監聽器，
+以避免記憶體洩漏與重複的處理器。
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Tabs>
+<TabItem label="React">
+
+```tsx
+import { useEffect, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
+
+function DownloadTracker() {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const unlisten = listen<number>('download-progress', (event) => {
+      setProgress(event.payload);
+    });
+
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  return <div>Download progress: {progress}%</div>;
+}
+```
+
+</TabItem>
+<TabItem label="Vue">
+
+```vue
+<script setup lang="ts">
+import { ref, onMounted, onUnmounted } from 'vue';
+import { listen } from '@tauri-apps/api/event';
+
+const progress = ref(0);
+let unlistenPromise;
+
+onMounted(() => {
+  unlistenPromise = listen<number>('download-progress', (event) => {
+    progress.value = event.payload;
+  });
+});
+
+onUnmounted(() => {
+  unlistenPromise?.then((fn) => fn());
+});
+</script>
+
+<template>
+  <div>Download progress: {{ progress }}%</div>
+</template>
+```
+
+</TabItem>
+<TabItem label="Svelte">
+
+```svelte
+<script lang="ts">
+import { listen } from '@tauri-apps/api/event';
+
+let progress = $state(0);
+
+$effect(() => {
+  const unlistenPromise = listen<number>(
+    'download-progress',
+    (event) => {
+      progress = event.payload;
+    }
+  );
+
+  return () => {
+    unlistenPromise.then((unlisten) => unlisten());
+  };
+});
+</script>
+
+<div>Download progress: {progress}%</div>
+```
+
+</TabItem>
+</Tabs>
+
+此外，Tauri 還提供了一個只監聽事件一次的工具函式：
+
+```js
+import { once } from '@tauri-apps/api/event';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+
+once('ready', (event) => {});
+
+const appWebview = getCurrentWebviewWindow();
+appWebview.once('ready', () => {});
+```
+
+:::note
+在前端發出的事件也會觸發由這些 API 註冊的監聽器。
+更多資訊請參閱[從前端呼叫 Rust]文件。
+:::
+
+#### 在 Rust 中監聽事件
+
+全域事件與 webview 專屬事件也會傳遞給在 Rust 中註冊的監聽器。
+
+- 監聽全域事件
+
+  ```rust title="src-tauri/src/lib.rs"
+  use tauri::Listener;
+  # #[derive(serde::Deserialize)]
+  # struct DownloadStarted {
+  #   url: String,
+  # }
+
+  #[cfg_attr(mobile, tauri::mobile_entry_point)]
+  pub fn run() {
+    tauri::Builder::default()
+      .setup(|app| {
+        app.listen("download-started", |event| {
+          if let Ok(payload) = serde_json::from_str::<DownloadStarted>(&event.payload()) {
+            println!("downloading {}", payload.url);
+          }
+        });
+        Ok(())
+      })
+      .run(tauri::generate_context!())
+      .expect("error while running tauri application");
+  }
+  ```
+
+- 監聽 webview 專屬事件
+
+  ```rust title="src-tauri/src/lib.rs"
+  use tauri::{Listener, Manager};
+
+  #[cfg_attr(mobile, tauri::mobile_entry_point)]
+  pub fn run() {
+    tauri::Builder::default()
+      .setup(|app| {
+        let webview = app.get_webview_window("main").unwrap();
+        webview.listen("logged-in", |event| {
+          let session_token = event.payload();
+          // save token..
+        });
+        Ok(())
+      })
+      .run(tauri::generate_context!())
+      .expect("error while running tauri application");
+  }
+  ```
+
+使用 [`Emitter`] 函式從 Rust 發出的事件也會傳遞給這些監聽器，
+因此你也可以使用事件在 Rust 程式碼的不同部分之間通訊：
+
+```rust
+# use tauri::{Emitter, Listener};
+# let app: &mut tauri::App = todo!();
+app.listen("job-finished", |event| {
+  println!("job finished with {}", event.payload());
+});
+
+// somewhere else in your Rust code, e.g. a background task
+app.emit("job-finished", 42).unwrap();
+```
+
+`listen` 函式會在應用程式的整個生命週期內保持事件監聽器處於註冊狀態。
+若要停止監聽某個事件，你可以使用 `unlisten` 函式：
+
+```rust
+# use tauri::Listener;
+# let app: &mut tauri::App = todo!();
+// unlisten outside of the event handler scope:
+let event_id = app.listen("download-started", |event| {});
+app.unlisten(event_id);
+
+// unlisten when some event criteria is matched
+let handle = app.handle().clone();
+app.listen("status-changed", move |event| {
+  if event.payload() == "\"ready\"" {
+    handle.unlisten(event.id());
+  }
+});
+```
+
+此外，Tauri 還提供了一個只監聽事件一次的工具函式：
+
+```rust
+# use tauri::Listener;
+# let app: &mut tauri::App = todo!();
+app.once("ready", |event| {
+  println!("app is ready");
+});
+```
+
+在這種情況下，事件監聽器在第一次觸發後會立即取消註冊。
+
+[從前端呼叫 Rust]: /zh-tw/develop/calling-rust/
+[`Emitter`]: https://docs.rs/tauri/2/tauri/trait.Emitter.html

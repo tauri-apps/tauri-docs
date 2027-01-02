@@ -1,0 +1,71 @@
+---
+title: AppImage
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+`AppImage` 是一種發布格式，不依賴系統已安裝的套件，而是將應用程式所需的所有相依項目與檔案一併封裝。因此，輸出檔案較大，但更容易發布，因為許多 Linux 發行版都支援它，而且無需安裝即可執行。使用者只需讓檔案可執行（`chmod a+x MyProject.AppImage`），然後即可執行它（`./MyProject.AppImage`）。
+
+AppImage 很方便，如果您無法針對發行版的套件管理員製作套件，它能簡化發布程序。不過，使用時仍應謹慎，因為檔案大小會從 2-6 MB 增加到 70 MB 以上。
+
+:::note
+
+macOS 與 Linux 上的 GUI 應用程式不會繼承您 shell dotfiles（`.bashrc`、`.bash_profile`、`.zshrc` 等）中的 `$PATH`。請參閱 Tauri 的 [fix-path-env-rs](https://github.com/tauri-apps/fix-path-env-rs) crate 來修復此問題。
+
+:::
+
+## 限制
+
+glibc 等核心程式庫經常會破壞與舊系統的相容性。因此，您必須使用您打算支援的最舊基礎系統來建置 Tauri 應用程式，而該系統同時也要提供 Tauri v2 所需的 WebKitGTK 4.1 套件。Ubuntu 22.04 與 Debian 12 是合適的基準範例，因為它們的標準套件儲存庫提供 `libwebkit2gtk-4.1-dev`。在較新的基礎系統上建置可能會提高您的應用程式所需的最低 glibc 版本，因此在舊系統上執行時，您可能會遇到類似 `/usr/lib/libc.so.6: version 'GLIBC_2.33' not found` 的執行階段錯誤。我們建議使用 Docker 容器或 GitHub Actions 來建置 Linux 版 Tauri 應用程式。
+
+如需更多資訊，請參閱 issue [tauri-apps/tauri#1355](https://github.com/tauri-apps/tauri/issues/1355) 與 [rust-lang/rust#57497](https://github.com/rust-lang/rust/issues/57497)，以及 [AppImage 指南](https://docs.appimage.org/reference/best-practices.html#binaries-compiled-on-old-enough-base-system)。
+
+## 透過 GStreamer 支援多媒體
+
+如果您的應用程式會播放音訊／視訊，您需要啟用 `tauri.conf.json > bundle > linux > appimage > bundleMediaFramework`。這會增加 AppImage 封裝的大小，以包含媒體播放所需的額外 gstreamer 檔案。此旗標目前僅在 Ubuntu 建置系統上完整支援。請確保您的建置系統擁有應用程式在執行階段可能需要的所有外掛。
+
+:::caution
+
+`ugly` 套件中的 GStreamer 外掛，其授權方式可能使它們難以作為您應用程式的一部分發布。
+
+:::
+
+{/* TODO: Add some reference links for gst setup/plugins */}
+
+## 自訂檔案
+
+若要在 AppImage 中包含您不想透過 Tauri 的 [`resources` 功能](/zh-tw/develop/resources/)包含的自訂檔案，您可以在 `tauri.conf.json > bundle > linux > appimage > files` 中提供檔案或資料夾清單。設定物件會將 AppImage 中的路徑對應到檔案系統上檔案的路徑，該路徑相對於 `tauri.conf.json` 檔案。以下為設定範例：
+
+```json title="tauri.conf.json"
+{
+  "bundle": {
+    "linux": {
+      "appimage": {
+        "files": {
+          "/usr/share/README.md": "../README.md", // copies the ../README.md file to <appimage>/usr/share/README.md
+          "/usr/assets": "../assets/" // copies the entire ../assets directory to <appimage>/usr/assets
+        }
+      }
+    }
+  }
+}
+```
+
+:::note
+
+請注意，目的地路徑目前必須以 `/usr/` 開頭。
+
+:::
+
+## ARM 裝置的 AppImage
+
+:::note[2025 年 8 月更新]
+Github 已[發布](https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/#get-started)公開可用的 `ubuntu-22.04-arm` 與 `ubuntu-24.04-arm` runner。您可以使用它們建置應用程式，無需任何變更，一般建置約需 10 分鐘。
+:::
+
+Tauri 使用的 AppImage 工具 `linuxdeploy` 目前[不支援交叉編譯] ARM AppImage。這表示 ARM AppImage 只能在 ARM 裝置或模擬器上建置。
+
+請參閱我們的 [GitHub Action 指南](/zh-tw/distribute/pipelines/github/#arm-runner-編譯)，其中有利用 QEMU 建置應用程式的工作流程範例。請注意，這非常慢，僅建議在 Build Minutes 免費的公開儲存庫中使用。在私人儲存庫中，GitHub 的 ARM runner 應該更具成本效益，也更容易設定。
+
+[不支援交叉編譯]: https://github.com/linuxdeploy/linuxdeploy/issues/258

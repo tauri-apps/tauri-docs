@@ -1,0 +1,146 @@
+---
+title: Asset 通訊協定範圍
+description: 設定 app.security.assetProtocol，讓 WebView 能安全載入本機檔案，包括 FsScope、requireLiteralLeadingDot 與動態路徑。
+sidebar:
+  order: 5
+i18nReady: true
+---
+
+Tauri 可以透過 **asset** 自訂通訊協定，將磁碟上的檔案提供給 WebView（例如你在前端使用 [`convertFileSrc`](/zh-tw/reference/javascript/api/namespacecore/#convertfilesrc) 時）。路徑是否允許，由 `tauri.conf.json` 中的 **`app.security.assetProtocol`** 控制。
+
+你必須將 **`enable`** 設為 `true`，並定義 **`scope`**，列出哪些檔案系統路徑可以公開。執行階段解析出的路徑必須符合該範圍，否則 WebView 會拒絕載入（通常會出現類似「asset protocol not configured to allow the path」的錯誤）。
+
+`asset:` 來源的內容安全性政策（Content Security Policy）記錄在[內容安全性政策（CSP）](/zh-tw/security/csp/)頁面。本頁著重於**範圍（scope）**，以及它與 glob 和隱藏路徑片段的互動方式。
+
+## `scope` 的定義方式
+
+`assetProtocol.scope` 使用與其他檔案系統相關設定相同的 **`FsScope`** 型別：可以是允許的 glob 模式組成的 **JSON 陣列**，也可以是包含 `allow`、選用的 `deny` 與選用的 `requireLiteralLeadingDot` 的 **JSON 物件**。關於「範圍」在 Tauri 安全模型中的整體位置，請參閱[指令範圍](/zh-tw/security/scope/)。
+
+模式可以以**基底目錄變數**開頭（例如 `$HOME`、`$CACHE`、`$APPCACHE`、`$APPDATA`、`$RESOURCE`）。你的應用程式可以依賴的完整變數集合，請參閱[路徑／基底目錄 API](/zh-tw/reference/javascript/api/namespacepath/#basedirectory)。
+
+載入 asset 時解析出的路徑通常是**絕對路徑**（在 Linux 上通常位於 `/home/...` 之下）。像 `["*/**"]` 這樣的模式通常**不會**符合這些路徑，因為它無法對應開頭的 `/` 或基底目錄變數。建議使用 `$HOME/**/*`、`/home/username/**/*`，或與解析後路徑相對應的其他形式。
+
+### 陣列形式（僅允許的路徑）
+
+當你只需要固定的允許清單，且預設的 glob 行為已足夠時，可以使用清單：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "app": {
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$APPCACHE/**/*", "$RESOURCE/**/*"]
+      }
+    }
+  }
+}
+```
+
+使用陣列形式時，你**無法**設定 `requireLiteralLeadingDot`；如需設定，請使用下方的物件形式。
+
+### 物件形式（`allow`、`deny`、`requireLiteralLeadingDot`）
+
+當你需要 **deny** 規則，或要改變**開頭點號**的比對方式時，請使用物件：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "app": {
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": ["$APPCACHE/**/*"],
+          "deny": ["$APPCACHE/**/secrets/**"]
+        }
+      }
+    }
+  }
+}
+```
+
+當兩者同時符合時，`deny` 的優先順序高於 `allow`。
+
+## Unix：以 `.` 開頭的路徑片段
+
+在 Unix 上，`requireLiteralLeadingDot` 預設為 **`true`**。此時，`*`、`?`、`**` 和 `[...]` 等萬用字元**不會比對以** `.` **開頭的路徑組成部分**（例如 `.cache` 或 `.ssh` 這類點檔案與點目錄）。
+
+因此，像 `$HOME/**` 這樣的模式可以允許 `/home/user/Documents/file.png`，但**不**允許 `/home/user/.cache/myapp/preview.png`，因為 `.cache` 是以點號開頭的組成部分。而明確寫出該片段的模式（例如 `$HOME/.cache/myapp/**`）則**可以**比對。
+
+若要在寬廣的 glob 下允許以點號開頭的組成部分，你可以在**物件** `scope` 上將 **`requireLiteralLeadingDot`** 設為 **`false`**（這會擴大 WebView 可載入的範圍，請仔細檢視）：
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "app": {
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "requireLiteralLeadingDot": false,
+          "allow": ["$HOME/**/*"]
+        }
+      }
+    }
+  }
+}
+```
+
+:::tip[在 Linux 風格的路徑上仍被阻擋？]
+
+當路徑經過**點目錄**（例如 `~/.cache/...`），而允許模式只在 `$HOME` 下使用 `**` 時，社群成員經常會遇到這個問題。具體範例與修正方式請參閱 [tauri#13788](https://github.com/tauri-apps/tauri/issues/13788) 的討論。
+
+:::
+
+## 以 `**/*` 取代單獨的 `**` 表示「此處以下的所有檔案」
+
+對於應比對目錄樹下**檔案**的 glob，建議使用 `**/*`（以及 `$DIR/**/*` 這類變體），而不是單獨的 `**`，這與其他 Tauri 路徑範例一致。當你想表達「此目錄以下遞迴的所有內容」時，單獨的 `**` 很容易誤用。
+
+## 高度寬鬆的設定（請極為謹慎使用）
+
+如果你刻意需要最寬廣的存取範圍，**且**需要以點號開頭的片段，維護者建議的形式如下。**這不是預設建議**；它會增加隱藏與敏感檔案的暴露風險。
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "app": {
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "requireLiteralLeadingDot": false,
+          "allow": ["**/*"]
+        }
+      }
+    }
+  }
+}
+```
+
+:::caution
+
+除非你有充分理由且瞭解安全取捨，否則請優先使用**較窄**的目錄（`$APPCACHE`、`$RESOURCE`、`$HOME` 下的單一應用程式子資料夾等），而不是寬廣的 `$HOME/**/*` 或 `**/*`。
+
+:::
+
+## 靜態設定與動態選擇的路徑
+
+**`tauri.conf.json`** 中的項目描述的是**靜態**的 allow/deny 模式。它們無法取代使用者在執行階段挑選任意資料夾或檔案的工作流程（例如使用 **dialog** 外掛程式）：這些路徑可能需要使用 [**persisted-scope**](/zh-tw/plugin/persisted-scope/) 外掛程式在重新啟動後**持久化**。
+
+若要透過該外掛程式持久化 **asset**／通訊協定相關的範圍，請在 `src-tauri/Cargo.toml` 中啟用它的 **`protocol-asset`** Cargo 功能，例如：
+
+```toml
+tauri-plugin-persisted-scope = { version = "2", features = ["protocol-asset"] }
+```
+
+請依照外掛程式指南所述，在 **`tauri_plugin_persisted_scope`** 之前註冊 **`tauri_plugin_fs`**。
+
+## 疑難排解
+
+| 症狀 | 檢查事項 |
+| --- | --- |
+| 「asset protocol not configured to allow the path」 | 路徑必須符合 **`allow`** 模式；**`deny`** 會覆蓋 **`allow`**。請使用**絕對**模式，或與磁碟上路徑解析方式相符的 **`$VAR`/`$HOME`** 風格變數。 |
+| 一般資料夾可以，但 **`.cache`**／**`.config`** 之下不行 | 在 Unix 上，這是預設的 **`requireLiteralLeadingDot`** 行為：在模式中使用字面的 `.segment`，或在物件 `scope` 中設定 **`requireLiteralLeadingDot`: `false`**（請參閱 [tauri#13788](https://github.com/tauri-apps/tauri/issues/13788)）。 |
+| 使用者在執行階段挑選了資料夾；重新啟動後仍被阻擋 | 你可能需要啟用 **`protocol-asset`** 功能的 [**persisted-scope**](/zh-tw/plugin/persisted-scope/)，而不只是 `tauri.conf.json` 項目。 |
+| 寬廣的 `**` 似乎不正確 | 對於以檔案為導向的 glob，請嘗試 `**/*`；關於 bundle 資源中類似的 `**` 與 `**/*` 指導，請參閱[嵌入其他檔案](/zh-tw/develop/resources/)。 |
+| 像 `["*/**"]` 的範圍在 Linux 上永遠不符合 | 解析出的路徑是**絕對路徑**；請使用 **`$...` 變數**、開頭的 **`/`**，或與實際路徑相符的其他模式（見上文）。 |
+
+`assetProtocol` 與 `FsScope` 的權威 Rust 型別位於 Tauri 的 [`config.rs`](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-utils/src/config.rs)（`AssetProtocolConfig`、`FsScope`）。產生的[設定參考](/zh-tw/reference/config/)可能會以精簡或難以閱讀的方式呈現巢狀的 `FsScope` 欄位；如果那裡有不清楚之處，請交叉參閱本頁與[檔案系統外掛程式](/zh-tw/plugin/file-system/)的 `requireLiteralLeadingDot` 章節（外掛程式設定為其自身的範圍使用相同的選項名稱）。如果參考文件仍未清楚記錄這些欄位，請考慮在 **tauri-docs** 儲存庫開啟 issue，以便改善設定產生器。

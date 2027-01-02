@@ -1,0 +1,23 @@
+---
+title: 測試
+description: 在 Tauri runtime 內外進行測試的技巧
+sidebar:
+  order: 10
+  label: 總覽
+i18nReady: true
+---
+
+Tauri 支援使用模擬 runtime（mock runtime）進行單元測試與整合測試。在模擬 runtime 下，不會執行原生的
+webview 程式庫。[在此查看更多關於模擬 runtime 的資訊]。
+
+Tauri 也支援使用 WebDriver 協定進行端對端測試。[WebdriverIO Tauri 測試]
+支援 Windows、Linux 與 macOS；WebDriver 協定也可以在 Windows 與 Linux 上直接驅動，因為 macOS
+沒有提供桌面版 WebDriver 用戶端。[在此查看更多關於 WebDriver 支援的資訊]。
+
+我們提供 [tauri-action] 協助執行 GitHub Actions，但只要每個平台都安裝了編譯所需的程式庫，
+任何 CI/CD 執行器都可以與 Tauri 搭配使用。
+
+[在此查看更多關於模擬 runtime 的資訊]: /zh-tw/develop/tests/mocking/
+[在此查看更多關於 WebDriver 支援的資訊]: /zh-tw/develop/tests/webdriver/
+[tauri-action]: https://github.com/tauri-apps/tauri-action
+[webdriverio tauri 測試]: https://webdriver.io/docs/desktop-testing/tauri

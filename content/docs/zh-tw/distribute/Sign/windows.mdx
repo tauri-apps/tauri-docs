@@ -1,0 +1,331 @@
+---
+title: Windows 程式碼簽署
+sidebar:
+  label: Windows
+  order: 12
+i18nReady: true
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+在 Windows 上需要程式碼簽署，才能讓您的應用程式上架 [Microsoft Store]，並避免在從瀏覽器下載時出現 [SmartScreen] 警告，指出您的應用程式不受信任且無法啟動。
+
+只要您的終端使用者不介意忽略 [SmartScreen] 警告，或使用者不是透過瀏覽器下載，在 Windows 上執行您的應用程式並不需要簽署。
+例外情況是開啟了 [Smart App Control] 的 Windows 11：它會封鎖未知的未簽署應用程式，即使它們不是從瀏覽器下載的，而且使用者無法允許單一應用程式，只能完全關閉 Smart App Control。
+本指南涵蓋透過 OV（Organization Validated）憑證與 Azure Key Vault 進行簽署。
+如果您使用本文未記載的任何其他簽署機制，例如 EV（Extended Validation）憑證，
+請查看您的憑證發行者文件，並參閱[自訂簽署命令](#自訂簽署命令)章節。
+
+## OV 憑證
+
+:::danger
+
+本指南僅適用於 2023 年 6 月 1 日之前取得的 OV 程式碼簽署憑證！對於使用 EV 憑證以及在該日期之後取得的 OV 憑證進行程式碼簽署，請改為查閱您的憑證發行者文件。
+
+:::
+
+:::note
+
+自 2024 年起，EV 憑證不再讓您的應用程式立即獲得 Microsoft SmartScreen 的信譽。Microsoft 已於 2024 年從其 Trusted Root Program 中移除 EV 程式碼簽署憑證的特殊待遇，因此 EV 與 OV 憑證現在以相同方式建立 SmartScreen 信譽，新簽署的版本使用任一種都可能顯示警告。請參閱 Microsoft 的 [SmartScreen reputation for Windows app developers](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) 與 [Current status of Windows app distribution features](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/distribution-feature-status#smartscreen-reputation-ev-certificates-no-longer-grant-instant-bypass)。
+
+OV 憑證通常較便宜，個人也可以取得。無論使用哪一種憑證，在檔案與憑證建立足夠信譽之前，Microsoft SmartScreen 都可能在使用者下載應用程式時顯示警告。使用同一張憑證簽署每個版本，可讓信譽延續到各版本。您可以選擇[將應用程式提交]給 Microsoft 進行手動審查。雖然不保證，但如果應用程式不包含任何惡意程式碼，Microsoft 可能會給予額外信譽，並可能移除該特定上傳檔案的警告。
+
+請參閱[比較](https://www.digicert.com/difference-between-dv-ov-and-ev-ssl-certificates)，瞭解 OV 與 EV 憑證的更多資訊。
+
+:::
+
+### 先決條件
+
+- Windows - 您大概可以使用其他平台，但本教學使用 Powershell 的原生功能。
+- 一個可運作的 Tauri 應用程式
+- 程式碼簽署憑證 - 您可以在 [Microsoft 文件]所列的服務上取得。非 EV 憑證的發行機構可能比該清單所列的更多，請自行比較並自行承擔選擇的風險。
+  - 請務必取得**程式碼簽署**憑證，SSL 憑證無法使用！
+
+### 開始使用
+
+我們需要做幾件事來讓 Windows 準備好進行程式碼簽署。這包括將憑證轉換為特定格式、安裝此憑證，以及從憑證解碼所需的資訊。
+
+<Steps>
+
+1. #### 將您的 `.cer` 轉換為 `.pfx`
+   - 您將需要以下項目：
+     - 憑證檔案（我的是 `cert.cer`）
+     - 私密金鑰檔案（我的是 `private-key.key`）
+
+   - 開啟命令提示字元，並使用 `cd Documents/Certs` 切換到您目前的目錄
+
+   - 使用 `openssl pkcs12 -export -in cert.cer -inkey private-key.key -out certificate.pfx` 將您的 `.cer` 轉換為 `.pfx`
+
+   - 系統會提示您輸入匯出密碼，**不要忘記它！**
+
+2. #### 將您的 `.pfx` 檔案匯入 keystore。
+   - 現在我們需要匯入 `.pfx` 檔案。
+
+   - 使用以下方式將您的匯出密碼指派給變數 `$WINDOWS_PFX_PASSWORD = 'MYPASSWORD'`
+
+   - 現在使用以下方式匯入憑證 `Import-PfxCertificate -FilePath certificate.pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString -String $WINDOWS_PFX_PASSWORD -Force -AsPlainText)`
+
+3. #### 準備變數
+   - 啟動 ➡️ `certmgr.msc` 以開啟個人憑證管理，然後開啟 Personal/Certificates。
+
+   - 找到我們剛匯入的憑證並按兩下它，然後按一下 Details 索引標籤。
+
+   - 簽章雜湊演算法就是我們的 `digestAlgorithm`。（提示：這很可能是 `sha256`）
+
+   - 向下捲動到 Thumbprint。應該有一個類似 `A1B1A2B2A3B3A4B4A5B5A6B6A7B7A8B8A9B9A0B0` 的值。這就是我們的 `certificateThumbprint`。
+
+   - 我們還需要一個時間戳記 URL；這是用來驗證憑證簽署時間的時間伺服器。我使用 `http://timestamp.comodoca.com`，但您取得憑證的機構大概也有一個。
+
+</Steps>
+
+### 準備 `tauri.conf.json` 檔案
+
+1. 現在我們有了 `certificateThumbprint`、`digestAlgorithm` 與 `timestampUrl`，我們將開啟 `tauri.conf.json`。
+
+2. 在 `tauri.conf.json` 中，您會找到 `tauri` -> `bundle` -> `windows` 區段。其中有三個變數用於我們擷取的資訊。請如下填寫。
+
+```json tauri.conf.json
+"windows": {
+        "certificateThumbprint": "A1B1A2B2A3B3A4B4A5B5A6B6A7B7A8B8A9B9A0B0",
+        "digestAlgorithm": "sha256",
+        "timestampUrl": "http://timestamp.comodoca.com"
+}
+```
+
+3. 儲存並執行 `tauri build`
+
+4. 在主控台輸出中，您應該會看到以下輸出。
+
+```
+info: signing app
+info: running signtool "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.19041.0\\x64\\signtool.exe"
+info: "Done Adding Additional Store\r\nSuccessfully signed: APPLICATION FILE PATH HERE
+```
+
+這表示您已成功簽署 `.exe`。
+
+就是這樣！您已成功為 Tauri 應用程式設定 Windows 簽署。
+
+### 使用 GitHub Actions 簽署您的應用程式。
+
+我們也可以建立一個工作流程，使用 GitHub actions 簽署應用程式。
+
+#### GitHub 密鑰
+
+我們需要新增幾個 GitHub 密鑰，以正確設定 GitHub Action。這些可以任意命名。
+
+- 您可以查看[加密密鑰]指南，瞭解如何新增 GitHub 密鑰。
+
+我們使用的密鑰如下
+
+|        GitHub 密鑰        |                                                        變數的值                                                         |
+| :--------------------------: | :-------------------------------------------------------------------------------------------------------------------------------: |
+|     WINDOWS_CERTIFICATE      | 您的 .pfx 憑證的 Base64 編碼版本，可以使用此命令完成 `certutil -encode certificate.pfx base64cert.txt` |
+| WINDOWS_CERTIFICATE_PASSWORD |                                 建立憑證 .pfx 時使用的憑證匯出密碼                                  |
+
+#### 工作流程修改
+
+1. 我們需要在工作流程中新增一個步驟，將憑證匯入 Windows 環境。此工作流程完成以下事項
+   1. 將 GitHub 密鑰指派給環境變數
+   2. 建立新的 `certificate` 目錄
+   3. 將 `WINDOWS_CERTIFICATE` 匯入 tempCert.txt
+   4. 使用 `certutil` 將 tempCert.txt 從 base64 解碼為 `.pfx` 檔案。
+   5. 移除 tempCert.txt
+   6. 將 `.pfx` 檔案匯入 Windows 的 Cert 存放區，並將 `WINDOWS_CERTIFICATE_PASSWORD` 轉換為安全字串，以供匯入命令使用。
+
+2. 我們將使用 [`tauri-action` 發布範本]。
+
+```yml
+name: 'publish'
+on:
+  push:
+    branches:
+      - release
+
+jobs:
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, ubuntu-latest, windows-latest]
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v2
+      - name: setup node
+        uses: actions/setup-node@v1
+        with:
+          node-version: 12
+      - name: install Rust stable
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+      - name: install webkit2gtk (ubuntu only)
+        if: matrix.platform == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-4.0
+      - name: install app dependencies and build it
+        run: yarn && yarn build
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: app-v__VERSION__ # the action automatically replaces \_\_VERSION\_\_ with the app version
+          releaseName: 'App v__VERSION__'
+          releaseBody: 'See the assets to download this version and install.'
+          releaseDraft: true
+          prerelease: false
+```
+
+3. 在 `-name: install app dependencies and build it` 正上方，您需要新增以下步驟
+
+```yml
+- name: import windows certificate
+  if: matrix.platform == 'windows-latest'
+  env:
+    WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+    WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+  run: |
+    New-Item -ItemType directory -Path certificate
+    Set-Content -Path certificate/tempCert.txt -Value $env:WINDOWS_CERTIFICATE
+    certutil -decode certificate/tempCert.txt certificate/certificate.pfx
+    Remove-Item -path certificate -include tempCert.txt
+    Import-PfxCertificate -FilePath certificate/certificate.pfx -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText)
+```
+
+4. 儲存並推送到您的儲存庫。
+
+5. 您的工作流程現在可以匯入您的 Windows 憑證並將它匯入 GitHub runner，實現自動化程式碼簽署！
+
+## Azure Key Vault
+
+您可以透過提供 Azure Key Vault 憑證與憑證資訊來簽署 Windows 執行檔。
+
+:::note
+本指南使用 [relic]，因為它支援以密鑰為基礎的驗證，不過如果您偏好，也可以設定替代工具。
+要下載 relic，請查看其 [releases 頁面][relic releases page] 或執行 `go install github.com/sassoftware/relic/v8@latest`。
+:::
+
+1. Key Vault
+
+在 [Azure Portal] 中，前往 [Key vaults 服務]，按一下「Create」按鈕建立新的 key vault。
+記住「Key vault name」，因為您需要該資訊來設定憑證 URL。
+
+2. 憑證
+
+建立 key vault 後，選取它並前往「Objects > Certificates」頁面建立新憑證，然後按一下「Generate/Import」按鈕。
+記住「Certificate name」，因為您需要該資訊來設定憑證 URL。
+
+3. Tauri 設定
+
+[relic] 使用設定檔案來決定應使用哪把簽署金鑰。對於 Azure Key Vault，您還需要憑證 URL。
+在 `src-tauri` 資料夾中建立 `relic.conf` 檔案，並設定 relic 使用您的憑證：
+
+```yml title=src-tauri/relic.conf
+tokens:
+  azure:
+    type: azure
+
+keys:
+  azure:
+    token: azure
+    id: https://\<KEY_VAULT_NAME\>.vault.azure.net/certificates/\<CERTIFICATE_NAME\>
+```
+
+請注意，您必須將 \<KEY_VAULT_NAME\> 與 \<CERTIFICATE_NAME\> 替換為前幾步中的適當名稱。
+
+要設定 Tauri 使用您的 Azure Key Vault 設定進行簽署，請變更 [bundle > windows > signCommand] 設定值：
+
+```json title=tauri.conf.json
+{
+  "bundle": {
+    "windows": {
+      "signCommand": "relic sign --file %1 --key azure --config relic.conf"
+    }
+  }
+}
+```
+
+4. 憑證資訊
+
+[relic] 必須向 Azure 驗證才能載入憑證。
+在 Azure 入口網站登陸頁面中，前往「Microsoft Entra ID」服務，然後前往「Manage > App registrations」頁面。
+按一下「New registration」建立新的應用程式。建立應用程式後，您會被重新導向到應用程式詳細資料頁面，在那裡可以看到「Application (client) ID」與「Directory (tenant) ID」值。
+將這些 ID 分別設定到 `AZURE_CLIENT_ID` 與 `AZURE_TENANT_ID` 環境變數。
+
+在「Manage > Certificates & secrets」頁面中，按一下「New client secret」按鈕，並將「Value」欄位中的文字設定為 `AZURE_CLIENT_SECRET` 環境變數。
+
+設定好所有憑證資訊後，返回您的 key vault 頁面，前往「Access control (IAM)」頁面。
+您必須將「Key Vault Certificate User」與「Key Vault Crypto User」角色指派給您新建的應用程式。
+
+設定好所有這些變數後，執行 `tauri build` 將產生已簽署的 Windows 安裝程式！
+
+## 自訂簽署命令
+
+在上方的 [Azure Key Vault](#azure-key-vault) 文件中，我們使用了一個強大的 Tauri Windows 簽署設定，強制 Tauri CLI 使用
+特殊的 shell 命令來簽署 Windows 安裝程式執行檔。[bundle > windows > signCommand] 設定選項可以用來使用任何能簽署 Windows 執行檔的 codesign 工具。
+
+:::tip
+從 Linux 與 macOS 電腦交叉編譯 Windows 安裝程式時，您**必須**使用自訂簽署命令，因為預設實作僅在 Windows 電腦上運作。
+:::
+
+[Azure Portal]: https://portal.azure.com
+[Key vaults 服務]: https://portal.azure.com/#browse/Microsoft.KeyVault%2Fvaults
+[Microsoft 文件]: https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-cert-manage
+[將應用程式提交]: https://www.microsoft.com/en-us/wdsi/filesubmission/
+[加密密鑰]: https://docs.github.com/en/actions/reference/encrypted-secrets
+[`tauri-action` 發布範本]: https://github.com/tauri-apps/tauri-action
+[relic]: https://github.com/sassoftware/relic
+[relic releases page]: https://github.com/sassoftware/relic/releases/
+[bundle > windows > signCommand]: /zh-tw/reference/config/#signcommand
+[SmartScreen]: https://en.wikipedia.org/wiki/Microsoft_SmartScreen
+[Smart App Control]: https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview
+[Microsoft Store]: https://apps.microsoft.com/
+
+## Azure Artifact Signing
+
+您可以透過提供 Azure Artifact Signing（先前稱為 Azure Code Signing／Azure Trusted Signing）憑證與憑證資訊來簽署 Windows 執行檔。如果您還沒有 Azure Artifact Signing 帳號，可以遵循這篇[教學](https://melatonin.dev/blog/code-signing-on-windows-with-azure-trusted-signing/)。
+
+### 先決條件
+
+如果您想使用 Github Actions 簽署，所有東西應該都已安裝。
+
+1. [Artifact Signing Account](https://learn.microsoft.com/en-us/azure/trusted-signing/quickstart?tabs=registerrp-portal,account-portal,certificateprofile-portal,deleteresources-portal) 與已設定的權限
+1. [.NET](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)（建議使用 .NET 8）
+1. [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-windows?tabs=azure-cli#install-or-update)
+1. [Signtool](https://learn.microsoft.com/en-us/dotnet/framework/tools/signtool-exe)（建議使用 Windows 11 SDK 10.0.26100.0 或更新版本）
+
+### 開始使用
+
+您需要安裝 [artifact-signing-cli](https://github.com/Levminer/artifact-signing-cli) 並設定您的環境變數。
+
+<Steps>
+
+1. #### 安裝 artifact-signing-cli
+   - `cargo install artifact-signing-cli`
+
+2. #### 設定環境變數
+   - artifact-signing-cli 需要設定以下環境變數，不要忘記將它們新增為 Github Actions [密鑰](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)：
+     - `AZURE_CLIENT_ID`：您的 [App Registration](https://melatonin.dev/blog/code-signing-on-windows-with-azure-trusted-signing/#step-4-create-app-registration-user-credentials) 的 client ID
+     - `AZURE_CLIENT_SECRET`：[App Registration](https://melatonin.dev/blog/code-signing-on-windows-with-azure-trusted-signing/#step-4-create-app-registration-user-credentials) 的 client secret
+     - `AZURE_TENANT_ID`：您的 Azure 目錄的 tenant ID，您也可以從 [App Registration](https://melatonin.dev/blog/code-signing-on-windows-with-azure-trusted-signing/#step-4-create-app-registration-user-credentials) 取得
+
+3. ### 修改您的 `tauri.conf.json` 檔案
+   - 您可以修改您的 `tauri.conf.json`，或為 Windows 建立專屬設定檔案。將 URL 與憑證名稱替換為您自己的值。
+     - -e：您的 Azure Artifact Signing 帳號的端點
+     - -a：您的 Azure Artifact Signing 帳號名稱
+     - -c：您的 Azure Artifact Signing 帳號中 Certificate profile 的名稱
+     - -d：已簽署內容的描述（選用）。簽署 .msi 安裝程式時，此描述會在 UAC 提示中顯示為安裝程式名稱；如果未設定，則會是隨機字元字串。
+
+   ```json title=tauri.conf.json
+   {
+     "bundle": {
+       "windows": {
+         "signCommand": "artifact-signing-cli -e https://wus2.codesigning.azure.net -a MyAccount -c MyProfile -d MyApp %1"
+       }
+     }
+   }
+   ```
+
+  </Steps>

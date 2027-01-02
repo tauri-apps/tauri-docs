@@ -1,0 +1,303 @@
+---
+title: 開發
+description: 與 Tauri 應用程式開發相關的主題，包括如何使用 Tauri API、前端與後端之間的溝通、設定、狀態管理、偵錯等
+sidebar:
+  label: 總覽
+i18nReady: true
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+現在你已經[完成所有設定](/zh-tw/start/)，可以開始使用 Tauri 執行你的應用程式了。
+
+如果你使用 UI 框架或 JavaScript 打包工具，你很可能有一個開發伺服器
+可以加快開發流程，因此如果你尚未設定應用程式的開發 URL 以及
+啟動它的指令碼，可以透過 [devUrl](/zh-tw/reference/config/#devurl) 與
+[beforeDevCommand](/zh-tw/reference/config/#beforedevcommand) 設定值來設定：
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "devUrl": "http://localhost:3000",
+    "beforeDevCommand": "npm run dev"
+  }
+}
+```
+
+:::note
+
+每個框架都有自己的開發工具。本文件無法涵蓋所有框架或隨時保持最新。
+
+請參閱你的框架文件以了解更多資訊，並確定要設定的正確值。
+
+:::
+
+:::note[命令執行的位置]
+
+`beforeDevCommand`、`beforeBuildCommand` 與 `beforeBundleCommand` 由 shell 執行（Linux 與 macOS 上為 `sh -c`，Windows 上為 `cmd /S /C`）。
+預設情況下，它們的工作目錄是你的前端資料夾：如果你執行 Tauri CLI 的資料夾包含 `package.json`，就是該資料夾，
+否則是第一個包含 `package.json` 的子資料夾（最多兩層深，例如 `apps/web`）。如果找不到 `package.json`，則使用 `src-tauri` 的父資料夾。
+
+若要在其他資料夾中執行命令，請使用物件形式並設定 `cwd`。相對 `cwd` 會從 `src-tauri` 資料夾（包含 `tauri.conf.json` 的資料夾）解析：
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../frontend"
+    }
+  }
+}
+```
+
+:::
+
+否則，如果你不使用 UI 框架或模組打包工具，你可以將 Tauri 指向你的前端原始碼，
+Tauri CLI 會為你啟動一個開發伺服器：
+
+```json title=tauri.conf.json
+{
+  "build": {
+    "frontendDist": "./src"
+  }
+}
+```
+
+請注意，在此範例中，`src` 資料夾必須包含 `index.html` 檔案，以及前端載入的任何其他資產。
+
+:::note[Windows 上的絕對路徑]
+
+`frontendDist` 接受 URL 或路徑。絕對 Windows 路徑（例如 `D:\dist` 或 `D:/dist`）會被解析為 scheme 為 `d` 的 URL，而不是目錄。
+若要使用絕對路徑，請加上延伸長度前綴 `\\?\`。在 `tauri.conf.json` 中，反斜線必須跳脫：
+
+```json
+"frontendDist": "\\\\?\\D:\\path\\to\\dist"
+```
+
+使用此前綴時，Windows 不會正規化 `/`，因此只能使用反斜線。相對路徑（例如 `../dist`）則照常運作。
+
+:::
+
+:::caution[純粹／原生開發伺服器的安全性]
+
+內建的 Tauri 開發伺服器不支援相互驗證
+或加密。你絕不應該在不受信任的網路上用它進行開發。
+更詳細的說明請參閱[開發伺服器安全性考量](/zh-tw/security/lifecycle/#development-server)。
+
+:::
+
+## 開發你的桌面應用程式
+
+若要為桌面開發應用程式，請執行 `tauri dev` 命令。
+
+<CommandTabs
+  npm="npm run tauri dev"
+  yarn="yarn tauri dev"
+  pnpm="pnpm tauri dev"
+  deno="deno task tauri dev"
+  bun="bun tauri dev"
+  cargo="cargo tauri dev"
+/>
+
+第一次執行此命令時，Rust 套件管理器可能需要**數分鐘**來下載並建置所有需要的套件。
+由於它們會被快取，後續建置會快得多，因為只需要重新建置你的程式碼。
+
+Rust 建置完成後，webview 會開啟並顯示你的 Web 應用程式。
+你可以修改 Web 應用程式，如果你的工具支援，webview 應該會像瀏覽器一樣自動更新。
+
+### 開啟 Web Inspector
+
+你可以透過在 webview 上按右鍵並點擊「Inspect（檢查）」，或
+在 Windows 與 Linux 上使用 `Ctrl + Shift + I` 快捷鍵、在 macOS 上使用 `Cmd + Option + I` 快捷鍵，開啟 Web Inspector 來偵錯你的應用程式。
+
+## 開發你的行動應用程式
+
+行動裝置開發與桌面開發的運作方式類似，但你必須改為執行 `tauri android dev` 或 `tauri ios dev`：
+
+<CommandTabs
+  npm="npm run tauri [android|ios] dev"
+  yarn="yarn tauri [android|ios] dev"
+  pnpm="pnpm tauri [android|ios] dev"
+  deno="deno task tauri [android|ios] dev"
+  bun="bun tauri [android|ios] dev"
+  cargo="cargo tauri [android|ios] dev"
+/>
+
+第一次執行此命令時，Rust 套件管理器可能需要**數分鐘**來下載並建置所有需要的套件。
+由於它們會被快取，後續建置會快得多，因為只需要重新建置你的程式碼。
+
+### 開發伺服器
+
+行動裝置上的開發伺服器運作方式與桌面類似，但如果你嘗試在實體 iOS 裝置上執行，
+你必須將其設定為監聽 Tauri CLI 提供的特定位址，該位址定義在 `TAURI_DEV_HOST` 環境變數中。
+此位址可以是公開網路位址（這是預設行為），也可以是 iOS 裝置實際的 TUN 位址——後者更安全，但目前
+需要 Xcode 才能連接到裝置。
+
+:::note
+預設情況下，實體 iOS 裝置會透過你機器的本機網路位址連到開發伺服器，因此兩者必須在同一個網路上。
+應用程式第一次連線時，iOS 會要求尋找本機網路上裝置的權限；請允許它，否則應用程式無法載入開發伺服器。
+:::
+
+若要使用 iOS 裝置的位址，你必須在執行 dev 命令之前開啟 Xcode，並確保你的裝置
+已透過 Window > Devices and Simulators 選單以網路連接。
+然後你必須執行 `tauri ios dev --force-ip-prompt` 來選擇 iOS 裝置位址（一個以 **::2** 結尾的 IPv6 位址）。
+
+為了讓開發伺服器監聽正確的主機以便 iOS 裝置存取，你必須調整其設定，
+在有提供 `TAURI_DEV_HOST` 值時使用該值。以下是 Vite 的設定範例：
+
+```js
+import { defineConfig } from 'vite';
+
+const host = process.env.TAURI_DEV_HOST;
+
+// https://vitejs.dev/config/
+export default defineConfig({
+  clearScreen: false,
+  server: {
+    host: host || false,
+    port: 1420,
+    strictPort: true,
+    hmr: host
+      ? {
+          protocol: 'ws',
+          host,
+          port: 1421,
+        }
+      : undefined,
+  },
+});
+```
+
+詳情請查看你的框架設定指南。
+
+:::note
+使用 [create-tauri-app](https://github.com/tauri-apps/create-tauri-app) 建立的專案會開箱即用地
+為行動裝置開發設定你的開發伺服器。
+:::
+
+### 裝置選擇
+
+預設情況下，行動裝置 dev 命令會嘗試在已連接的裝置上執行你的應用程式，
+若失敗則會提示你選擇要使用的模擬器。
+若要事先定義執行目標，你可以將裝置或模擬器名稱作為引數提供：
+
+<CommandTabs
+  npm="npm run tauri ios dev 'iPhone 15'"
+  yarn="yarn tauri ios dev 'iPhone 15'"
+  pnpm="pnpm tauri ios dev 'iPhone 15'"
+  deno="deno task tauri ios dev 'iPhone 15'"
+  bun="bun tauri ios dev 'iPhone 15'"
+  cargo="cargo tauri ios dev 'iPhone 15'"
+/>
+
+### 使用 Xcode 或 Android Studio
+
+或者，你可以選擇使用 Xcode 或 Android Studio 來開發應用程式。
+這可以幫助你透過 IDE 而非命令列工具來排除一些開發問題。
+若要開啟行動裝置 IDE 而不是在已連接的裝置或模擬器上執行，請使用 `--open` 旗標：
+
+<CommandTabs
+  npm="npm run tauri [android|ios] dev --open"
+  yarn="yarn tauri [android|ios] dev --open"
+  pnpm="pnpm tauri [android|ios] dev --open"
+  deno="deno task tauri [android|ios] dev --open"
+  bun="bun tauri [android|ios] dev --open"
+  cargo="cargo tauri [android|ios] dev --open"
+/>
+
+:::note
+如果你打算在實體 iOS 裝置上執行應用程式，你還必須提供 `--host` 引數，
+且你的開發伺服器必須使用 `process.env.TAURI_DEV_HOST` 值作為主機。
+詳情請參閱你的框架設定指南。
+
+<CommandTabs
+  npm="npm run tauri [android|ios] dev --open --host"
+  yarn="yarn tauri [android|ios] dev --open --host"
+  pnpm="pnpm tauri [android|ios] dev --open --host"
+  deno="deno task tauri [android|ios] dev --open --host"
+  bun="bun tauri [android|ios] dev --open --host"
+  cargo="cargo tauri [android|ios] dev --open --host"
+/>
+:::
+
+:::caution
+若要使用 Xcode 或 Android Studio，Tauri CLI 處理程序**必須**保持執行且**不能**被終止。
+建議使用 `tauri [android|ios] dev --open` 命令，並讓處理程序保持存活，直到你關閉 IDE。
+:::
+
+### 開啟 Web Inspector
+
+- iOS
+
+  必須使用 Safari 才能存取 iOS 應用程式的 Web Inspector。
+
+  在 Mac 上開啟 Safari，從選單列選擇 **Safari > Settings（設定）**，點擊 **Advanced（進階）**，然後選取 **Show features for web developers（顯示網頁開發人員功能）**。
+
+  如果你在實體裝置上執行，必須在 **Settings（設定）> Safari > Advanced（進階）** 中啟用 **Web Inspector**。
+
+  完成所有步驟後，你應該會在 Safari 中看到 **Develop（開發）** 選單，其中可以找到已連接的裝置與要檢查的應用程式。
+  選擇你的裝置或模擬器，並點擊 **localhost** 以開啟 Safari 開發者工具視窗。
+
+- Android
+
+  模擬器預設啟用檢查器，但你必須為實體裝置啟用它。
+  將 Android 裝置連接到電腦，開啟 Android 裝置上的**設定**應用程式，選擇**關於**，捲動到 Build Number（版本號碼），並點按 7 次。
+  這將啟用 Android 裝置的開發人員模式與**開發人員選項**設定。
+
+  若要在裝置上啟用應用程式偵錯，你必須進入**開發人員選項**設定，開啟開發人員選項開關，
+  並啟用 **USB 偵錯**。
+
+  :::note
+  每個 Android 發行版都有自己的方式來啟用開發人員模式。詳情請查看製造商的文件。
+  :::
+
+  Android 的 Web Inspector 由 Google Chrome 的 DevTools 提供支援，可透過在電腦的 Chrome 瀏覽器中前往 `chrome://inspect` 存取。
+  如果你的 Android 應用程式正在執行，你的裝置或模擬器應該會出現在遠端裝置清單中，你可以
+  點擊與裝置對應項目上的 **inspect** 來開啟開發者工具。
+
+### 疑難排解
+
+1. 在 Xcode 上執行建置指令碼時出錯
+
+Tauri 透過建立一個建置階段（build phase）來掛接到 iOS Xcode 專案，該階段會執行 Tauri CLI，將 Rust 原始碼編譯為
+在執行期載入的程式庫。建置階段在 Xcode 處理程序的上下文中執行，因此它可能無法
+使用 shell 修改（例如 PATH 新增），所以使用 Node.js 版本管理器等工具時要小心，因為它們可能不相容。
+
+2. 首次執行 iOS 應用程式時的網路權限提示
+
+當你第一次執行 `tauri ios dev` 時，可能會看到 iOS 提示你授予尋找並連接到
+本機網路上裝置的權限。由於要從 iOS 裝置存取開發伺服器，
+它必須暴露在本機網路上，因此需要此權限。若要在裝置上執行應用程式，你必須點擊 Allow（允許）並重新啟動應用程式。
+
+## 對原始碼變更做出反應
+
+與 webview 即時反映變更的方式類似，
+`tauri dev` 會監看你的 `src-tauri` 資料夾及其在工作區中相依的 crate 是否有變更，
+因此每當你修改它們時，應用程式會自動重新建置並重新啟動。
+
+你可以在 `tauri dev` 命令上使用 `--no-watch` 旗標來停用此行為。
+
+若要忽略監看某些檔案，你可以建立 `.taurignore` 檔案，其運作方式與一般的 `.gitignore` 檔案相同：
+
+```txt title=".taurignore"
+build/
+src/generated/*.rs
+deny.toml
+```
+
+`.taurignore` 檔案通常放在 `src-tauri` 目錄或 [cargo 工作區](https://doc.rust-lang.org/cargo/reference/workspaces.html)根資料夾中。
+目前，`tauri dev` 會在被監看資料夾與 Cargo 工作區根資料夾的共同祖先內的任何位置尋找 `.taurignore` 檔案。
+
+## 使用瀏覽器 DevTools
+
+Tauri 的 API 只在你的應用程式視窗中運作，因此一旦你開始使用它們，就無法再用系統瀏覽器開啟前端。
+
+如果你偏好使用瀏覽器的開發者工具，你必須設定 [tauri-invoke-http](https://github.com/tauri-apps/tauri-invoke-http)，
+透過 HTTP 伺服器橋接 Tauri API 呼叫。
+
+## 原始碼控制
+
+在你的專案儲存庫中，你**應該**將 `src-tauri/Cargo.lock` 連同 `src-tauri/Cargo.toml` 一起提交到 git，
+因為 Cargo 使用 lockfile 來提供確定性建置。因此，建議所有應用程式都將
+其 `Cargo.lock` 納入版本控制。你**不應該**提交 `src-tauri/target` 資料夾或其任何內容。

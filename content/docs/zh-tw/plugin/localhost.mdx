@@ -1,0 +1,95 @@
+---
+title: Localhost
+description: 在正式版應用程式中使用 localhost 伺服器。
+plugin: localhost
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+<PluginLinks plugin={frontmatter.plugin} showJsLinks={false} />
+
+透過 localhost 伺服器公開你應用程式的資產，而不是使用預設的自訂通訊協定。
+
+:::caution
+
+這個外掛會帶來相當大的安全風險，只有在你知道自己在做什麼時才應該使用它。如果你不確定，請使用預設的自訂通訊協定實作。
+
+:::
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 localhost 外掛即可開始。
+
+<Tabs>
+
+    <TabItem label="自動">
+
+        使用你專案的套件管理器來新增相依性：
+
+        <CommandTabs npm="npm run tauri add localhost"
+        yarn="yarn run tauri add localhost"
+        pnpm="pnpm tauri add localhost"
+        deno="deno task tauri add localhost"
+        bun="bun tauri add localhost"
+        cargo="cargo tauri add localhost" />
+
+    </TabItem>
+
+    <TabItem label="手動">
+
+        <Steps>
+
+        1.  在 `src-tauri` 資料夾中執行以下命令，將外掛新增到專案在 `Cargo.toml` 中的相依性：
+
+            ```sh frame=none
+            cargo add tauri-plugin-localhost
+            ```
+
+        2.  修改 `lib.rs` 以初始化外掛：
+
+            ```rust title="src-tauri/src/lib.rs" ins={4}
+            #[cfg_attr(mobile, tauri::mobile_entry_point)]
+            pub fn run() {
+                tauri::Builder::default()
+                    .plugin(tauri_plugin_localhost::Builder::new(9527).build())
+                    .run(tauri::generate_context!())
+                    .expect("error while running tauri application");
+            }
+            ```
+
+        </Steps>
+
+</TabItem>
+
+</Tabs>
+
+## 使用方式
+
+localhost 外掛可在 Rust 中使用。
+
+```rust title="src-tauri/src/lib.rs" {4} {7-14}
+use tauri::{webview::WebviewWindowBuilder, WebviewUrl};
+
+pub fn run() {
+  let port: u16 = 9527;
+  tauri::Builder::default()
+      .plugin(tauri_plugin_localhost::Builder::new(port).build())
+      .setup(move |app| {
+          let url = format!("http://localhost:{}", port).parse().unwrap();
+          WebviewWindowBuilder::new(app, "main".to_string(), WebviewUrl::External(url))
+              .title("Localhost Example")
+              .build()?;
+          Ok(())
+      })
+      .run(tauri::generate_context!())
+      .expect("error while running tauri application");
+}
+```

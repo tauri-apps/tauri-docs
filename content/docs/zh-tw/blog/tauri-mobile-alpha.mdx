@@ -1,0 +1,44 @@
+---
+title: Tauri Mobile Alpha 版本發布公告
+date: 2022-12-09
+authors: [lucasfernog]
+excerpt: Tauri 行動版來了！第一個 alpha 版本 2.0.0-alpha.0 已發布。
+---
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+![Tauri 2.0 Launch Hero Image](./tauri_2_0_0_alpha_0/header.png)
+
+Tauri 行動版來了！第一個 alpha 版本 2.0.0-alpha.0 已發布。
+
+## 更新相依套件
+
+請確保將 NPM 與 Cargo 相依套件都更新至 2.0.0-alpha.0 版本。你可以使用以下方式更新相依套件：
+
+<CommandTabs
+  npm="npm install @tauri-apps/cli@next @tauri-apps/api@next"
+  yarn="yarn upgrade @tauri-apps/cli@next @tauri-apps/api@next"
+  pnpm="pnpm update @tauri-apps/cli@next @tauri-apps/api@next"
+  cargo='cargo add tauri@2.0.0-alpha.0
+cargo add tauri-build@2.0.0-alpha.0 --build
+cargo install tauri-cli --version "^2.0.0-alpha" --locked'
+/>
+
+## 預覽
+
+你可以調整現有的桌面應用程式，使其能在行動裝置上執行，或是開始一個全新的專案。
+Tauri 會在已連接的裝置上執行，或在有模擬器可用時啟動模擬器。
+
+![iOS Preview](./tauri_2_0_0_alpha_0/ios-preview.png)
+![Android Preview](./tauri_2_0_0_alpha_0/android-preview.png)
+
+---
+
+## 開始使用
+
+閱讀 [`next` 文件網站](https://v2.tauri.app)上的完整指南。
+
+## 已知問題
+
+- TLS 支援已移至 Cargo 功能旗標之後，直到我們弄清楚如何在 Windows 上交叉編譯 OpenSSL 為止。
+- 目前在使用 Xcode 14 時，不支援在裝置上執行。

@@ -1,0 +1,214 @@
+---
+title: macOS 程式碼簽署
+sidebar:
+  label: macOS
+  order: 11
+i18nReady: true
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+在 macOS 上需要程式碼簽署，才能讓您的應用程式上架 [Apple App Store]，並避免在從瀏覽器下載時出現應用程式已損毀、無法啟動的警告。
+
+## 先決條件
+
+macOS 上的程式碼簽署需要 [Apple Developer] 帳號，可以是付費方案（每年 99 美元）或免費方案（僅供測試與開發用途）。您還需要一台 Apple 裝置來執行程式碼簽署。這是簽署程序以及 Apple 條款與條件所要求的。
+
+:::note
+請注意，使用免費 Apple Developer 帳號時，您將無法公證（notarize）您的應用程式，開啟應用程式時它仍會顯示為未驗證。
+:::
+
+## 簽署
+
+要設定 macOS 程式碼簽署，您必須建立 Apple 程式碼簽署憑證，並
+將它安裝到您的 Mac 電腦 keychain，或匯出它以供 CI/CD 平台使用。
+
+### 建立簽署憑證
+
+要建立新的簽署憑證，您必須從 Mac 電腦產生憑證簽署要求（CSR）檔案。
+請參閱[建立憑證簽署要求]，瞭解如何為程式碼簽署建立 CSR。
+
+在您的 Apple Developer 帳號中，前往 [Certificates, IDs & Profiles 頁面]，
+按一下 `Create a certificate` 按鈕，開啟建立新憑證的介面。
+選擇合適的憑證類型（`Apple Distribution` 用於將應用程式提交到 App Store，`Developer ID Application` 用於在 App Store 之外發布應用程式）。
+上傳您的 CSR，憑證即會建立。
+
+:::note
+
+只有 Apple Developer `Account Holder` 可以建立 _Developer ID Application_ 憑證。但可以透過使用不同的使用者電子郵件地址建立 CSR，將它與不同的 Apple ID 關聯。
+
+:::
+
+### 下載憑證
+
+在 [Certificates, IDs & Profiles 頁面]上，按一下您要使用的憑證，然後按一下 `Download` 按鈕。
+它會儲存一個 `.cer` 檔案，開啟後會將憑證安裝到 keychain。
+
+### 設定 Tauri
+
+您可以設定 Tauri 在本機建置 macOS 應用程式或使用 CI/CD 平台時使用您的憑證。
+
+#### 在本機簽署
+
+憑證安裝在您的 Mac 電腦 keychain 中後，您可以設定 Tauri 使用它進行程式碼簽署。
+
+憑證 keychain 項目的名稱代表 `signing identity`，也可以透過執行以下命令找到：
+
+```sh
+security find-identity -v -p codesigning
+```
+
+此身分可以在 [`tauri.conf.json > bundle > macOS > signingIdentity`] 設定選項中提供，或
+透過 `APPLE_SIGNING_IDENTITY` 環境變數提供。
+
+:::note
+
+簽署憑證只有在與您的 Apple ID 關聯時才有效。
+無效的憑證不會列在 _Keychain Access > My Certificates_ 索引標籤
+或 _security find-identity -v -p codesigning_ 輸出中。
+如果憑證未下載到正確位置，請確保在下載 .cer 檔案時，_Keychain Access_ 中
+「Default Keychains」下的「login」選項已選取。
+
+:::
+
+#### 在 CI/CD 平台上簽署
+
+要在 CI/CD 平台上使用憑證，您必須將憑證匯出為 base64 字串，
+並設定 `APPLE_CERTIFICATE` 與 `APPLE_CERTIFICATE_PASSWORD` 環境變數：
+
+1. 開啟 `Keychain Access` 應用程式，按一下 _login_ keychain 中的 _My Certificates_ 索引標籤，並找到您憑證的項目。
+2. 展開項目，在金鑰項目上按右鍵，然後選取 `Export "$KEYNAME"`。
+3. 選取儲存憑證 `.p12` 檔案的路徑，並為匯出的憑證定義密碼。
+4. 在終端機執行以下指令碼，將 `.p12` 檔案轉換為 base64：
+
+```sh
+openssl base64 -A -in /path/to/certificate.p12 -out certificate-base64.txt
+```
+
+5. 將 `certificate-base64.txt` 檔案的內容設定到 `APPLE_CERTIFICATE` 環境變數。
+6. 將憑證密碼設定到 `APPLE_CERTIFICATE_PASSWORD` 環境變數。
+
+<br />
+
+<details>
+<summary>GitHub Actions 設定範例</summary>
+
+所需的密鑰：
+
+- `APPLE_ID` - 您的 Apple ID 電子郵件
+- `APPLE_PASSWORD` - 您的 Apple ID 密碼
+- `APPLE_CERTIFICATE` - base64 編碼的 `.p12` 檔案
+- `APPLE_CERTIFICATE_PASSWORD` - 您匯出的 `.p12` 檔案的密碼
+- `KEYCHAIN_PASSWORD` - 您 keychain 的密碼
+
+請參閱 GitHub 官方指南，瞭解[如何設定密鑰](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions#creating-secrets-for-a-repository)。
+
+```yaml
+name: 'build'
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-macos:
+    needs: prepare
+    strategy:
+      matrix:
+        include:
+          - args: '--target aarch64-apple-darwin'
+            arch: 'silicon'
+          - args: '--target x86_64-apple-darwin'
+            arch: 'intel'
+    runs-on: macos-latest
+    env:
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+    steps:
+      - name: Import Apple Developer Certificate
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          echo $APPLE_CERTIFICATE | base64 --decode > certificate.p12
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security import certificate.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
+          security find-identity -v -p codesigning build.keychain
+      - name: Verify Certificate
+        run: |
+          CERT_INFO=$(security find-identity -v -p codesigning build.keychain | grep "Apple Development")
+          CERT_ID=$(echo "$CERT_INFO" | awk -F'"' '{print $2}')
+          echo "CERT_ID=$CERT_ID" >> $GITHUB_ENV
+          echo "Certificate imported."
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ env.CERT_ID }}
+        with:
+          args: ${{ matrix.args }}
+```
+
+</details>
+
+## 公證
+
+要公證您的應用程式，您必須提供憑證讓 Tauri 向 Apple 驗證。這可以透過 App Store Connect API 或您的 Apple ID 完成。
+
+<Tabs>
+  <TabItem label="App Store Connect">
+    1. 開啟 [App Store Connect 的 Users and Access 頁面]，選取 Integrations 索引標籤，按一下 Add 按鈕，並選擇一個名稱與 Developer 存取權限。
+    2. 將 `APPLE_API_ISSUER` 環境變數設定為金鑰表格上方顯示的值。
+    3. 將 `APPLE_API_KEY` 環境變數設定為該表格 Key ID 欄位的值。
+    4. 下載私密金鑰，這只能進行一次，而且只有在重新載入頁面後才會顯示（按鈕會顯示在新建金鑰的表格列上）。
+    5. 將 `APPLE_API_KEY_PATH` 環境變數設定為下載的私密金鑰檔案路徑。
+  </TabItem>
+
+  <TabItem label="Apple ID">
+    1. 將 `APPLE_ID` 環境變數設定為您的 Apple 帳號電子郵件。
+    2. 將 `APPLE_PASSWORD` 環境變數設定為您 Apple 帳號的[應用程式專用密碼]。
+    3. 將 `APPLE_TEAM_ID` 環境變數設定為您的 Apple Team ID。您可以在[帳號的成員資格頁面][membership]找到 Team ID。
+  </TabItem>
+</Tabs>
+
+設定這些環境變數後，重新執行您的 Tauri build 或 bundle 命令。例如，要使用 pnpm 建置 DMG，請再次執行 `pnpm tauri build --bundles dmg`。如果您需要在初次公證時跳過 stapling，請直接在 Tauri 命令後加上 `--skip-stapling`，例如 `pnpm tauri build --bundles dmg --skip-stapling`。
+
+:::note
+使用 _Developer ID Application_ 憑證時需要公證。
+:::
+
+[Certificates]: https://developer.apple.com/account/resources/certificates/list
+[membership]: https://developer.apple.com/account#MembershipDetailsCard
+[Apple Developer]: https://developer.apple.com
+[Apple App Store]: https://www.apple.com/app-store/
+[App Store Connect 的 Users and Access 頁面]: https://appstoreconnect.apple.com/access/users
+[`tauri.conf.json > bundle > macOS > signingIdentity`]: /zh-tw/reference/config/#signingidentity
+[建立憑證簽署要求]: https://developer.apple.com/help/account/create-certificates/create-a-certificate-signing-request
+[Certificates, IDs & Profiles 頁面]: https://developer.apple.com/account/resources/certificates/list
+[應用程式專用密碼]: https://support.apple.com/en-ca/HT204397
+
+## Ad-Hoc 簽署
+
+如果您不想提供經過 Apple 驗證的身分，但仍希望簽署您的應用程式，您可以設定 _ad-hoc_ 簽章。
+
+這在 ARM（Apple Silicon）裝置上很有用，因為來自網際網路的所有應用程式都需要程式碼簽署。
+
+:::caution
+Ad-hoc 程式碼簽署並不能阻止 MacOS 要求使用者
+[在「隱私權與安全性」設定中將安裝加入白名單](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)。
+:::
+
+要設定 ad-hoc 簽章，請向 Tauri 提供虛擬身分 `-`，例如
+
+```json
+"signingIdentity": "-"
+```
+
+有關設定 Tauri 簽署身分的詳細資訊，請參閱[上方](#設定-tauri)。

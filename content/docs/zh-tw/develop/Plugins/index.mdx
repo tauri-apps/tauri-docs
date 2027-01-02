@@ -1,0 +1,546 @@
+---
+title: 外掛開發
+i18nReady: true
+sidebar:
+  label: 總覽
+  order: 10
+---
+
+{/* TODO: Add a CLI section */}
+
+import CommandTabs from '@components/CommandTabs.astro';
+
+{/* TODO: Link to windowing system, commands for sending messages, and event system */}
+
+:::tip[外掛開發]
+
+本指南說明如何開發 Tauri 外掛。如果你想找目前可用的外掛清單以及使用方式，請造訪[功能與範例清單](/zh-tw/plugin/)。
+
+:::
+
+外掛可以掛接（hook）Tauri 的生命週期、公開依賴 WebView API 的 Rust 程式碼、用 Rust、Kotlin 或 Swift 程式碼處理命令，以及更多功能。
+
+Tauri 提供具備 WebView 功能的視窗系統、在 Rust 行程與 WebView 之間傳送訊息的方式、事件系統，以及多種能提升開發體驗的工具。依設計理念，Tauri 核心不包含並非所有人都需要的功能，而是提供一種機制，將外部功能加入 Tauri 應用程式，這種機制稱為外掛（plugin）。
+
+Tauri 外掛由一個 Cargo crate 以及一個選用的 NPM 套件組成，該 NPM 套件為其命令與事件提供 API 綁定（bindings）。此外，外掛專案還可以包含 Android 程式庫專案與 iOS 的 Swift 套件。你可以在[行動裝置外掛開發指南](/zh-tw/develop/plugins/develop-mobile/)中進一步瞭解如何為 Android 與 iOS 開發外掛。
+
+{/* TODO: https://github.com/tauri-apps/tauri/issues/7749 */}
+
+## 命名慣例
+
+Tauri 外掛由前綴加上外掛名稱組成。外掛名稱在外掛設定 [`tauri.conf.json > plugins`](/zh-tw/reference/config/#pluginconfig) 中指定。
+
+預設情況下，Tauri 會為你的外掛 crate 加上 `tauri-plugin-` 前綴。這有助於 Tauri 社群發現你的外掛，也方便搭配 Tauri CLI 使用。初始化新的外掛專案時，你必須提供外掛名稱。產生的 crate 名稱會是 `tauri-plugin-{plugin-name}`，JavaScript NPM 套件名稱則是 `tauri-plugin-{plugin-name}-api`（不過如果可能，我們建議使用 [NPM scope](https://docs.npmjs.com/about-scopes)）。Tauri 對 NPM 套件的命名慣例是 `@scope-name/plugin-{plugin-name}`。
+
+### 識別碼規則
+
+外掛 crate 的 `{plugin-name}` 部分，以及 capability 中參照的任何權限識別碼，都必須遵循 Tauri 的識別碼語法：
+
+- 小寫 ASCII 字母（`a` 到 `z`）、數字（`0` 到 `9`）與連字號（`-`）。
+- 連字號不能出現在第一個或最後一個字元。
+- 單一冒號（`:`）僅在識別碼使用前綴時才允許（例如 `<plugin-name>:<permission-name>`）。
+- 不允許底線（`_`）、大寫字母及其他字元。
+- 基本名稱長度上限為 64 個字元；加上前綴後，完整識別碼上限為 129 個字元。
+
+範例：
+
+| 識別碼                    |        是否有效？       |
+| ------------------------- | :---------------------: |
+| `sqlite`                  |            ✓            |
+| `sqlite-store`            |            ✓            |
+| `sqlite-store:allow-read` |            ✓            |
+| `sqlite_store`            |       ✗（底線）         |
+| `SqliteStore`             |       ✗（大寫字母）     |
+| `-sqlite`                 |    ✗（開頭連字號）      |
+| `sqlite-`                 |    ✗（結尾連字號）      |
+| `sqlite::store`           | ✗（多個分隔符號）       |
+
+如果外掛或權限識別碼違反這些規則，建置會失敗並出現錯誤 `identifiers can only include lowercase ASCII, hyphens which are not leading or trailing, and a single colon if using a prefix`。出問題的值通常是外掛 `Cargo.toml` 中的外掛名稱，或 `permissions/*.toml` 檔案中的權限識別碼。
+
+## 初始化外掛專案
+
+若要建立新的外掛專案，請執行 `plugin new`。如果你不需要 NPM 套件，請使用 `--no-api` CLI 旗標。如果你想初始化支援 Android 和／或 iOS 的外掛，請使用 `--android` 和／或 `--ios` 旗標。
+
+安裝完成後，你可以執行以下指令來建立外掛專案：
+
+<CommandTabs npm="npx @tauri-apps/cli plugin new [name]" />
+
+這會在 `tauri-plugin-[name]` 目錄初始化外掛，依所使用的 CLI 旗標不同，產生的專案會如下所示：
+
+```
+. tauri-plugin-[name]/
+├── src/                - Rust code
+│ ├── commands.rs       - Defines the commands the webview can use
+| ├── desktop.rs        - Desktop implementation
+| ├── error.rs          - Default error type to use in returned results
+│ ├── lib.rs            - Re-exports appropriate implementation, setup state...
+│ ├── mobile.rs         - Mobile implementation
+│ └── models.rs         - Shared structs
+├── permissions/        - This will host (generated) permission files for commands
+├── android             - Android library
+├── ios                 - Swift package
+├── guest-js            - Source code of the JavaScript API bindings
+├── dist-js             - Transpiled assets from guest-js
+├── Cargo.toml          - Cargo crate metadata
+└── package.json        - NPM package metadata
+```
+
+如果你已有現成的外掛，並想為它加入 Android 或 iOS 功能，可以使用 `plugin android add` 與 `plugin ios add` 來建立行動裝置程式庫專案，並依引導完成所需的變更。
+
+## 宣告平台支援
+
+外掛可以在 crate 的 `Cargo.toml` 中 `[package.metadata.platforms.support]` 區段宣告它支援哪些平台，以及支援程度：
+
+```toml title="Cargo.toml"
+[package.metadata.platforms.support]
+windows = { level = "full" }
+linux = { level = "full" }
+macos = { level = "full" }
+android = { level = "partial", notes = "Access is restricted to the Application folder by default" }
+ios = { level = "none" }
+```
+
+每個鍵都是一個平台（`windows`、`linux`、`macos`、`android`、`ios`），並接受兩個欄位：
+
+- `level`（必填）：外掛能如預期運作時為 `"full"`、運作但有限制時為 `"partial"`，或不支援該平台時為 `"none"`。
+- `notes`（選填）：簡短說明注意事項或限制。它會在外掛頁面上以 Markdown 呈現，在[支援表](/zh-tw/plugin/#support-table)中則以純文字顯示於工具提示（tooltip）。
+
+[功能與範例](/zh-tw/plugin/)頁面上的支援表與平台篩選器，都是由這份中繼資料產生的。
+
+## 行動裝置外掛開發
+
+外掛可以執行以 Kotlin（或 Java）與 Swift 撰寫的原生行動裝置程式碼。預設外掛範本包含使用 Kotlin 的 Android 程式庫專案與一個 Swift 套件，其中包含一個範例行動裝置命令，示範如何從 Rust 程式碼觸發其執行。
+
+你可以在[行動裝置外掛開發指南](/zh-tw/develop/plugins/develop-mobile/)中進一步瞭解如何為行動裝置開發外掛。
+
+## 外掛設定
+
+在使用該外掛的 Tauri 應用程式中，外掛設定指定於 `tauri.conf.json`，其中 `plugin-name` 是外掛名稱：
+
+```json
+{
+  "build": { ... },
+  "app": { ... },
+  "plugins": {
+    "plugin-name": {
+      "timeout": 30
+    }
+  }
+}
+```
+
+外掛設定會設定在 `Builder` 上，並在執行階段解析。以下是使用 `Config` 結構來指定外掛設定的範例：
+
+```rust title="src/lib.rs"
+use serde::Deserialize;
+use tauri::{
+    plugin::{Builder, TauriPlugin},
+    Runtime,
+};
+
+// Define the plugin config
+#[derive(Deserialize)]
+pub struct Config {
+  timeout: usize,
+}
+
+pub fn init<R: Runtime>() -> TauriPlugin<R, Config> {
+  // Make the plugin config optional
+  // by using `Builder::<R, Option<Config>>` instead
+  Builder::<R, Config>::new("<plugin-name>")
+    .setup(|app, api| {
+      let timeout = api.config().timeout;
+      Ok(())
+    })
+    .build()
+}
+```
+
+## 生命週期事件
+
+外掛可以掛接多個生命週期事件：
+
+- [setup](#setup)：外掛正在初始化
+- [on_navigation](#on_navigation)：WebView 正嘗試執行導覽
+- [on_webview_ready](#on_webview_ready)：新視窗正在建立
+- [on_event](#on_event)：事件迴圈事件
+- [on_drop](#on_drop)：外掛正在解構
+
+另外還有[行動裝置外掛的生命週期事件](/zh-tw/develop/plugins/develop-mobile/#生命週期事件)。
+
+### setup
+
+- **時機**：外掛正在初始化
+- **用途**：註冊行動裝置外掛、管理狀態、執行背景工作
+
+```rust title="src/lib.rs"
+use tauri::{Emitter, Manager, plugin::Builder};
+use std::{collections::HashMap, sync::Mutex, time::Duration};
+
+struct DummyStore(Mutex<HashMap<String, String>>);
+
+# fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+Builder::new("<plugin-name>")
+  .setup(|app, api| {
+    app.manage(DummyStore(Default::default()));
+
+    let app_ = app.clone();
+    std::thread::spawn(move || {
+      loop {
+        app_.emit("tick", ());
+        std::thread::sleep(Duration::from_secs(1));
+      }
+    });
+
+    Ok(())
+  })
+#   .build()
+# }
+```
+
+### on_navigation
+
+- **時機**：WebView 正嘗試執行導覽
+- **用途**：驗證導覽或追蹤 URL 變更
+
+回傳 `false` 會取消導覽。
+
+```rust title="src/lib.rs"
+use tauri::plugin::Builder;
+
+# fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+Builder::new("<plugin-name>")
+  .on_navigation(|window, url| {
+    println!("window {} is navigating to {}", window.label(), url);
+    // Cancels the navigation if forbidden
+    url.scheme() != "forbidden"
+  })
+#   .build()
+# }
+```
+
+### on_webview_ready
+
+- **時機**：新視窗已建立
+- **用途**：為每個視窗執行初始化指令碼
+
+```rust title="src/lib.rs"
+use tauri::{plugin::Builder, Listener};
+
+# fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+Builder::new("<plugin-name>")
+  .on_webview_ready(|window| {
+    window.listen("content-loaded", |event| {
+      println!("webview content has been loaded");
+    });
+  })
+#   .build()
+# }
+```
+
+### on_event
+
+- **時機**：事件迴圈事件
+- **用途**：處理核心事件，例如視窗事件、選單事件與應用程式結束請求
+
+透過這個生命週期掛接，你可以收到事件迴圈的任何[事件](https://docs.rs/tauri/2.0.0/tauri/enum.RunEvent.html)通知。
+
+```rust title="src/lib.rs"
+use std::{collections::HashMap, fs::write, sync::Mutex};
+use tauri::{plugin::Builder, Manager, RunEvent};
+
+struct DummyStore(Mutex<HashMap<String, String>>);
+
+# fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+Builder::new("<plugin-name>")
+  .setup(|app, _api| {
+    app.manage(DummyStore(Default::default()));
+    Ok(())
+  })
+  .on_event(|app, event| {
+    match event {
+      RunEvent::ExitRequested { api, .. } => {
+        // user requested a window to be closed and there's no windows left
+
+        // we can prevent the app from exiting:
+        api.prevent_exit();
+      }
+      RunEvent::Exit => {
+        // app is going to exit, you can cleanup here
+
+        let store = app.state::<DummyStore>();
+        write(
+          app.path().app_local_data_dir().unwrap().join("store.json"),
+          serde_json::to_string(&*store.0.lock().unwrap()).unwrap(),
+        )
+        .unwrap();
+      }
+      _ => {}
+    }
+  })
+#   .build()
+# }
+```
+
+### on_drop
+
+- **時機**：外掛正在解構
+- **用途**：在外掛已銷毀時執行程式碼
+
+更多資訊請參閱 [`Drop`](https://doc.rust-lang.org/std/ops/trait.Drop.html)。
+
+```rust title="src/lib.rs"
+use tauri::plugin::Builder;
+
+# fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+Builder::new("<plugin-name>")
+  .on_drop(|app| {
+    // plugin has been destroyed...
+  })
+#   .build()
+# }
+```
+
+## 公開 Rust API
+
+在專案的 `desktop.rs` 與 `mobile.rs` 中定義的外掛 API，會以與外掛同名（PascalCase）的結構公開給使用者。當外掛完成設定時，會建立這個結構的執行個體並作為狀態管理，讓使用者隨時可以透過外掛中定義的擴充 trait（extension trait），用 `Manager` 執行個體（例如 `AppHandle`、`App` 或 `Window`）取得它。
+
+例如，[`global-shortcut` 外掛](/zh-tw/plugin/global-shortcut/)定義了 `GlobalShortcut` 結構，可以透過 `GlobalShortcutExt` trait 的 `global_shortcut` 方法讀取：
+
+```rust title="src-tauri/src/lib.rs"
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+tauri::Builder::default()
+  .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+  .setup(|app| {
+    app.global_shortcut().register("CommandOrControl+Shift+C")?;
+    Ok(())
+  })
+```
+
+## 新增命令
+
+命令定義在 `commands.rs` 檔案中。它們就是一般的 Tauri 應用程式命令，可以直接存取 AppHandle 與 Window 執行個體、存取狀態，並以與應用程式命令相同的方式接收輸入。有關 Tauri 命令的更多細節，請閱讀[命令指南](/zh-tw/develop/calling-rust/)。
+
+以下命令示範如何透過相依性注入（dependency injection）取得 `AppHandle` 與 `Window` 執行個體，並接收兩個輸入參數（`on_progress` 與 `url`）：
+
+```rust title="src/commands.rs"
+use tauri::{command, ipc::Channel, AppHandle, Runtime, Window};
+
+#[command]
+async fn upload<R: Runtime>(app: AppHandle<R>, window: Window<R>, on_progress: Channel<u32>, url: String) {
+  // implement command logic here
+  on_progress.send(100).unwrap();
+}
+```
+
+若要將命令公開給 WebView，你必須掛接 `lib.rs` 中的 `invoke_handler()` 呼叫：
+
+```rust title="src/lib.rs"
+# use tauri::plugin::Builder;
+# mod commands {
+#   #[tauri::command]
+#   pub async fn upload() {}
+# }
+# fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+Builder::new("<plugin-name>")
+    .invoke_handler(tauri::generate_handler![commands::upload])
+#   .build()
+# }
+```
+
+在 `webview-src/index.ts` 中定義綁定函式，讓外掛使用者能輕鬆在 JavaScript 中呼叫該命令：
+
+```ts title="webview-src/index.ts"
+import { invoke, Channel } from '@tauri-apps/api/core';
+
+export async function upload(
+  url: string,
+  onProgressHandler: (progress: number) => void
+): Promise<void> {
+  const onProgress = new Channel<number>();
+  onProgress.onmessage = onProgressHandler;
+  await invoke('plugin:<plugin-name>|upload', { url, onProgress });
+}
+```
+
+請務必在測試前先建置 TypeScript 程式碼。
+
+### 命令權限
+
+預設情況下，你的命令無法被前端存取。如果你嘗試執行其中一個命令，將會收到拒絕錯誤的 rejection。
+若要真正公開命令，你還需要定義允許每個命令的權限。
+
+#### 權限檔案
+
+權限以 JSON 或 TOML 檔案定義在 `permissions` 目錄內。每個檔案可以定義權限清單、權限集（permission set）清單，以及你的外掛的預設權限。
+
+##### 權限
+
+權限描述你的外掛命令的特權。它可以允許或拒絕一組命令，並關聯命令專屬與全域的範圍（scope）。
+
+```toml title="permissions/start-server.toml"
+"$schema" = "schemas/schema.json"
+
+[[permission]]
+identifier = "allow-start-server"
+description = "Enables the start_server command."
+commands.allow = ["start_server"]
+
+[[permission]]
+identifier = "deny-start-server"
+description = "Denies the start_server command."
+commands.deny = ["start_server"]
+```
+
+##### 範圍（Scope）
+
+範圍讓你的外掛能為個別命令定義更深入的限制。
+每個權限都可以定義一組範圍物件，指定要允許或拒絕的內容，可以是針對特定命令，或是全域套用到整個外掛。
+
+讓我們定義一個範例結構，用來保存 `shell` 外掛允許啟動的執行檔清單的範圍資料：
+
+```rust title="src/scope.rs"
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub struct Entry {
+    pub binary: String,
+}
+```
+
+###### 命令範圍
+
+你的外掛使用者可以在他們的 capability 檔案中為特定命令定義範圍（請參閱[文件](/zh-tw/reference/acl/scope/)）。
+你可以使用 [`tauri::ipc::CommandScope`](https://docs.rs/tauri/2.0.0/tauri/ipc/struct.CommandScope.html) 結構讀取命令專屬的範圍：
+
+```rust title="src/commands.rs"
+# fn main() {}
+# mod scope {
+#   #[derive(Debug, serde::Deserialize)]
+#   pub struct Entry {
+#     pub binary: String,
+#   }
+# }
+# type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+use tauri::ipc::CommandScope;
+use crate::scope::Entry;
+
+async fn spawn<R: tauri::Runtime>(app: tauri::AppHandle<R>, command_scope: CommandScope<Entry>) -> Result<()> {
+  let allowed = command_scope.allows();
+  let denied = command_scope.denies();
+  todo!()
+}
+```
+
+###### 全域範圍
+
+當權限沒有定義任何要允許或拒絕的命令時，它會被視為範圍權限，且應該只定義外掛的全域範圍：
+
+```toml title="permissions/spawn-node.toml"
+[[permission]]
+identifier = "allow-spawn-node"
+description = "This scope permits spawning the `node` binary."
+
+[[permission.scope.allow]]
+binary = "node"
+```
+
+你可以使用 [`tauri::ipc::GlobalScope`](https://docs.rs/tauri/2.0.0/tauri/ipc/struct.GlobalScope.html) 結構讀取全域範圍：
+
+```rust title="src/commands.rs"
+# fn main() {}
+# mod scope {
+#   #[derive(Debug, serde::Deserialize)]
+#   pub struct Entry {
+#     pub binary: String,
+#   }
+# }
+# type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+use tauri::ipc::GlobalScope;
+use crate::scope::Entry;
+
+async fn spawn<R: tauri::Runtime>(app: tauri::AppHandle<R>, scope: GlobalScope<Entry>) -> Result<()> {
+  let allowed = scope.allows();
+  let denied = scope.denies();
+  todo!()
+}
+```
+
+:::note
+我們建議同時檢查全域範圍與命令範圍，以保持彈性
+:::
+
+###### 結構描述（Schema）
+
+範圍項目需要 `schemars` 相依套件來產生 JSON 結構描述（schema），讓外掛使用者知道範圍的格式，並在他們的 IDE 中獲得自動完成。
+
+若要定義結構描述，請先將相依套件加入你的 Cargo.toml 檔案：
+
+```toml
+# we need to add schemars to both dependencies and build-dependencies because the scope.rs module is shared between the app code and build script
+[dependencies]
+schemars = "0.8"
+
+[build-dependencies]
+schemars = "0.8"
+```
+
+在你的建置指令碼中，加入以下程式碼：
+
+```rust title="build.rs" ignore
+#[path = "src/scope.rs"]
+mod scope;
+
+const COMMANDS: &[&str] = &[];
+
+fn main() {
+    tauri_plugin::Builder::new(COMMANDS)
+        .global_scope_schema(schemars::schema_for!(scope::Entry))
+        .build();
+}
+```
+
+##### 權限集
+
+權限集是個別權限的群組，幫助使用者以更高的抽象層級管理你的外掛。
+舉例來說，如果單一 API 使用多個命令，或一組命令之間有邏輯關聯，你應該定義一個包含它們的權限集：
+
+```toml title="permissions/websocket.toml"
+"$schema" = "schemas/schema.json"
+[[set]]
+identifier = "allow-websocket"
+description = "Allows connecting and sending messages through a WebSocket"
+permissions = ["allow-connect", "allow-send"]
+```
+
+##### 預設權限
+
+預設權限是識別碼為 `default` 的特殊權限集。建議你預設啟用必要的命令。
+舉例來說，`http` 外掛若沒有允許 `request` 命令便毫無用處：
+
+```toml title="permissions/default.toml"
+"$schema" = "schemas/schema.json"
+[default]
+description = "Allows making HTTP requests"
+permissions = ["allow-request"]
+```
+
+#### 自動產生的權限
+
+為每個命令定義權限最簡單的方式，是使用外掛建置指令碼（定義在 `build.rs` 檔案中）所提供的自動產生選項。
+在 `COMMANDS` 常數中，以 snake_case 定義命令清單（應與命令函式名稱相符），Tauri 便會自動產生 `allow-$commandname` 與 `deny-$commandname` 權限。
+
+以下範例會產生 `allow-upload` 與 `deny-upload` 權限：
+
+```rust title="build.rs"
+const COMMANDS: &[&str] = &["upload"];
+
+fn main() {
+    tauri_plugin::Builder::new(COMMANDS).build();
+}
+```
+
+更多資訊請參閱[權限總覽](/zh-tw/security/permissions/)文件。
+
+## 管理狀態
+
+外掛管理狀態的方式與 Tauri 應用程式相同。更多資訊請閱讀[狀態管理指南](/zh-tw/develop/state-management/)。

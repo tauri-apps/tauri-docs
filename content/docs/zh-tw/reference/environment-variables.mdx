@@ -1,0 +1,62 @@
+---
+title: 環境變數
+sidebar:
+  order: 1
+i18nReady: true
+---
+
+這是 tauri core crates 與 tauri CLI 所使用的所有環境變數的文件說明。
+
+## Tauri CLI
+
+這些環境變數是 CLI 的輸入，可能有對應的 CLI 旗標。
+
+:::tip[環境變數優先順序]
+
+如果同時使用環境變數與 CLI 旗標，CLI 旗標將具有優先權。
+
+:::
+
+- `CI` — 若已設定，CLI 將以 CI 模式執行，且不需要任何使用者互動。
+- `TAURI_CLI_CONFIG_DEPTH` — 遍歷並尋找 tauri 設定檔的層級數。
+- `TAURI_CLI_PORT` — CLI 內建開發伺服器所使用的連接埠。
+- `TAURI_CLI_WATCHER_IGNORE_FILENAME` — 一個 `.gitignore` 樣式檔案的名稱，用於控制 CLI 在 `dev` 命令中應監看哪些檔案。CLI 會在每個目錄中尋找這個檔案名稱。
+- `TAURI_CLI_NO_DEV_SERVER_WAIT` — 在建置 tauri 應用程式之前，略過等待前端開發伺服器啟動。
+- `TAURI_LINUX_AYATANA_APPINDICATOR` — 將此變數設為 `true` 或 `1`，即可在 Linux 上強制使用 `libayatana-appindicator` 作為系統匣。
+- `TAURI_BUNDLER_WIX_FIPS_COMPLIANT` — 指定 bundler 的 WiX `FipsCompliant` 選項。
+- `TAURI_BUNDLER_TOOLS_GITHUB_MIRROR` - 指定用於下載 tauri bundler 所使用之檔案與工具的 GitHub 鏡像站。
+- `TAURI_BUNDLER_TOOLS_GITHUB_MIRROR_TEMPLATE` - 指定用於下載 tauri bundler 所使用之檔案與工具的 GitHub 鏡像站範本，例如：`https://mirror.example.com/<owner>/<repo>/releases/download/<version>/<asset>`。
+- `TAURI_SKIP_SIDECAR_SIGNATURE_CHECK` - 略過簽署 sidecar。
+- `TAURI_SIGNING_PRIVATE_KEY` — 用於簽署你的應用程式更新與套件的私鑰，可以是金鑰字串，也可以是檔案路徑。
+- `TAURI_SIGNING_PRIVATE_KEY_PATH` — 你的私鑰檔案路徑，`tauri signer sign` 支援此變數。
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — 簽署私鑰的密碼，請參閱 `TAURI_SIGNING_PRIVATE_KEY`。
+- `TAURI_SIGNING_RPM_KEY` — 用於簽署 RPM 套件的 GPG 私鑰，已匯出為 ASCII-armored 格式。
+- `TAURI_SIGNING_RPM_KEY_PASSPHRASE` — `TAURI_SIGNING_RPM_KEY` 的 GPG 金鑰密碼短語，如有需要。
+- `TAURI_WINDOWS_SIGNTOOL_PATH` — 指定在 Windows 上用於程式碼簽署應用程式的 `signtool.exe` 路徑。
+- `APPLE_CERTIFICATE` — 用於程式碼簽署的 `.p12` 憑證，經過 Base64 編碼。若要取得此值，請執行 `openssl base64 -A -in MyCertificate.p12 -out MyCertificate-base64.txt`。
+- `APPLE_CERTIFICATE_PASSWORD` — 你匯出憑證時所使用的密碼。
+- `APPLE_ID` — 用於公證應用程式的 Apple ID。如果提供此環境變數，也必須設定 `APPLE_PASSWORD` 與 `APPLE_TEAM_ID`。或者，也可以使用 `APPLE_API_KEY` 與 `APPLE_API_ISSUER` 進行驗證。
+- `APPLE_PASSWORD` — 用於驗證應用程式公證的 Apple 密碼。若已指定 `APPLE_ID`，則此變數為必填。可以使用[應用程式專用密碼](https://support.apple.com/en-ca/HT204397)。除了以明文輸入密碼之外，也可以使用 '@keychain:' 或 '@env:' 前綴，後接鑰匙圈密碼項目名稱或環境變數名稱來指定。
+- `APPLE_TEAM_ID`: 開發者團隊 ID。若要尋找你的團隊 ID，請前往 Apple Developer 網站上的 [Account](https://developer.apple.com/account) 頁面，並查看你的會員資格詳細資料。
+- `APPLE_API_KEY` — 使用 JWT 進行公證驗證時，`APPLE_ID` 與 `APPLE_PASSWORD` 的替代方案。也是允許自動管理 iOS 憑證與佈建描述檔的選項。
+  - 如需更多資訊，請參閱 [creating API keys](https://developer.apple.com/documentation/appstoreconnectapi/creating_api_keys_for_app_store_connect_api)。
+- `API_PRIVATE_KEYS_DIR` — 指定你的 AuthKey 檔案所在的目錄。請參閱 `APPLE_API_KEY`。
+- `APPLE_API_ISSUER` — 發行者 ID。若已指定 `APPLE_API_KEY`，則此變數為必填。
+- `APPLE_API_KEY_PATH` - API 金鑰 `.p8` 檔案的路徑。若未指定，對於 macOS 應用程式，bundler 會依序在下列目錄中搜尋名稱為 'AuthKey\_\<api_key>.p8' 的私鑰檔案：'./private_keys'、'~/private_keys'、'~/.private_keys' 與 '~/.appstoreconnect/private_keys'。**對於 iOS，此變數為必填**。
+- `APPLE_SIGNING_IDENTITY` — 用於程式碼簽署的身分。會覆寫 `tauri.conf.json > bundle > macOS > signingIdentity`。若兩者皆未設定，則在提供 `APPLE_CERTIFICATE` 時會從中推斷。
+- `APPLE_PROVIDER_SHORT_NAME` — 如果你的 Apple ID 連結到多個團隊，你必須指定要用來公證應用程式之團隊的提供者短名稱。會覆寫 `tauri.conf.json > bundle > macOS > providerShortName`。
+- `APPLE_DEVELOPMENT_TEAM` — 在 iOS 上用於程式碼簽署的團隊 ID。會覆寫 `tauri.conf.json > bundle > iOS > developmentTeam`。可在 https://developer.apple.com/account#MembershipDetailsCard 找到。
+- `TAURI_WEBVIEW_AUTOMATION` — 啟用 webview 自動化（僅限 Linux）。
+- `TAURI_ANDROID_PROJECT_PATH` — tauri android 專案的路徑，通常為 `<project>/src-tauri/gen/android`。
+- `TAURI_IOS_PROJECT_PATH` — tauri iOS 專案的路徑，通常為 `<project>/src-tauri/gen/ios`。
+
+## Tauri CLI Hook 命令
+
+這些環境變數會為每個 hook 命令（`beforeDevCommand`、`beforeBuildCommand`、……等等）設定，可用於有條件地建置你的前端或執行特定動作。
+
+- `TAURI_ENV_DEBUG` — `true` 表示 `dev` 命令或 `build --debug`，其他情況為 `false`。
+- `TAURI_ENV_TARGET_TRIPLE` — CLI 正在建置的目標三元組（target triple）。
+- `TAURI_ENV_ARCH` — 目標架構，`x86_64`、`aarch64`……等等。
+- `TAURI_ENV_PLATFORM` — 目標平台，`windows`、`darwin`、`linux`……等等。
+- `TAURI_ENV_PLATFORM_VERSION` — 建置平台版本
+- `TAURI_ENV_FAMILY` — 目標平台系列 `unix` 或 `windows`。

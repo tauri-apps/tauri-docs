@@ -1,0 +1,355 @@
+---
+title: SQL
+description: 提供前端透過 sqlx 與 SQL 資料庫通訊介面的 Tauri 外掛。
+plugin: sql
+i18nReady: true
+---
+
+import PluginLinks from '@components/PluginLinks.astro';
+import Compatibility from '@components/plugins/Compatibility.astro';
+
+import PluginPermissions from '@components/PluginPermissions.astro';
+import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
+import CommandTabs from '@components/CommandTabs.astro';
+
+<PluginLinks plugin={frontmatter.plugin} />
+
+提供前端透過 [sqlx](https://github.com/launchbadge/sqlx) 與 SQL 資料庫通訊介面的外掛。它支援 SQLite、MySQL 和 PostgreSQL 驅動程式，並透過 Cargo 功能啟用。
+
+## 支援的平台
+
+<Compatibility plugin={frontmatter.plugin} />
+
+## 設定
+
+安裝 SQL 外掛即可開始。
+
+<Tabs>
+    <TabItem label="自動">
+
+        使用你專案的套件管理器來新增相依性：
+
+        <CommandTabs npm="npm run tauri add sql"
+        yarn="yarn run tauri add sql"
+        pnpm="pnpm tauri add sql"
+        bun="bun tauri add sql"
+        deno="deno task tauri add sql"
+        cargo="cargo tauri add sql" />
+
+    </TabItem>
+    <TabItem label="手動">
+        <Steps>
+
+        1.  在 `src-tauri` 資料夾中執行以下命令，將外掛新增到專案在 `Cargo.toml` 中的相依性：
+
+            ```sh frame=none
+            cargo add tauri-plugin-sql
+            ```
+
+        2.  修改 `lib.rs` 以初始化外掛：
+
+            ```rust title="src-tauri/src/lib.rs" ins={4}
+            #[cfg_attr(mobile, tauri::mobile_entry_point)]
+            pub fn run() {
+                tauri::Builder::default()
+                    .plugin(tauri_plugin_sql::Builder::default().build())
+                    .run(tauri::generate_context!())
+                    .expect("error while running tauri application");
+            }
+            ```
+
+        3.	使用你偏好的 JavaScript 套件管理器安裝 JavaScript Guest 綁定：
+
+            <CommandTabs
+                npm="npm install @tauri-apps/plugin-sql"
+                yarn="yarn add @tauri-apps/plugin-sql"
+                pnpm="pnpm add @tauri-apps/plugin-sql"
+                deno="deno add npm:@tauri-apps/plugin-sql"
+                bun="bun add @tauri-apps/plugin-sql"
+            />
+
+        </Steps>
+
+</TabItem>
+
+</Tabs>
+
+安裝外掛後，你必須選擇支援的資料庫引擎。
+
+可用的引擎有 Sqlite、MySQL 和 PostgreSQL。
+
+在 `src-tauri` 資料夾中執行以下命令，以啟用你偏好的引擎：
+
+<Tabs syncKey='SQLvariant'>
+
+  <TabItem label="SQLite">
+
+    ```sh frame=none
+    cargo add tauri-plugin-sql --features sqlite
+    ```
+
+  </TabItem>
+
+  <TabItem label="MySQL">
+
+    ```sh frame=none
+    cargo add tauri-plugin-sql --features mysql
+    ```
+
+  </TabItem>
+
+  <TabItem label="PostgreSQL">
+
+  
+    ```sh frame=none
+    cargo add tauri-plugin-sql --features postgres
+    ```
+
+  
+  </TabItem>
+
+</Tabs>
+
+## 使用方式
+
+外掛的所有 API 都可透過 JavaScript guest 綁定取得：
+
+<Tabs syncKey='SQLvariant'>
+
+  <TabItem label="SQLite">
+
+路徑是相對於 [`tauri::api::path::BaseDirectory::AppConfig`](https://docs.rs/tauri/2.0.0/tauri/path/enum.BaseDirectory.html#variant.AppConfig)。
+
+```javascript
+import Database from '@tauri-apps/plugin-sql';
+// when using `"withGlobalTauri": true`, you may use
+// const Database = window.__TAURI__.sql;
+
+const db = await Database.load('sqlite:test.db');
+await db.execute('INSERT INTO ...');
+```
+
+  </TabItem>
+
+  <TabItem label="MySQL">
+
+```javascript
+import Database from '@tauri-apps/plugin-sql';
+// when using `"withGlobalTauri": true`, you may use
+// const Database = window.__TAURI__.sql;
+
+const db = await Database.load('mysql://user:password@host/test');
+await db.execute('INSERT INTO ...');
+```
+
+  </TabItem>
+
+  <TabItem label="PostgreSQL">
+
+```javascript
+import Database from '@tauri-apps/plugin-sql';
+// when using `"withGlobalTauri": true`, you may use
+// const Database = window.__TAURI__.sql;
+
+const db = await Database.load('postgres://user:password@host/test');
+await db.execute('INSERT INTO ...');
+```
+
+  </TabItem>
+
+</Tabs>
+
+## 語法
+
+我們使用 [sqlx](https://docs.rs/sqlx/latest/sqlx/) 作為底層程式庫，並採用其查詢語法。
+
+<Tabs syncKey='SQLvariant'>
+
+  <TabItem label="SQLite">
+
+在替換查詢資料時使用 "$#" 語法
+
+```javascript
+import Database from '@tauri-apps/plugin-sql';
+const db = await Database.load('sqlite:test.db');
+const todos = { id: 1, title: 'Todo', status: 'done' };
+// ---cut---
+const insertResult = await db.execute(
+  'INSERT into todos (id, title, status) VALUES ($1, $2, $3)',
+  [todos.id, todos.title, todos.status]
+);
+
+const updateResult = await db.execute(
+  'UPDATE todos SET title = $1, status = $2 WHERE id = $3',
+  [todos.title, todos.status, todos.id]
+);
+```
+
+  </TabItem>
+
+  <TabItem label="MySQL">
+
+在替換查詢資料時使用 "?"
+
+```javascript
+import Database from '@tauri-apps/plugin-sql';
+const db = await Database.load('sqlite:test.db');
+const todos = { id: 1, title: 'Todo', status: 'done' };
+// ---cut---
+const insertResult = await db.execute(
+  'INSERT into todos (id, title, status) VALUES (?, ?, ?)',
+  [todos.id, todos.title, todos.status]
+);
+
+const updateResult = await db.execute(
+  'UPDATE todos SET title = ?, status = ? WHERE id = ?',
+  [todos.title, todos.status, todos.id]
+);
+```
+
+  </TabItem>
+
+  <TabItem label="PostgreSQL">
+
+在替換查詢資料時使用 "$#" 語法
+
+```javascript
+import Database from '@tauri-apps/plugin-sql';
+const db = await Database.load('sqlite:test.db');
+const todos = { id: 1, title: 'Todo', status: 'done' };
+// ---cut---
+const insertResult = await db.execute(
+  'INSERT into todos (id, title, status) VALUES ($1, $2, $3)',
+  [todos.id, todos.title, todos.status]
+);
+
+const updateResult = await db.execute(
+  'UPDATE todos SET title = $1, status = $2 WHERE id = $3',
+  [todos.title, todos.status, todos.id]
+);
+```
+
+  </TabItem>
+
+</Tabs>
+
+## 遷移
+
+此外掛支援資料庫遷移，讓你能管理資料庫綱要隨時間的演進。
+
+### 定義遷移
+
+遷移是在 Rust 中使用 [`Migration`](https://docs.rs/tauri-plugin-sql/latest/tauri_plugin_sql/struct.Migration.html) 結構定義的。每個遷移都應包含唯一的版本號碼、說明、要執行的 SQL，以及遷移的類型（Up 或 Down）。
+
+遷移範例：
+
+```rust
+use tauri_plugin_sql::{Migration, MigrationKind};
+
+let migration = Migration {
+    version: 1,
+    description: "create_initial_tables",
+    sql: "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);",
+    kind: MigrationKind::Up,
+};
+```
+
+或者，如果你想使用來自檔案的 SQL，可以使用 `include_str!` 將其包含進來：
+
+```rust
+use tauri_plugin_sql::{Migration, MigrationKind};
+# // the SQL file lives in the reader's project, stub it out
+# macro_rules! include_str { ($path:literal) => { "" } }
+
+let migration = Migration {
+    version: 1,
+    description: "create_initial_tables",
+    sql: include_str!("../drizzle/0000_graceful_boomer.sql"),
+    kind: MigrationKind::Up,
+};
+```
+
+### 將遷移新增到外掛 Builder
+
+遷移會透過外掛提供的 [`Builder`](https://docs.rs/tauri-plugin-sql/latest/tauri_plugin_sql/struct.Builder.html) 結構註冊。使用 `add_migrations` 方法，為特定的資料庫連線將你的遷移新增到外掛。
+
+新增遷移的範例：
+
+```rust title="src-tauri/src/main.rs" {1} {6-11} {17}
+use tauri_plugin_sql::{Builder, Migration, MigrationKind};
+
+fn main() {
+    let migrations = vec![
+        // Define your migrations here
+        Migration {
+            version: 1,
+            description: "create_initial_tables",
+            sql: "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);",
+            kind: MigrationKind::Up,
+        }
+    ];
+
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_sql::Builder::default()
+                .add_migrations("sqlite:mydatabase.db", migrations)
+                .build(),
+        )
+        // ...
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+```
+
+### 套用遷移
+
+若要在外掛初始化時套用遷移，請將連線字串新增到 `tauri.conf.json` 檔案：
+
+```json title="src-tauri/tauri.conf.json" {3-5}
+{
+  "plugins": {
+    "sql": {
+      "preload": ["sqlite:mydatabase.db"]
+    }
+  }
+}
+```
+
+或者，客戶端 `load()` 也會為指定的連線字串執行遷移：
+
+```ts
+import Database from '@tauri-apps/plugin-sql';
+const db = await Database.load('sqlite:mydatabase.db');
+```
+
+請確保遷移是以正確的順序定義，並且可以安全地多次執行。
+
+:::note
+
+所有遷移都會在交易中執行，以確保原子性。如果任何遷移失敗，整個交易都會回復，讓資料庫保持一致的狀態。
+
+:::
+
+### 遷移管理
+
+- **版本控制**：每個遷移都必須有唯一的版本號碼。這對於確保遷移以正確的順序套用至關重要。
+- **冪等性**：以可以安全地重新執行而不造成錯誤或意外後果的方式撰寫遷移。
+- **測試**：徹底測試遷移，以確保它們如預期般運作，並且不會損害資料庫的完整性。
+
+## 權限
+
+預設情況下，所有可能危險的外掛命令和範圍都會被封鎖，無法存取。你必須修改 `capabilities` 設定中的權限來啟用這些功能。
+
+如需更多資訊，請參閱 [capabilities 概覽](/zh-tw/security/capabilities/)，以及使用外掛權限的[逐步指南](/zh-tw/learn/security/using-plugin-permissions/)。
+
+```json title="src-tauri/capabilities/default.json" ins={4-5}
+{
+  "permissions": [
+    ...,
+    "sql:default",
+    "sql:allow-execute",
+  ]
+}
+```
+
+<PluginPermissions plugin={frontmatter.plugin} />

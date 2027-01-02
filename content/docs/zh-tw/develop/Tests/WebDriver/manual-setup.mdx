@@ -1,0 +1,87 @@
+---
+title: 手動設定
+description: 不使用 WebdriverIO Tauri 服務，直接驅動 tauri-driver
+sidebar:
+  order: 15
+i18nReady: true
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+本頁介紹如何直接驅動 [`tauri-driver`]，而不使用 [`@wdio/tauri-service`]。如果你不
+使用 Node.js、偏好 [Selenium]，或正在將 WebDriver 整合到自訂測試架構中，就適合採用這種方式。對大多數專案而言，
+使用服務是比較簡單的路線——它會自動完成以下所有事項，而且還支援 macOS。請參閱 [WebDriver 總覽]開始
+使用它。
+
+直接驅動 `tauri-driver` 時，桌面平台只支援 Windows 與 Linux，因為 macOS 沒有可用的 WKWebView 驅動
+工具。iOS 與 Android 可以透過 Appium 2 運作，但目前流程尚未簡化。
+
+## 系統相依套件
+
+執行以下指令，安裝最新版 [`tauri-driver`] 或更新現有安裝：
+
+```shell
+cargo install tauri-driver --locked
+```
+
+由於我們目前使用平台原生的 [WebDriver] 伺服器，在支援的平台上執行
+[`tauri-driver`] 有一些要求。
+
+### Linux
+
+我們在 Linux 平台上使用 `WebKitWebDriver`。執行 `which WebKitWebDriver` 指令檢查此執行檔是否已存在，因為
+有些發行版會將它與一般 WebKit 套件一起提供。其他平台可能有獨立的套件，例如
+Debian 系發行版上的 `webkit2gtk-driver`。
+
+### Windows
+
+請務必取得與建置及測試應用程式所在 Windows Edge 版本相符的 [Microsoft Edge Driver] 版本。
+在保持更新的 Windows 安裝上，這幾乎總是最新穩定版。如果
+兩個版本不相符，你的 WebDriver 測試套件在嘗試連線時可能會卡住。
+
+你可以使用 [msedgedriver-tool](https://github.com/chippers/msedgedriver-tool) 下載適當的 Microsoft Edge Driver：
+
+```powershell
+cargo install --git https://github.com/chippers/msedgedriver-tool
+& "$HOME/.cargo/bin/msedgedriver-tool.exe"
+```
+
+下載內容包含一個名為 `msedgedriver.exe` 的執行檔。[`tauri-driver`] 會在 `$PATH` 中尋找該執行檔，因此請
+確保它可以在路徑中找到，或在 [`tauri-driver`] 上使用 `--native-driver` 選項。你可能想將此下載自動化，作為 CI 設定流程的一部分，以確保 Windows CI 機器上的 Edge 與 Edge Driver 版本
+保持同步。日後可能會新增相關指南。
+
+## 範例應用程式
+
+以下逐步指南說明如何建立一個使用 WebDriver 測試的
+最小範例應用程式。
+
+如果你想直接查看指南的成果，並瀏覽一個使用它的完整最小程式碼庫，你
+可以查看 https://github.com/tauri-apps/webdriver-example。
+
+<CardGrid>
+  <LinkCard
+    title="Selenium"
+    href="/zh-tw/develop/tests/webdriver/example/selenium/"
+  />
+  <LinkCard
+    title="WebdriverIO"
+    href="/zh-tw/develop/tests/webdriver/example/webdriverio/"
+  />
+</CardGrid>
+
+## 持續整合（CI）
+
+上述範例也附有使用 GitHub Actions 測試的 CI 指令碼，但你可能仍會對以下的 WebDriver CI 指南感興趣，因為它對概念有更多說明。
+
+<LinkCard
+  title="持續整合（CI）"
+  href="/zh-tw/develop/tests/webdriver/ci/"
+/>
+
+[webdriver]: https://www.w3.org/TR/webdriver/
+[webdriver 總覽]: /zh-tw/develop/tests/webdriver/
+[`@wdio/tauri-service`]: https://webdriver.io/docs/desktop-testing/tauri
+[selenium]: /zh-tw/develop/tests/webdriver/example/selenium/
+[`tauri-driver`]: https://crates.io/crates/tauri-driver
+[tauri-driver]: https://crates.io/crates/tauri-driver
+[microsoft edge driver]: https://developer.microsoft.com/en-us/microsoft-edge/tools/webdriver/
